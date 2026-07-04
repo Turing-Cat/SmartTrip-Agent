@@ -1,0 +1,11 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Quarto generated output
+state.html
+state.quarto_ipynb*
+state_files/
