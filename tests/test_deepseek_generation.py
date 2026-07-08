@@ -93,6 +93,7 @@ class DeepSeekGenerationTests(unittest.TestCase):
     def test_cli_deepseek_provider_without_key_fails_without_traceback(self):
         env = os.environ.copy()
         env.pop("DEEPSEEK_API_KEY", None)
+        env["SMARTTRIP_SKIP_DOTENV"] = "1"
 
         completed = subprocess.run(
             [sys.executable, "main.py", "--provider", "deepseek"],

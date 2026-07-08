@@ -73,7 +73,11 @@ class AmapTravelDataTests(unittest.TestCase):
 
         requirement = chengdu_demo_requirement()
         plan = DemoPlanningProvider().create_plan(requirement)
-        provider = AmapTravelDataProvider(api_key="test-key", http_get=fake_http_get)
+        provider = AmapTravelDataProvider(
+            api_key="test-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+        )
 
         data = provider.collect(requirement, plan)
 
@@ -105,18 +109,104 @@ class AmapTravelDataTests(unittest.TestCase):
                 "info": "INVALID_USER_KEY",
             }
 
-        provider = AmapTravelDataProvider(api_key="bad-key", http_get=fake_http_get)
+        provider = AmapTravelDataProvider(
+            api_key="bad-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+        )
         plan = DemoPlanningProvider().create_plan(chengdu_demo_requirement())
 
         with self.assertRaisesRegex(AmapDataError, "INVALID_USER_KEY"):
             provider.collect(chengdu_demo_requirement(), plan)
+
+    def test_amap_qps_limit_is_retried_before_failing(self):
+        responses_by_url = {
+            "/v3/geocode/geo": [
+                {
+                    "status": "0",
+                    "info": "CUQPS_HAS_EXCEEDED_THE_LIMIT",
+                },
+                {
+                    "status": "1",
+                    "geocodes": [
+                        {
+                            "city": "成都市",
+                            "adcode": "510100",
+                        }
+                    ],
+                },
+            ],
+            "/v3/weather/weatherInfo": [
+                {
+                    "status": "1",
+                    "forecasts": [
+                        {
+                            "city": "成都市",
+                            "reporttime": "2026-07-08 10:00:00",
+                            "casts": [
+                                {
+                                    "dayweather": "多云",
+                                    "daytemp": "28",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+            "/v3/place/text": [
+                {
+                    "status": "1",
+                    "pois": [
+                        {
+                            "name": "测试 POI",
+                            "address": "测试地址",
+                            "location": "104.080000,30.660000",
+                            "type": "风景名胜",
+                        }
+                    ],
+                }
+            ],
+            "/v3/distance": [
+                {
+                    "status": "1",
+                    "results": [
+                        {
+                            "distance": "1800",
+                        }
+                    ],
+                }
+            ],
+        }
+        sleeps: list[float] = []
+
+        def fake_http_get(url: str, params: dict[str, str]):
+            for suffix, responses in responses_by_url.items():
+                if url.endswith(suffix):
+                    if len(responses) > 1:
+                        return responses.pop(0)
+                    return responses[0]
+            raise AssertionError(f"unexpected URL: {url}")
+
+        provider = AmapTravelDataProvider(
+            api_key="test-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+            retry_sleep_seconds=0.5,
+            sleeper=sleeps.append,
+        )
+        plan = DemoPlanningProvider().create_plan(chengdu_demo_requirement())
+
+        data = provider.collect(chengdu_demo_requirement(), plan)
+
+        self.assertEqual(data.adcode, "510100")
+        self.assertIn(0.5, sleeps)
 
     def test_cli_amap_travel_data_without_key_fails_without_traceback(self):
         completed = subprocess.run(
             [sys.executable, "main.py", "--travel-data", "amap"],
             capture_output=True,
             text=True,
-            env={},
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
         )
 
         self.assertNotEqual(completed.returncode, 0)

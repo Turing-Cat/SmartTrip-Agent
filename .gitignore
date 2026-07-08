@@ -5,6 +5,11 @@ __pycache__/
 .venv/
 venv/
 
+# Local secrets
+.env
+.env.*
+!.env.example
+
 # Quarto generated output
 state.html
 state.quarto_ipynb*

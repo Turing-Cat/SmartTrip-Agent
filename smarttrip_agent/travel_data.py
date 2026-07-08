@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,6 +27,9 @@ class AmapDataError(RuntimeError):
 
 
 HttpGet = Callable[[str, dict[str, str]], dict[str, object]]
+Sleeper = Callable[[float], None]
+
+_AMAP_RETRIABLE_INFOS = {"CUQPS_HAS_EXCEEDED_THE_LIMIT"}
 
 
 class AmapTravelDataProvider:
@@ -34,6 +38,10 @@ class AmapTravelDataProvider:
         api_key: str,
         base_url: str = "https://restapi.amap.com",
         http_get: HttpGet | None = None,
+        request_interval_seconds: float = 0.25,
+        retry_sleep_seconds: float = 1.0,
+        max_retries: int = 3,
+        sleeper: Sleeper | None = None,
     ) -> None:
         if not api_key:
             raise AmapConfigurationError(
@@ -45,6 +53,10 @@ class AmapTravelDataProvider:
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._http_get = http_get or _urllib_json_get
+        self._request_interval_seconds = request_interval_seconds
+        self._retry_sleep_seconds = retry_sleep_seconds
+        self._max_retries = max_retries
+        self._sleeper = sleeper or time.sleep
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "AmapTravelDataProvider":
@@ -52,6 +64,10 @@ class AmapTravelDataProvider:
         return cls(
             api_key=values.get("AMAP_KEY", ""),
             base_url=values.get("AMAP_BASE_URL", "https://restapi.amap.com"),
+            request_interval_seconds=float(
+                values.get("AMAP_REQUEST_INTERVAL_SECONDS", "0.25")
+            ),
+            retry_sleep_seconds=float(values.get("AMAP_RETRY_SLEEP_SECONDS", "1.0")),
         )
 
     def collect(
@@ -156,7 +172,7 @@ class AmapTravelDataProvider:
                     names.append(name)
 
         pois: list[PoiReference] = []
-        for name in names:
+        for name in names[:4]:
             pois.extend(
                 self._search_pois(
                     keywords=name,
@@ -252,11 +268,21 @@ class AmapTravelDataProvider:
 
     def _get(self, path: str, params: dict[str, str]) -> dict[str, object]:
         request_params = {"key": self._api_key, **params}
-        response = self._http_get(f"{self._base_url}{path}", request_params)
-        if response.get("status") != "1":
-            info = response.get("info", "unknown error")
+        url = f"{self._base_url}{path}"
+        for attempt in range(self._max_retries + 1):
+            if self._request_interval_seconds > 0:
+                self._sleeper(self._request_interval_seconds)
+            response = self._http_get(url, request_params)
+            if response.get("status") == "1":
+                return response
+
+            info = str(response.get("info", "unknown error"))
+            if info in _AMAP_RETRIABLE_INFOS and attempt < self._max_retries:
+                self._sleeper(self._retry_sleep_seconds * (attempt + 1))
+                continue
             raise AmapDataError(f"Amap request failed: {info}")
-        return response
+
+        raise AmapDataError("Amap request failed after retries.")
 
 
 def _poi_from_dict(data: dict[object, object], kind: str) -> PoiReference:
