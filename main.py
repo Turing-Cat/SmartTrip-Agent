@@ -4,8 +4,17 @@ import argparse
 from pathlib import Path
 
 from smarttrip_agent.demo import chengdu_demo_requirement
-from smarttrip_agent.providers import DeepSeekConfigurationError, DeepSeekPlanningProvider
+from smarttrip_agent.providers import (
+    DeepSeekConfigurationError,
+    DeepSeekGenerationError,
+    DeepSeekPlanningProvider,
+)
 from smarttrip_agent.rendering import render_cli_output, render_markdown
+from smarttrip_agent.travel_data import (
+    AmapConfigurationError,
+    AmapDataError,
+    AmapTravelDataProvider,
+)
 from smarttrip_agent.workflow import run_planning_workflow
 
 
@@ -24,6 +33,12 @@ def main() -> None:
         help="Generation provider to use.",
     )
     parser.add_argument(
+        "--travel-data",
+        choices=("none", "amap"),
+        default="none",
+        help="External travel data provider to use.",
+    )
+    parser.add_argument(
         "--export",
         type=Path,
         help="Write the final travel plan and check summary to a Markdown file.",
@@ -37,10 +52,22 @@ def main() -> None:
             if args.provider == "deepseek"
             else None
         )
-    except DeepSeekConfigurationError as exc:
+        travel_data_provider = (
+            AmapTravelDataProvider.from_env()
+            if args.travel_data == "amap"
+            else None
+        )
+    except (DeepSeekConfigurationError, AmapConfigurationError) as exc:
         parser.exit(2, f"配置错误: {exc}\n")
 
-    result = run_planning_workflow(requirement, provider=provider)
+    try:
+        result = run_planning_workflow(
+            requirement,
+            provider=provider,
+            travel_data_provider=travel_data_provider,
+        )
+    except (DeepSeekGenerationError, AmapDataError) as exc:
+        parser.exit(2, f"生成错误: {exc}\n")
 
     print(render_cli_output(result))
     if args.export:

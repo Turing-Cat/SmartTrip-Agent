@@ -5,7 +5,27 @@ import unittest
 from pathlib import Path
 
 from smarttrip_agent.demo import chengdu_demo_requirement
+from smarttrip_agent.models import TravelDataBundle, WeatherSnapshot
 from smarttrip_agent.workflow import run_planning_workflow
+
+
+class FakeTravelDataProvider:
+    def collect(self, requirement, plan):
+        return TravelDataBundle(
+            city="成都",
+            adcode="510100",
+            weather=WeatherSnapshot(
+                city="成都",
+                weather="多云",
+                temperature="26",
+                report_time="2026-07-08 10:00:00",
+            ),
+            activity_pois=(),
+            restaurant_pois=(),
+            hotel_candidates=(),
+            distance_estimates=(),
+            opening_hours_gap="高德未返回稳定营业时间字段，营业时间检查先作为 advisory。",
+        )
 
 
 class CliPlanningWorkflowTests(unittest.TestCase):
@@ -58,6 +78,18 @@ class CliPlanningWorkflowTests(unittest.TestCase):
 
         self.assertTrue(result.check_summary)
         self.assertTrue(all(check.status == "passed" for check in result.check_summary))
+
+    def test_workflow_can_include_external_travel_data_findings(self):
+        result = run_planning_workflow(
+            chengdu_demo_requirement(),
+            travel_data_provider=FakeTravelDataProvider(),
+        )
+
+        self.assertIsNotNone(result.travel_data)
+        self.assertEqual(result.travel_data.weather.city, "成都")
+        messages = "\n".join(check.message for check in result.check_summary)
+        self.assertIn("高德天气", messages)
+        self.assertIn("营业时间", messages)
 
 
 if __name__ == "__main__":

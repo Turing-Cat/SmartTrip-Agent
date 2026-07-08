@@ -43,6 +43,41 @@ class StructuredTravelPlan:
 
 
 @dataclass(frozen=True)
+class WeatherSnapshot:
+    city: str
+    weather: str
+    temperature: str
+    report_time: str
+
+
+@dataclass(frozen=True)
+class PoiReference:
+    name: str
+    address: str
+    location: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class DistanceEstimate:
+    origin: str
+    destination: str
+    meters: int
+
+
+@dataclass(frozen=True)
+class TravelDataBundle:
+    city: str
+    adcode: str
+    weather: WeatherSnapshot | None
+    activity_pois: tuple[PoiReference, ...]
+    restaurant_pois: tuple[PoiReference, ...]
+    hotel_candidates: tuple[PoiReference, ...]
+    distance_estimates: tuple[DistanceEstimate, ...]
+    opening_hours_gap: str | None = None
+
+
+@dataclass(frozen=True)
 class CheckResult:
     name: str
     status: str
@@ -55,3 +90,4 @@ class WorkflowResult:
     plan: StructuredTravelPlan
     check_summary: tuple[CheckResult, ...]
     status: str
+    travel_data: TravelDataBundle | None = None

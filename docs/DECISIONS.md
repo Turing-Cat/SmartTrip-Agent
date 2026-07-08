@@ -23,3 +23,11 @@ Decision: The workflow normalizes free-text preferences before provider generati
 Reasoning: Tags such as "美食" and "历史文化" give generation, checking, and rendering a shared vocabulary. This is easier to reason about than carrying arbitrary wording everywhere.
 
 Lesson: Normalize user language at the boundary where it becomes product behavior, but keep the original domain concept visible in docs so future developers understand why the mapping exists.
+
+## 2026-07-08: Put Amap Behind a Travel Data Provider
+
+Decision: Amap geocoding, weather, POI, and distance calls live behind `AmapTravelDataProvider`, while the workflow depends only on a `TravelDataProvider` protocol.
+
+Reasoning: External travel data is needed for later deterministic checks, but tests must remain fast and offline. The provider boundary lets tests use fake responses while production-like runs use Amap credentials.
+
+Lesson: External data should become project-owned structures before the rest of the app uses it. That keeps API quirks, missing fields, and advisory data gaps from leaking through the workflow.
