@@ -22,8 +22,12 @@ Free-text preferences are normalized into first-version preference tags before p
 
 The workflow can also attach external travel data through `AmapTravelDataProvider`. This provider collects city adcode, weather, activity POIs, restaurant POIs, hotel candidates, and distance estimates. Opening-hours data is treated carefully: if the provider does not return reliable hours, the workflow records an advisory data gap instead of claiming a hard pass or hard fail.
 
+Budget is now the first real deterministic check. The model may estimate category ranges such as lodging, meals, tickets, local transport, and buffer, but code decides whether the total range passes the user's budget. If the low end of the estimate already exceeds the budget, the workflow asks the provider to revise the plan up to three times.
+
 ## Key Learning Point
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.
+
+The budget revision loop shows why agent workflows need state, not just one prompt. The first model answer can be useful but too expensive; the workflow checks it, feeds the failed constraint back into the provider, and then checks the revised structure again.

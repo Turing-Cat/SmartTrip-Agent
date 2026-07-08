@@ -22,6 +22,15 @@ class DeepSeekGenerationTests(unittest.TestCase):
                 "destination": "成都",
                 "lodging_area": "春熙路周边",
                 "budget_estimate": "约 5200-5900 元",
+                "cost_estimate": {
+                    "categories": [
+                        {"category": "住宿", "low": 2200, "high": 2500},
+                        {"category": "餐饮", "low": 1200, "high": 1400},
+                        {"category": "门票活动", "low": 600, "high": 700},
+                        {"category": "市内交通", "low": 400, "high": 500},
+                        {"category": "杂项缓冲", "low": 800, "high": 800},
+                    ]
+                },
                 "days": [
                     {
                         "number": 1,
@@ -78,6 +87,8 @@ class DeepSeekGenerationTests(unittest.TestCase):
 
         self.assertEqual(plan.destination, "成都")
         self.assertEqual(plan.lodging_area, "春熙路周边")
+        self.assertEqual(plan.cost_estimate.total_low, 5200)
+        self.assertEqual(plan.cost_estimate.total_high, 5900)
         self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
         self.assertEqual(captured["url"], "https://api.deepseek.com/chat/completions")
         self.assertEqual(captured["headers"]["Authorization"], "Bearer test-key")
@@ -85,6 +96,7 @@ class DeepSeekGenerationTests(unittest.TestCase):
         self.assertEqual(payload["model"], "deepseek-v4-pro")
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertFalse(payload["stream"])
+        self.assertIn("cost_estimate", payload["messages"][0]["content"])
 
     def test_missing_deepseek_api_key_has_clear_configuration_error(self):
         with self.assertRaisesRegex(DeepSeekConfigurationError, "DEEPSEEK_API_KEY"):

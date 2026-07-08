@@ -31,3 +31,11 @@ Decision: Amap geocoding, weather, POI, and distance calls live behind `AmapTrav
 Reasoning: External travel data is needed for later deterministic checks, but tests must remain fast and offline. The provider boundary lets tests use fake responses while production-like runs use Amap credentials.
 
 Lesson: External data should become project-owned structures before the rest of the app uses it. That keeps API quirks, missing fields, and advisory data gaps from leaking through the workflow.
+
+## 2026-07-08: Make Budget Checking Deterministic
+
+Decision: The model outputs category-level cost ranges, but workflow code computes whether the budget passes, fails, or has advisory risk.
+
+Reasoning: Budget is a constraint, not a wording preference. Letting the model declare "within budget" would make the agent self-certify. Structured `CostEstimate` data gives the workflow something stable to inspect and makes revision attempts measurable.
+
+Lesson: When a generated plan has to satisfy a hard constraint, ask the model for data and let code decide the result.

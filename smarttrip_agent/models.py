@@ -35,11 +35,32 @@ class TravelDay:
 
 
 @dataclass(frozen=True)
+class CostRange:
+    category: str
+    low: int
+    high: int
+
+
+@dataclass(frozen=True)
+class CostEstimate:
+    categories: tuple[CostRange, ...]
+
+    @property
+    def total_low(self) -> int:
+        return sum(category.low for category in self.categories)
+
+    @property
+    def total_high(self) -> int:
+        return sum(category.high for category in self.categories)
+
+
+@dataclass(frozen=True)
 class StructuredTravelPlan:
     destination: str
     days: tuple[TravelDay, ...]
     lodging_area: str
     budget_estimate: str
+    cost_estimate: CostEstimate | None = None
 
 
 @dataclass(frozen=True)
@@ -91,3 +112,4 @@ class WorkflowResult:
     check_summary: tuple[CheckResult, ...]
     status: str
     travel_data: TravelDataBundle | None = None
+    revision_attempts: int = 0
