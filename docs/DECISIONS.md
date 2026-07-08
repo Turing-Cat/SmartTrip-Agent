@@ -39,3 +39,11 @@ Decision: The model outputs category-level cost ranges, but workflow code comput
 Reasoning: Budget is a constraint, not a wording preference. Letting the model declare "within budget" would make the agent self-certify. Structured `CostEstimate` data gives the workflow something stable to inspect and makes revision attempts measurable.
 
 Lesson: When a generated plan has to satisfy a hard constraint, ask the model for data and let code decide the result.
+
+## 2026-07-08: Treat Missing Opening Hours as Advisory
+
+Decision: Confirmed closures are blocking failures, but missing or uncertain opening-hours data is advisory.
+
+Reasoning: Amap POI data is useful, but opening-hours coverage is not reliable enough to claim every planned activity definitely passes. Blocking only on confirmed closure keeps the agent honest without making every data gap a planning failure.
+
+Lesson: External data checks need confidence levels. Clear data can block a plan; uncertain data should be visible without pretending to be certain.

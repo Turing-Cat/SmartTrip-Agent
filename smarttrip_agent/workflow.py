@@ -5,9 +5,12 @@ from typing import Protocol
 from smarttrip_agent.models import (
     CheckResult,
     CostEstimate,
+    DistanceEstimate,
+    Activity,
     StructuredTravelPlan,
     TravelDataBundle,
     TravelRequirement,
+    WeatherSnapshot,
     WorkflowResult,
 )
 from smarttrip_agent.preferences import normalize_preference_tags
@@ -54,7 +57,30 @@ def run_planning_workflow(
         if travel_data_provider
         else None
     )
-    checks = _append_travel_data_checks(checks, travel_data)
+    checks = _append_travel_data_checks(checks, plan, travel_data)
+    while (
+        _has_revisable_blocking_failure(checks, requirement)
+        and revision_attempts < 3
+    ):
+        revision_attempts += 1
+        plan = planning_provider.revise_plan(
+            requirement=requirement,
+            plan=plan,
+            check_messages=tuple(
+                check.message for check in checks if check.status == "failed"
+            ),
+            attempt=revision_attempts,
+        )
+        travel_data = (
+            travel_data_provider.collect(requirement, plan)
+            if travel_data_provider
+            else None
+        )
+        checks = _append_travel_data_checks(
+            _run_skeleton_checks(requirement, plan),
+            plan,
+            travel_data,
+        )
     status = "success" if _has_no_blocking_failures(checks) else "failure"
 
     return WorkflowResult(
@@ -88,10 +114,11 @@ def _run_skeleton_checks(
 
 def _append_travel_data_checks(
     checks: tuple[CheckResult, ...],
+    plan: StructuredTravelPlan,
     travel_data: TravelDataBundle | None = None,
 ) -> tuple[CheckResult, ...]:
     if travel_data:
-        return checks + _run_travel_data_checks(travel_data)
+        return checks + _run_travel_data_checks(plan, travel_data)
     return checks
 
 
@@ -146,19 +173,110 @@ def _run_budget_check(
     )
 
 
-def _run_travel_data_checks(travel_data: TravelDataBundle) -> tuple[CheckResult, ...]:
+def _run_travel_data_checks(
+    plan: StructuredTravelPlan,
+    travel_data: TravelDataBundle,
+) -> tuple[CheckResult, ...]:
     checks: list[CheckResult] = []
     if travel_data.weather:
+        checks.append(_run_weather_check(plan, travel_data.weather))
+    if travel_data.distance_estimates:
+        checks.append(_run_distance_check(travel_data.distance_estimates))
+    checks.extend(_run_opening_hours_checks(travel_data))
+    return tuple(checks)
+
+
+def _run_weather_check(
+    plan: StructuredTravelPlan,
+    weather: WeatherSnapshot,
+) -> CheckResult:
+    bad_weather = _is_unsuitable_weather(weather)
+    outdoor_activities = tuple(
+        block.main_activity.name
+        for day in plan.days
+        for block in day.time_blocks
+        if _is_outdoor_activity(block.main_activity)
+    )
+    weather_message = _weather_message(weather)
+    if bad_weather and outdoor_activities:
+        return CheckResult(
+            name="天气",
+            status="failed",
+            message=(
+                f"{weather_message} 不适合户外活动："
+                f"{'、'.join(outdoor_activities)}，需要改为室内或低暴露安排。"
+            ),
+        )
+    return CheckResult(
+        name="天气",
+        status="passed",
+        message=f"{weather_message}，当前计划未发现明确天气冲突。",
+    )
+
+
+def _run_distance_check(
+    estimates: tuple[DistanceEstimate, ...],
+) -> CheckResult:
+    unreasonable = tuple(
+        estimate for estimate in estimates if estimate.meters > 15000
+    )
+    if unreasonable:
+        details = "；".join(
+            f"{estimate.origin} 到 {estimate.destination} 约 {estimate.meters // 1000} 公里"
+            for estimate in unreasonable
+        )
+        return CheckResult(
+            name="距离",
+            status="failed",
+            message=f"行程移动距离过大：{details}，需要减少跨城或跨区移动。",
+        )
+    longest = max((estimate.meters for estimate in estimates), default=0)
+    return CheckResult(
+        name="距离",
+        status="passed",
+        message=f"活动间最远约 {longest // 1000} 公里，未发现明显不合理移动。",
+    )
+
+
+def _run_opening_hours_checks(travel_data: TravelDataBundle) -> tuple[CheckResult, ...]:
+    checks: list[CheckResult] = []
+    open_findings = tuple(
+        finding
+        for finding in travel_data.opening_hours_findings
+        if finding.status == "open"
+    )
+    closed = tuple(
+        finding
+        for finding in travel_data.opening_hours_findings
+        if finding.status == "closed"
+    )
+    unknown = tuple(
+        finding
+        for finding in travel_data.opening_hours_findings
+        if finding.status == "unknown"
+    )
+    if closed:
         checks.append(
             CheckResult(
-                name="天气",
+                name="营业时间",
+                status="failed",
+                message="；".join(finding.message for finding in closed),
+            )
+        )
+    if unknown:
+        checks.append(
+            CheckResult(
+                name="营业时间",
+                status="advisory",
+                message="；".join(finding.message for finding in unknown),
+            )
+        )
+    if open_findings and not closed and not unknown:
+        checks.append(
+            CheckResult(
+                name="营业时间",
                 status="passed",
-                message=(
-                    "高德天气: "
-                    f"{travel_data.weather.city}{travel_data.weather.weather}，"
-                    f"{travel_data.weather.temperature}℃，"
-                    f"发布时间 {travel_data.weather.report_time}。"
-                ),
+                message="；".join(finding.message for finding in open_findings),
             )
         )
     if travel_data.opening_hours_gap:
@@ -172,6 +290,38 @@ def _run_travel_data_checks(travel_data: TravelDataBundle) -> tuple[CheckResult,
     return tuple(checks)
 
 
+def _is_unsuitable_weather(weather: WeatherSnapshot) -> bool:
+    weather_text = weather.weather
+    temperature_text = weather.temperature
+    has_bad_condition = any(
+        keyword in weather_text
+        for keyword in ("雨", "暴雨", "雷", "雪", "冰雹", "沙尘")
+    )
+    try:
+        high_temperature = int(temperature_text) >= 35
+    except (TypeError, ValueError):
+        high_temperature = False
+    return has_bad_condition or high_temperature
+
+
+def _is_outdoor_activity(activity: Activity) -> bool:
+    name = activity.name
+    kind = activity.kind
+    return kind in {"自然风景", "本地体验", "夜生活"} or any(
+        keyword in name
+        for keyword in ("公园", "街", "巷", "古街", "桥", "基地", "散步", "夜景")
+    )
+
+
+def _weather_message(weather: WeatherSnapshot) -> str:
+    return (
+        "高德天气: "
+        f"{weather.city}{weather.weather}，"
+        f"{weather.temperature}℃，"
+        f"发布时间 {weather.report_time}"
+    )
+
+
 def _has_no_blocking_failures(checks: tuple[CheckResult, ...]) -> bool:
     return all(check.status != "failed" for check in checks)
 
@@ -179,6 +329,21 @@ def _has_no_blocking_failures(checks: tuple[CheckResult, ...]) -> bool:
 def _has_blocking_budget_failure(checks: tuple[CheckResult, ...]) -> bool:
     return any(
         check.name == "预算" and check.status == "failed"
+        for check in checks
+    )
+
+
+def _has_revisable_blocking_failure(
+    checks: tuple[CheckResult, ...],
+    requirement: TravelRequirement,
+) -> bool:
+    if requirement.budget <= 0:
+        return any(
+            check.status == "failed" and check.name != "预算"
+            for check in checks
+        )
+    return any(
+        check.status == "failed"
         for check in checks
     )
 

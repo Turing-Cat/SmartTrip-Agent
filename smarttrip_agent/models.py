@@ -87,6 +87,13 @@ class DistanceEstimate:
 
 
 @dataclass(frozen=True)
+class OpeningHoursFinding:
+    activity_name: str
+    status: str
+    message: str
+
+
+@dataclass(frozen=True)
 class TravelDataBundle:
     city: str
     adcode: str
@@ -95,6 +102,7 @@ class TravelDataBundle:
     restaurant_pois: tuple[PoiReference, ...]
     hotel_candidates: tuple[PoiReference, ...]
     distance_estimates: tuple[DistanceEstimate, ...]
+    opening_hours_findings: tuple[OpeningHoursFinding, ...] = ()
     opening_hours_gap: str | None = None
 
 

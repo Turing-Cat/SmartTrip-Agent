@@ -24,6 +24,8 @@ The workflow can also attach external travel data through `AmapTravelDataProvide
 
 Budget is now the first real deterministic check. The model may estimate category ranges such as lodging, meals, tickets, local transport, and buffer, but code decides whether the total range passes the user's budget. If the low end of the estimate already exceeds the budget, the workflow asks the provider to revise the plan up to three times.
 
+Weather, distance, and opening-hours data now affect the workflow too. Rain or high temperature can block outdoor activities, unreasonable activity-to-activity distance can block a plan, and confirmed closures can block a planned activity. Missing opening-hours data stays advisory because the agent should be honest about uncertainty instead of pretending the check is certain.
+
 ## Key Learning Point
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
@@ -31,3 +33,5 @@ The important beginner concept is the provider boundary. The workflow asks for a
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.
 
 The budget revision loop shows why agent workflows need state, not just one prompt. The first model answer can be useful but too expensive; the workflow checks it, feeds the failed constraint back into the provider, and then checks the revised structure again.
+
+The same revision loop now applies to external data failures. The model can propose a new plan, but code re-checks the new plan against budget and external data before it becomes user-facing.

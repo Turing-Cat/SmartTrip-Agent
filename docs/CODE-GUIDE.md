@@ -4,7 +4,7 @@ Read the code in this order:
 
 1. `smarttrip_agent/models.py`
 
-   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, structured plans, checks, and workflow results.
+   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, structured plans, checks, and workflow results.
 
 2. `smarttrip_agent/providers.py`
 
@@ -16,7 +16,7 @@ Read the code in this order:
 
 4. `smarttrip_agent/workflow.py`
 
-   Coordinates the current planning flow: normalize the requirement, ask a provider for a plan, run deterministic budget checks, revise over-budget plans up to three times, optionally collect external travel data, and return a `WorkflowResult`.
+   Coordinates the current planning flow: normalize the requirement, ask a provider for a plan, run deterministic budget checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`.
 
 5. `smarttrip_agent/travel_data.py`
 
@@ -36,6 +36,7 @@ Read the code in this order:
 - `tests/test_deepseek_generation.py` verifies the DeepSeek request shape, clear configuration failures, and preference normalization through the workflow.
 - `tests/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, and structured travel data collection.
 - `tests/test_budget_workflow.py` verifies budget ranges, over-budget revision, retry limits, missing budget, missing estimates, and range-crossing advisory behavior.
+- `tests/test_travel_data_checks.py` verifies weather, distance, confirmed-closure, and opening-hours advisory behavior through the public workflow.
 
 Run tests with:
 

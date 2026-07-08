@@ -342,7 +342,8 @@ def _build_revision_messages(
             "content": (
                 f"第 {attempt} 次 revision。以下检查失败："
                 f"{'；'.join(check_messages)}。"
-                "请在保持目的地、天数、人数、偏好和节奏的前提下压缩预算，"
+                "请在保持目的地、天数、人数、偏好和节奏的前提下修正计划，"
+                "让新版计划避开失败约束，并保留可检查的费用分类范围。"
                 "重新输出完整 json。"
             ),
         }
