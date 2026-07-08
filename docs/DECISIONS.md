@@ -1,0 +1,25 @@
+# Decisions
+
+## 2026-07-08: Keep Provider Boundary Between Workflow and LLM
+
+Decision: The workflow depends on a `PlanningProvider` protocol. The demo provider and DeepSeek provider both return `StructuredTravelPlan`.
+
+Reasoning: Tests need to run without network access or API keys, while the real demo still needs an API-backed generation path. A provider boundary gives both without changing the workflow.
+
+Lesson: Put unstable external services behind a small interface. Beginners often wire APIs directly into orchestration code; that makes tests brittle and makes later replacement harder.
+
+## 2026-07-08: Parse Model Output Before Rendering
+
+Decision: DeepSeek output is requested as JSON and parsed into dataclasses before any user-facing rendering.
+
+Reasoning: Downstream checks need reliable fields such as days, time blocks, activity kind, lodging area, and budget estimate. Raw natural language is not inspectable enough for deterministic checks.
+
+Lesson: An agent can still have a friendly Chinese final answer, but internally it should pass around structured data whenever later code must inspect or validate the result.
+
+## 2026-07-08: Normalize Preferences Early
+
+Decision: The workflow normalizes free-text preferences before provider generation and checks.
+
+Reasoning: Tags such as "美食" and "历史文化" give generation, checking, and rendering a shared vocabulary. This is easier to reason about than carrying arbitrary wording everywhere.
+
+Lesson: Normalize user language at the boundary where it becomes product behavior, but keep the original domain concept visible in docs so future developers understand why the mapping exists.

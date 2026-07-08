@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from smarttrip_agent.models import CheckResult, TravelRequirement, WorkflowResult
+from smarttrip_agent.preferences import normalize_preference_tags
 from smarttrip_agent.providers import DemoPlanningProvider, PlanningProvider
 
 
@@ -8,6 +9,7 @@ def run_planning_workflow(
     requirement: TravelRequirement,
     provider: PlanningProvider | None = None,
 ) -> WorkflowResult:
+    requirement = _normalize_requirement(requirement)
     planning_provider = provider or DemoPlanningProvider()
     plan = planning_provider.create_plan(requirement)
     checks = _run_skeleton_checks(requirement)
@@ -36,6 +38,17 @@ def _run_skeleton_checks(requirement: TravelRequirement) -> tuple[CheckResult, .
         CheckResult(
             name="偏好",
             status="passed",
-            message="计划覆盖美食和历史文化偏好。",
+            message=f"计划覆盖{'、'.join(requirement.preferences)}偏好。",
         ),
+    )
+
+
+def _normalize_requirement(requirement: TravelRequirement) -> TravelRequirement:
+    return TravelRequirement(
+        destination=requirement.destination,
+        days=requirement.days,
+        travelers=requirement.travelers,
+        budget=requirement.budget,
+        preferences=normalize_preference_tags(requirement.preferences),
+        pace=requirement.pace,
     )

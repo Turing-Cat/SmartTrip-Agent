@@ -1,0 +1,125 @@
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+from smarttrip_agent.demo import chengdu_demo_requirement
+from smarttrip_agent.models import TravelRequirement
+from smarttrip_agent.providers import DeepSeekConfigurationError, DeepSeekPlanningProvider
+from smarttrip_agent.workflow import run_planning_workflow
+
+
+class DeepSeekGenerationTests(unittest.TestCase):
+    def test_deepseek_provider_posts_openai_compatible_request_and_parses_plan(self):
+        captured: dict[str, object] = {}
+
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["payload"] = payload
+            plan_json = {
+                "destination": "成都",
+                "lodging_area": "春熙路周边",
+                "budget_estimate": "约 5200-5900 元",
+                "days": [
+                    {
+                        "number": 1,
+                        "theme": "美食与历史",
+                        "time_blocks": [
+                            {
+                                "name": "上午",
+                                "main_activity": {
+                                    "name": "宽窄巷子",
+                                    "kind": "历史文化",
+                                    "rationale": "适合轻松了解老成都街区。",
+                                },
+                                "meal_suggestion": "担担面",
+                            },
+                            {
+                                "name": "下午",
+                                "main_activity": {
+                                    "name": "人民公园",
+                                    "kind": "本地体验",
+                                    "rationale": "茶馆体验符合轻松节奏。",
+                                },
+                            },
+                            {
+                                "name": "晚上",
+                                "main_activity": {
+                                    "name": "奎星楼街",
+                                    "kind": "美食",
+                                    "rationale": "集中体验成都小吃。",
+                                },
+                                "meal_suggestion": "串串",
+                            },
+                        ],
+                    }
+                ],
+            }
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(plan_json, ensure_ascii=False)
+                        }
+                    }
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(
+            api_key="test-key",
+            base_url="https://api.deepseek.com",
+            model="deepseek-v4-pro",
+            http_post=fake_http_post,
+        )
+
+        plan = provider.create_plan(chengdu_demo_requirement())
+
+        self.assertEqual(plan.destination, "成都")
+        self.assertEqual(plan.lodging_area, "春熙路周边")
+        self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(captured["url"], "https://api.deepseek.com/chat/completions")
+        self.assertEqual(captured["headers"]["Authorization"], "Bearer test-key")
+        payload = captured["payload"]
+        self.assertEqual(payload["model"], "deepseek-v4-pro")
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertFalse(payload["stream"])
+
+    def test_missing_deepseek_api_key_has_clear_configuration_error(self):
+        with self.assertRaisesRegex(DeepSeekConfigurationError, "DEEPSEEK_API_KEY"):
+            DeepSeekPlanningProvider.from_env(env={})
+
+    def test_cli_deepseek_provider_without_key_fails_without_traceback(self):
+        env = os.environ.copy()
+        env.pop("DEEPSEEK_API_KEY", None)
+
+        completed = subprocess.run(
+            [sys.executable, "main.py", "--provider", "deepseek"],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("DEEPSEEK_API_KEY", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr)
+
+    def test_workflow_normalizes_free_text_preferences_with_fake_provider(self):
+        requirement = TravelRequirement(
+            destination="成都",
+            days=4,
+            travelers=2,
+            budget=6000,
+            preferences=("想吃地道小吃，也想看历史文化",),
+            pace="轻松",
+        )
+
+        result = run_planning_workflow(requirement)
+
+        self.assertEqual(result.requirement.preferences, ("美食", "历史文化"))
+        self.assertIn("美食、历史文化", "\n".join(check.message for check in result.check_summary))
+
+
+if __name__ == "__main__":
+    unittest.main()
