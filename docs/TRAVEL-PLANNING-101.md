@@ -13,9 +13,9 @@ That separation matters because the model should not certify its own work. The m
 
 ## Current Slice
 
-The current runnable flow supports a Chengdu demo scenario and two planning providers:
+The current runnable flow supports Chengdu, Shanghai, and intentionally difficult demo scenarios, plus two planning providers:
 
-- `DemoPlanningProvider` returns a fixed structured plan for tests and local demos without credentials.
+- `DemoPlanningProvider` returns fixed structured plans for tests and local demos without credentials.
 - `DeepSeekPlanningProvider` calls DeepSeek through its OpenAI-compatible chat completions API and parses the model's JSON into the same structured plan objects.
 
 Free-text preferences are normalized into first-version preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化".

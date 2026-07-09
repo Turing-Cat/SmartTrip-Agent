@@ -49,161 +49,14 @@ class PlanningProvider(Protocol):
 
 class DemoPlanningProvider:
     def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
-        if requirement.destination != "成都":
+        if requirement.destination == "成都":
+            return _chengdu_plan(requirement)
+        if requirement.destination == "上海":
+            return _shanghai_plan(requirement)
+        if requirement.destination not in {"成都", "上海"}:
             raise DemoPlanningProviderError(
-                "本地 demo provider 目前只支持成都 demo；其他城市请使用 --provider deepseek。"
+                "本地 demo provider 目前只支持成都和上海 demo；其他城市请使用 --provider deepseek。"
             )
-
-        days = (
-            TravelDay(
-                number=1,
-                theme="城市初识与川菜体验",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=Activity(
-                            name="宽窄巷子",
-                            kind="历史文化",
-                            rationale="用轻松步行了解成都老街区，符合历史文化偏好和轻松节奏。",
-                        ),
-                        meal_suggestion="在附近尝试担担面或钟水饺。",
-                    ),
-                    TimeBlock(
-                        name="下午",
-                        main_activity=Activity(
-                            name="人民公园",
-                            kind="本地体验",
-                            rationale="茶馆和公园生活能展示成都本地体验，活动强度较低。",
-                        ),
-                        meal_suggestion="鹤鸣茶社盖碗茶。",
-                    ),
-                    TimeBlock(
-                        name="晚上",
-                        main_activity=Activity(
-                            name="奎星楼街",
-                            kind="美食",
-                            rationale="集中安排成都小吃，呼应美食偏好。",
-                        ),
-                        meal_suggestion="串串、冒菜或甜水面。",
-                    ),
-                ),
-            ),
-            TravelDay(
-                number=2,
-                theme="三国文化与老成都街区",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=Activity(
-                            name="武侯祠",
-                            kind="历史文化",
-                            rationale="三国文化主题清晰，适合历史文化偏好。",
-                        ),
-                        meal_suggestion=None,
-                    ),
-                    TimeBlock(
-                        name="下午",
-                        main_activity=Activity(
-                            name="锦里",
-                            kind="历史文化",
-                            rationale="与武侯祠相邻，减少移动并延续老街体验。",
-                        ),
-                        meal_suggestion="锦里小吃作为补充体验。",
-                    ),
-                    TimeBlock(
-                        name="晚上",
-                        main_activity=Activity(
-                            name="玉林路",
-                            kind="美食",
-                            rationale="以轻松晚餐结束一天，避免安排过满。",
-                        ),
-                        meal_suggestion="火锅或社区小馆。",
-                    ),
-                ),
-            ),
-            TravelDay(
-                number=3,
-                theme="古蜀文明与城市散步",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=Activity(
-                            name="金沙遗址博物馆",
-                            kind="历史文化",
-                            rationale="补充古蜀文明内容，让历史主题更完整。",
-                        ),
-                        meal_suggestion=None,
-                    ),
-                    TimeBlock(
-                        name="下午",
-                        main_activity=Activity(
-                            name="杜甫草堂",
-                            kind="历史文化",
-                            rationale="诗歌文化和园林散步兼具，符合轻松节奏。",
-                        ),
-                        meal_suggestion="附近茶点或简餐。",
-                    ),
-                    TimeBlock(
-                        name="晚上",
-                        main_activity=Activity(
-                            name="建设路小吃街",
-                            kind="美食",
-                            rationale="用晚间美食补足成都特色体验。",
-                        ),
-                        meal_suggestion="烤苕皮、冰粉、钵钵鸡。",
-                    ),
-                ),
-            ),
-            TravelDay(
-                number=4,
-                theme="收尾与弹性体验",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=Activity(
-                            name="成都博物馆",
-                            kind="历史文化",
-                            rationale="室内安排稳定，适合旅程尾声低强度参观。",
-                        ),
-                        meal_suggestion=None,
-                    ),
-                    TimeBlock(
-                        name="下午",
-                        main_activity=Activity(
-                            name="太古里周边散步",
-                            kind="本地体验",
-                            rationale="安排轻量城市散步和伴手礼时间，留出弹性。",
-                        ),
-                        meal_suggestion="咖啡或川式甜品。",
-                    ),
-                    TimeBlock(
-                        name="晚上",
-                        main_activity=Activity(
-                            name="返程前自由晚餐",
-                            kind="美食",
-                            rationale="保留自由选择空间，符合轻松节奏。",
-                        ),
-                        meal_suggestion="选择住处附近餐厅，降低返程压力。",
-                    ),
-                ),
-            ),
-        )
-
-        return StructuredTravelPlan(
-            destination=requirement.destination,
-            days=_shape_days_for_pace(days, requirement.pace),
-            lodging_area="春熙路/太古里或宽窄巷子周边",
-            budget_estimate="约 5200-5900 元",
-            cost_estimate=CostEstimate(
-                categories=(
-                    CostRange(category="住宿", low=2200, high=2500),
-                    CostRange(category="餐饮", low=1200, high=1400),
-                    CostRange(category="门票活动", low=600, high=700),
-                    CostRange(category="市内交通", low=400, high=500),
-                    CostRange(category="杂项缓冲", low=800, high=800),
-                )
-            ),
-        )
 
     def revise_plan(
         self,
@@ -213,6 +66,279 @@ class DemoPlanningProvider:
         attempt: int,
     ) -> StructuredTravelPlan:
         return self.create_plan(requirement)
+
+
+def _chengdu_plan(requirement: TravelRequirement) -> StructuredTravelPlan:
+    days = (
+        TravelDay(
+            number=1,
+            theme="城市初识与川菜体验",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="宽窄巷子",
+                        kind="历史文化",
+                        rationale="用轻松步行了解成都老街区，符合历史文化偏好和轻松节奏。",
+                    ),
+                    meal_suggestion="在附近尝试担担面或钟水饺。",
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="人民公园",
+                        kind="本地体验",
+                        rationale="茶馆和公园生活能展示成都本地体验，活动强度较低。",
+                    ),
+                    meal_suggestion="鹤鸣茶社盖碗茶。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="奎星楼街",
+                        kind="美食",
+                        rationale="集中安排成都小吃，呼应美食偏好。",
+                    ),
+                    meal_suggestion="串串、冒菜或甜水面。",
+                ),
+            ),
+        ),
+        TravelDay(
+            number=2,
+            theme="三国文化与老成都街区",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="武侯祠",
+                        kind="历史文化",
+                        rationale="三国文化主题清晰，适合历史文化偏好。",
+                    ),
+                    meal_suggestion=None,
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="锦里",
+                        kind="历史文化",
+                        rationale="与武侯祠相邻，减少移动并延续老街体验。",
+                    ),
+                    meal_suggestion="锦里小吃作为补充体验。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="玉林路",
+                        kind="美食",
+                        rationale="以轻松晚餐结束一天，避免安排过满。",
+                    ),
+                    meal_suggestion="火锅或社区小馆。",
+                ),
+            ),
+        ),
+        TravelDay(
+            number=3,
+            theme="古蜀文明与城市散步",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="金沙遗址博物馆",
+                        kind="历史文化",
+                        rationale="补充古蜀文明内容，让历史主题更完整。",
+                    ),
+                    meal_suggestion=None,
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="杜甫草堂",
+                        kind="历史文化",
+                        rationale="诗歌文化和园林散步兼具，符合轻松节奏。",
+                    ),
+                    meal_suggestion="附近茶点或简餐。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="建设路小吃街",
+                        kind="美食",
+                        rationale="用晚间美食补足成都特色体验。",
+                    ),
+                    meal_suggestion="烤苕皮、冰粉、钵钵鸡。",
+                ),
+            ),
+        ),
+        TravelDay(
+            number=4,
+            theme="收尾与弹性体验",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="成都博物馆",
+                        kind="历史文化",
+                        rationale="室内安排稳定，适合旅程尾声低强度参观。",
+                    ),
+                    meal_suggestion=None,
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="太古里周边散步",
+                        kind="本地体验",
+                        rationale="安排轻量城市散步和伴手礼时间，留出弹性。",
+                    ),
+                    meal_suggestion="咖啡或川式甜品。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="返程前自由晚餐",
+                        kind="美食",
+                        rationale="保留自由选择空间，符合轻松节奏。",
+                    ),
+                    meal_suggestion="选择住处附近餐厅，降低返程压力。",
+                ),
+            ),
+        ),
+    )
+
+    return StructuredTravelPlan(
+        destination=requirement.destination,
+        days=_shape_days_for_pace(days, requirement.pace),
+        lodging_area="春熙路/太古里或宽窄巷子周边",
+        budget_estimate="约 5200-5900 元",
+        cost_estimate=CostEstimate(
+            categories=(
+                CostRange(category="住宿", low=2200, high=2500),
+                CostRange(category="餐饮", low=1200, high=1400),
+                CostRange(category="门票活动", low=600, high=700),
+                CostRange(category="市内交通", low=400, high=500),
+                CostRange(category="杂项缓冲", low=800, high=800),
+            )
+        ),
+    )
+
+
+def _shanghai_plan(requirement: TravelRequirement) -> StructuredTravelPlan:
+    days = (
+        TravelDay(
+            number=1,
+            theme="城市历史与人民广场片区",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="上海博物馆",
+                        kind="历史文化",
+                        rationale="用系统展陈了解上海和江南文化，室内参观稳定，适合第一天建立背景。",
+                    ),
+                    meal_suggestion="人民广场周边简餐。",
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="人民广场与南京路步行街",
+                        kind="本地体验",
+                        rationale="从城市中心观察上海商业街区和日常人流，移动距离短。",
+                    ),
+                    meal_suggestion="南京路周边本帮面或生煎。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="外滩建筑群",
+                        kind="历史文化",
+                        rationale="万国建筑群能展示近代上海城市史，夜间观景节奏轻松。",
+                    ),
+                    meal_suggestion="外滩周边轻食，控制预算。",
+                ),
+            ),
+        ),
+        TravelDay(
+            number=2,
+            theme="海派文化与街区漫步",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="武康路历史文化街区",
+                        kind="历史文化",
+                        rationale="通过街区建筑理解海派文化，适合标准节奏下半日步行。",
+                    ),
+                    meal_suggestion="武康路附近咖啡或简餐。",
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="徐家汇源",
+                        kind="历史文化",
+                        rationale="教堂、藏书楼和近代教育建筑集中，延续历史主题且移动顺路。",
+                    ),
+                    meal_suggestion="徐家汇商圈平价餐厅。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="田子坊",
+                        kind="本地体验",
+                        rationale="用轻量街区体验收尾，观察里弄改造和本地商业生活。",
+                    ),
+                    meal_suggestion="田子坊周边小吃或本帮菜简餐。",
+                ),
+            ),
+        ),
+        TravelDay(
+            number=3,
+            theme="城市更新与返程弹性",
+            time_blocks=(
+                TimeBlock(
+                    name="上午",
+                    main_activity=Activity(
+                        name="中华艺术宫",
+                        kind="历史文化",
+                        rationale="室内艺术展馆容量大，适合预算友好的文化体验。",
+                    ),
+                    meal_suggestion="世博源周边简餐。",
+                ),
+                TimeBlock(
+                    name="下午",
+                    main_activity=Activity(
+                        name="陆家嘴滨江步道",
+                        kind="本地体验",
+                        rationale="用滨江视角观察城市更新和浦东天际线，安排为返程前轻量活动。",
+                    ),
+                    meal_suggestion="陆家嘴商场轻食。",
+                ),
+                TimeBlock(
+                    name="晚上",
+                    main_activity=Activity(
+                        name="返程前自由晚餐",
+                        kind="本地体验",
+                        rationale="保留弹性整理行李和返程时间，避免最后一天过满。",
+                    ),
+                    meal_suggestion="选择住处或交通枢纽附近餐厅。",
+                ),
+            ),
+        ),
+    )
+
+    return StructuredTravelPlan(
+        destination=requirement.destination,
+        days=_shape_days_for_pace(days, requirement.pace),
+        lodging_area="人民广场/南京东路或徐家汇周边",
+        budget_estimate="约 2400-3000 元",
+        cost_estimate=CostEstimate(
+            categories=(
+                CostRange(category="住宿", low=1200, high=1500),
+                CostRange(category="餐饮", low=500, high=650),
+                CostRange(category="门票活动", low=250, high=350),
+                CostRange(category="市内交通", low=200, high=250),
+                CostRange(category="杂项缓冲", low=250, high=250),
+            )
+        ),
+    )
 
 
 def _shape_days_for_pace(

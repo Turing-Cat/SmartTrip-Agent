@@ -155,7 +155,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
 
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("生成错误", completed.stderr)
-        self.assertIn("成都 demo", completed.stderr)
+        self.assertIn("成都和上海 demo", completed.stderr)
         self.assertNotIn("Traceback", completed.stderr)
 
     def test_cli_confirmation_no_cancels_before_provider_setup(self):

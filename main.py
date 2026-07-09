@@ -4,7 +4,11 @@ import argparse
 import os
 from pathlib import Path
 
-from smarttrip_agent.demo import chengdu_demo_requirement, difficult_demo_requirement
+from smarttrip_agent.demo import (
+    chengdu_demo_requirement,
+    difficult_demo_requirement,
+    shanghai_demo_requirement,
+)
 from smarttrip_agent.models import TravelRequirement
 from smarttrip_agent.providers import (
     DemoPlanningProviderError,
@@ -30,7 +34,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SmartTrip Agent CLI demo")
     parser.add_argument(
         "--demo",
-        choices=("chengdu", "difficult", "none"),
+        choices=("chengdu", "shanghai", "difficult", "none"),
         default="chengdu",
         help="Run a built-in demo scenario.",
     )
@@ -66,6 +70,8 @@ def main() -> None:
     try:
         if args.demo == "chengdu":
             requirement = chengdu_demo_requirement()
+        elif args.demo == "shanghai":
+            requirement = shanghai_demo_requirement()
         elif args.demo == "difficult":
             requirement = difficult_demo_requirement()
         else:

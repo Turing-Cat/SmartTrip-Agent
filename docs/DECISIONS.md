@@ -79,3 +79,11 @@ Decision: `--demo none` shows a requirement summary and asks for confirmation be
 Reasoning: Custom CLI input is vulnerable to typing mistakes and terminal rendering artifacts, especially with Chinese text. Confirmation gives the user one last checkpoint before spending real API calls or hitting provider configuration errors.
 
 Lesson: Put cheap human confirmation before expensive external side effects. The right boundary is after clarification has produced a requirement, but before provider setup and generation.
+
+## 2026-07-09: Keep Multiple Fixed Demo Scenarios Offline
+
+Decision: The demo provider supports both Chengdu and Shanghai fixed plans, while the difficult demo reuses the fixed provider with an intentionally impossible budget.
+
+Reasoning: Demo scenarios should be reliable without API keys, network access, or model variability. Chengdu shows food and history with relaxed pace; Shanghai shows history and local experience with standard pace; the difficult scenario shows the failure path.
+
+Lesson: A credible portfolio demo needs stable story paths. Real APIs prove integration, but fixed demos make walkthroughs repeatable.

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from smarttrip_agent.demo import chengdu_demo_requirement
+from smarttrip_agent.demo import chengdu_demo_requirement, shanghai_demo_requirement
 from smarttrip_agent.models import TravelDataBundle, WeatherSnapshot
 from smarttrip_agent.workflow import run_planning_workflow
 
@@ -62,6 +62,28 @@ class CliPlanningWorkflowTests(unittest.TestCase):
             self.assertIn("## 检查摘要", exported)
             self.assertIn("最终状态: success", exported)
 
+    def test_shanghai_demo_cli_outputs_standard_history_local_plan(self):
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "main.py",
+                "--demo",
+                "shanghai",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+        output = completed.stdout
+        self.assertIn("智慧旅行计划：上海 3 日", output)
+        self.assertIn("人数: 1 人", output)
+        self.assertIn("预算: 3000 元", output)
+        self.assertIn("节奏: 标准", output)
+        self.assertIn("上海博物馆", output)
+        self.assertIn("本地体验", output)
+        self.assertIn("最终状态: success", output)
+
     def test_workflow_returns_structured_time_block_plan(self):
         result = run_planning_workflow(chengdu_demo_requirement())
 
@@ -78,6 +100,21 @@ class CliPlanningWorkflowTests(unittest.TestCase):
 
         self.assertTrue(result.check_summary)
         self.assertTrue(all(check.status == "passed" for check in result.check_summary))
+
+    def test_shanghai_demo_workflow_returns_structured_plan(self):
+        result = run_planning_workflow(shanghai_demo_requirement())
+
+        self.assertEqual(result.status, "success")
+        self.assertEqual(result.plan.destination, "上海")
+        self.assertEqual(len(result.plan.days), 3)
+        self.assertEqual(result.requirement.pace, "标准")
+        activity_names = {
+            block.main_activity.name
+            for day in result.plan.days
+            for block in day.time_blocks
+        }
+        self.assertIn("上海博物馆", activity_names)
+        self.assertIn("武康路历史文化街区", activity_names)
 
     def test_workflow_can_include_external_travel_data_findings(self):
         result = run_planning_workflow(
