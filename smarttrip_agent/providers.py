@@ -26,6 +26,10 @@ class DeepSeekGenerationError(RuntimeError):
     pass
 
 
+class DemoPlanningProviderError(RuntimeError):
+    pass
+
+
 HttpPost = Callable[[str, dict[str, str], dict[str, object]], dict[str, object]]
 
 
@@ -46,7 +50,9 @@ class PlanningProvider(Protocol):
 class DemoPlanningProvider:
     def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
         if requirement.destination != "成都":
-            raise ValueError("The skeleton currently supports only the Chengdu demo scenario.")
+            raise DemoPlanningProviderError(
+                "本地 demo provider 目前只支持成都 demo；其他城市请使用 --provider deepseek。"
+            )
 
         days = (
             TravelDay(

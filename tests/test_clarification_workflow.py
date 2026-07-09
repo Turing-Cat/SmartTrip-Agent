@@ -38,6 +38,27 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertIn("偏好", "\n".join(prompts))
         self.assertIn("节奏", "\n".join(prompts))
 
+    def test_collects_numeric_answers_with_chinese_units(self):
+        answers = iter(
+            [
+                "武汉",
+                "3天",
+                "2人",
+                "6000元",
+                "想吃热干面，也想看历史文化",
+                "标准",
+            ]
+        )
+
+        requirement = collect_travel_requirement(
+            input_fn=lambda prompt: next(answers),
+        )
+
+        self.assertEqual(requirement.destination, "武汉")
+        self.assertEqual(requirement.days, 3)
+        self.assertEqual(requirement.travelers, 2)
+        self.assertEqual(requirement.budget, 6000)
+
     def test_complete_requirement_does_not_prompt(self):
         prompts: list[str] = []
 
@@ -83,6 +104,54 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertIn("节奏", output)
         self.assertIn("智慧旅行计划：成都 4 日", output)
         self.assertIn("偏好: 美食、历史文化", output)
+
+    def test_cli_accepts_numeric_answers_with_units(self):
+        completed = subprocess.run(
+            [sys.executable, "main.py", "--demo", "none"],
+            input="\n".join(
+                [
+                    "成都",
+                    "4天",
+                    "2人",
+                    "6000元",
+                    "想吃地道小吃，也想看历史文化",
+                    "轻松",
+                ]
+            )
+            + "\n",
+            capture_output=True,
+            text=True,
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
+            check=True,
+        )
+
+        self.assertIn("智慧旅行计划：成都 4 日", completed.stdout)
+        self.assertIn("人数: 2 人", completed.stdout)
+        self.assertIn("预算: 6000 元", completed.stdout)
+
+    def test_cli_non_chengdu_demo_provider_fails_without_traceback(self):
+        completed = subprocess.run(
+            [sys.executable, "main.py", "--demo", "none"],
+            input="\n".join(
+                [
+                    "武汉",
+                    "3天",
+                    "2人",
+                    "6000元",
+                    "想吃热干面，也想看历史文化",
+                    "标准",
+                ]
+            )
+            + "\n",
+            capture_output=True,
+            text=True,
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("生成错误", completed.stderr)
+        self.assertIn("成都 demo", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr)
 
     def test_cli_missing_interactive_input_fails_without_traceback(self):
         completed = subprocess.run(

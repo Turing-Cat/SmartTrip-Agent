@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from smarttrip_agent.models import TravelRequirement
@@ -79,9 +80,17 @@ def _ask_non_empty(input_fn: InputFn, prompt: str) -> str:
 def _ask_positive_int(input_fn: InputFn, prompt: str) -> int:
     while True:
         answer = input_fn(f"{prompt} ")
-        try:
-            value = int(answer.strip())
-        except ValueError:
+        value = _parse_positive_int(answer)
+        if value is None:
             continue
-        if value > 0:
-            return value
+        return value
+
+
+def _parse_positive_int(answer: str) -> int | None:
+    match = re.search(r"\d+", answer.replace(",", ""))
+    if not match:
+        return None
+    value = int(match.group())
+    if value <= 0:
+        return None
+    return value

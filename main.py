@@ -6,6 +6,7 @@ from pathlib import Path
 
 from smarttrip_agent.demo import chengdu_demo_requirement
 from smarttrip_agent.providers import (
+    DemoPlanningProviderError,
     DeepSeekConfigurationError,
     DeepSeekGenerationError,
     DeepSeekPlanningProvider,
@@ -95,7 +96,7 @@ def main() -> None:
             provider=provider,
             travel_data_provider=travel_data_provider,
         )
-    except (DeepSeekGenerationError, AmapDataError) as exc:
+    except (DeepSeekGenerationError, AmapDataError, DemoPlanningProviderError) as exc:
         parser.exit(2, f"生成错误: {exc}\n")
 
     print(render_cli_output(result))
