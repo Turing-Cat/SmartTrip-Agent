@@ -146,7 +146,8 @@ def _confirm_requirement(
     output_fn(f"- 天数: {requirement.days}")
     output_fn(f"- 人数: {requirement.travelers}")
     output_fn(f"- 预算: {requirement.budget} 元")
-    output_fn(f"- 偏好: {'、'.join(normalized_preferences)}")
+    output_fn(f"- 偏好原文: {'、'.join(requirement.preferences)}")
+    output_fn(f"- 偏好初步识别: {'、'.join(normalized_preferences)}")
     output_fn(f"- 节奏: {requirement.pace}")
     output_fn("")
 

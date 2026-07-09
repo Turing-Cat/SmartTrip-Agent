@@ -18,7 +18,7 @@ The current runnable flow supports Chengdu, Shanghai, and intentionally difficul
 - `DemoPlanningProvider` returns fixed structured plans for tests and local demos without credentials.
 - `DeepSeekPlanningProvider` calls DeepSeek through its OpenAI-compatible chat completions API and parses the model's JSON into the same structured plan objects.
 
-Free-text preferences are normalized into first-version preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化". The workflow now inspects planned activities to see whether those tags are actually represented; weak preference coverage is shown as advisory instead of pretending the match is perfect.
+Free-text preferences are normalized into project preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化". When the active planning provider can interpret preferences, such as `DeepSeekPlanningProvider`, the workflow asks the model to map the user's natural wording to the supported tag list. Code still validates those tags and falls back to keyword rules when model interpretation fails. The workflow then inspects planned activities to see whether those tags are actually represented; weak preference coverage is shown as advisory instead of pretending the match is perfect.
 
 The workflow can also attach external travel data through `AmapTravelDataProvider`. This provider collects city adcode, weather, activity POIs, restaurant POIs, hotel candidates, and distance estimates. Opening-hours data is treated carefully: if the provider does not return reliable hours, the workflow records an advisory data gap instead of claiming a hard pass or hard fail.
 
@@ -29,6 +29,8 @@ Weather, distance, and opening-hours data now affect the workflow too. Rain or h
 The CLI can now collect missing travel requirements before planning. This is called a clarification turn: the agent asks for key missing information such as destination, trip length, traveler count, budget, preferences, and pace instead of generating a vague plan.
 
 For custom trips, the CLI now shows a requirement confirmation page before provider setup. This lets the user catch terminal input mistakes before DeepSeek or Amap is initialized, which protects real API calls from accidental bad input.
+
+The confirmation page shows both the raw preference text and a rule-based initial preference recognition. Provider-backed model interpretation happens later inside the workflow, after confirmation, because provider setup is intentionally kept behind the user's final approval.
 
 The workflow also has an explicit planning-failure path. If blocking failures remain after three revision attempts, the result becomes `planning_failure`, keeps the last candidate plan only as a clearly marked risky candidate, and shows manual adjustment suggestions.
 
@@ -45,6 +47,8 @@ The budget revision loop shows why agent workflows need state, not just one prom
 The same revision loop now applies to external data failures. The model can propose a new plan, but code re-checks the new plan against budget and external data before it becomes user-facing.
 
 LangGraph does not replace the provider boundary or deterministic checks. It makes the state transitions visible, while the same Python functions still own generation, data collection, checking, and rendering responsibilities.
+
+Preference interpretation is a good example of mixing model judgment with code guardrails. The model is better at seeing that "路途中的美景" means nature/scenery, but code still owns the allowed vocabulary, de-duplication, and fallback behavior.
 
 Clarification turns happen before generation. They are different from revision attempts: clarification collects missing user intent, while revision changes a candidate plan after checks fail.
 

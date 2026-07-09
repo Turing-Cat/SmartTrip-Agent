@@ -102,6 +102,45 @@ class DeepSeekGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(DeepSeekConfigurationError, "DEEPSEEK_API_KEY"):
             DeepSeekPlanningProvider.from_env(env={})
 
+    def test_deepseek_provider_interprets_free_text_preferences(self):
+        captured: dict[str, object] = {}
+
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["payload"] = payload
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {"preferences": ["历史文化", "自然风景"]},
+                                ensure_ascii=False,
+                            )
+                        }
+                    }
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(
+            api_key="test-key",
+            base_url="https://api.deepseek.com",
+            model="deepseek-v4-pro",
+            http_post=fake_http_post,
+        )
+
+        preferences = provider.interpret_preferences(
+            ("体验西藏的文化和路途中的美景",)
+        )
+
+        self.assertEqual(preferences, ("历史文化", "自然风景"))
+        self.assertEqual(captured["url"], "https://api.deepseek.com/chat/completions")
+        payload = captured["payload"]
+        self.assertEqual(payload["max_tokens"], 600)
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertIn("允许标签只有", payload["messages"][0]["content"])
+        self.assertIn("路途中的美景", payload["messages"][1]["content"])
+
     def test_deepseek_provider_accepts_named_time_block_object(self):
         def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
             plan_json = {

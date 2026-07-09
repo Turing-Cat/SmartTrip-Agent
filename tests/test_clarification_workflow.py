@@ -106,7 +106,8 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertIn("请确认旅行需求", output)
         self.assertIn("确认生成吗", output)
         self.assertIn("智慧旅行计划：成都 4 日", output)
-        self.assertIn("偏好: 美食、历史文化", output)
+        self.assertIn("偏好原文: 想吃地道小吃，也想看历史文化", output)
+        self.assertIn("偏好初步识别: 美食、历史文化", output)
 
     def test_cli_accepts_numeric_answers_with_units(self):
         completed = subprocess.run(

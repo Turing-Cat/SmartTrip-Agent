@@ -103,3 +103,11 @@ Decision: `run_planning_workflow` now invokes a compiled LangGraph `StateGraph` 
 Reasoning: The project already had a real state machine hidden inside ordinary Python control flow. LangGraph makes those transitions inspectable while preserving the existing provider boundaries and test seams.
 
 Lesson: Add orchestration tooling after the domain states are understood. The graph should clarify the workflow, not hide business logic inside framework glue.
+
+## 2026-07-09: Use Model-Assisted Preference Interpretation With Rule Fallback
+
+Decision: Preference normalization now asks a provider to interpret free-text preferences when the provider exposes `interpret_preferences`; `DeepSeekPlanningProvider` implements this with a constrained JSON prompt. The workflow validates returned tags against the supported preference vocabulary and falls back to keyword rules if model interpretation fails.
+
+Reasoning: User preference text is semantic. A phrase like "体验西藏的文化和路途中的美景" should map to both "历史文化" and "自然风景", but a pure keyword list can miss natural wording. At the same time, the rest of the product needs a stable tag vocabulary for checks and rendering. The CLI confirmation page still uses rule-based initial recognition because provider setup intentionally happens only after confirmation.
+
+Lesson: Let the model handle fuzzy language understanding, but let code own the product contract: allowed labels, de-duplication, fallback, and downstream checks.

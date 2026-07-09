@@ -16,7 +16,10 @@ from smarttrip_agent.models import (
     WeatherSnapshot,
     WorkflowResult,
 )
-from smarttrip_agent.preferences import normalize_preference_tags
+from smarttrip_agent.preferences import (
+    normalize_preference_tags,
+    validate_preference_tags,
+)
 from smarttrip_agent.providers import DemoPlanningProvider, PlanningProvider
 from smarttrip_agent.requirements import normalize_pace
 
@@ -96,7 +99,12 @@ def build_planning_graph() -> Any:
 def _normalize_requirement_node(
     state: PlanningWorkflowState,
 ) -> PlanningWorkflowState:
-    return {"requirement": _normalize_requirement(state["requirement"])}
+    return {
+        "requirement": _normalize_requirement(
+            state["requirement"],
+            state.get("provider"),
+        )
+    }
 
 
 def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
@@ -556,12 +564,31 @@ def _has_revisable_blocking_failure(
     )
 
 
-def _normalize_requirement(requirement: TravelRequirement) -> TravelRequirement:
+def _normalize_requirement(
+    requirement: TravelRequirement,
+    preference_interpreter: object | None = None,
+) -> TravelRequirement:
     return TravelRequirement(
         destination=requirement.destination,
         days=requirement.days,
         travelers=requirement.travelers,
         budget=requirement.budget,
-        preferences=normalize_preference_tags(requirement.preferences),
+        preferences=_interpret_preference_tags(
+            requirement.preferences,
+            preference_interpreter,
+        ),
         pace=normalize_pace(requirement.pace),
     )
+
+
+def _interpret_preference_tags(
+    preferences: tuple[str, ...],
+    preference_interpreter: object | None,
+) -> tuple[str, ...]:
+    interpret = getattr(preference_interpreter, "interpret_preferences", None)
+    if callable(interpret):
+        try:
+            return validate_preference_tags(tuple(interpret(preferences)), preferences)
+        except Exception:
+            pass
+    return normalize_preference_tags(preferences)

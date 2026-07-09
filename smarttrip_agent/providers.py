@@ -16,6 +16,10 @@ from smarttrip_agent.models import (
     TravelDay,
     TravelRequirement,
 )
+from smarttrip_agent.preferences import (
+    supported_preference_tags_text,
+    validate_preference_tags,
+)
 
 
 class DeepSeekConfigurationError(RuntimeError):
@@ -423,6 +427,19 @@ class DeepSeekPlanningProvider:
     def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
         return self._create_plan_from_messages(_build_messages(requirement))
 
+    def interpret_preferences(self, preferences: tuple[str, ...]) -> tuple[str, ...]:
+        content = self._post_chat_messages(
+            _build_preference_messages(preferences),
+            max_tokens=600,
+        )
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise DeepSeekGenerationError(
+                "DeepSeek returned non-JSON preference content."
+            ) from exc
+        return _preference_tags_from_dict(data, preferences)
+
     def revise_plan(
         self,
         requirement: TravelRequirement,
@@ -438,11 +455,26 @@ class DeepSeekPlanningProvider:
         self,
         messages: list[dict[str, str]],
     ) -> StructuredTravelPlan:
+        content = self._post_chat_messages(messages, max_tokens=4000)
+        try:
+            plan_data = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise DeepSeekGenerationError(
+                "DeepSeek returned non-JSON plan content."
+            ) from exc
+
+        return _structured_plan_from_dict(plan_data)
+
+    def _post_chat_messages(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+    ) -> str:
         payload = {
             "model": self._model,
             "messages": messages,
             "response_format": {"type": "json_object"},
-            "max_tokens": 4000,
+            "max_tokens": max_tokens,
             "stream": False,
         }
         headers = {
@@ -455,13 +487,7 @@ class DeepSeekPlanningProvider:
             headers,
             payload,
         )
-        content = _extract_message_content(response)
-        try:
-            plan_data = json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise DeepSeekGenerationError("DeepSeek returned non-JSON plan content.") from exc
-
-        return _structured_plan_from_dict(plan_data)
+        return _extract_message_content(response)
 
 
 def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
@@ -504,6 +530,25 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
     ]
 
 
+def _build_preference_messages(preferences: tuple[str, ...]) -> list[dict[str, str]]:
+    return [
+        {
+            "role": "system",
+            "content": (
+                "你是旅行偏好理解器。必须只输出 json，不要输出 Markdown。"
+                "你的任务是把用户的自由文本偏好映射到允许的标签。"
+                f"允许标签只有：{supported_preference_tags_text()}。"
+                'JSON 结构必须是 {"preferences":["标签1","标签2"]}。'
+                "不要创造新标签；没有匹配时输出空数组。"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"用户偏好原文：{'；'.join(preferences)}",
+        },
+    ]
+
+
 def _build_revision_messages(
     requirement: TravelRequirement,
     plan: StructuredTravelPlan,
@@ -542,6 +587,21 @@ def _extract_message_content(response: object) -> str:
     if not isinstance(content, str) or not content.strip():
         raise DeepSeekGenerationError("DeepSeek returned empty plan content.")
     return content
+
+
+def _preference_tags_from_dict(
+    data: object,
+    fallback_preferences: tuple[str, ...],
+) -> tuple[str, ...]:
+    if not isinstance(data, dict):
+        raise DeepSeekGenerationError("DeepSeek preference JSON must be an object.")
+    raw_tags = data.get("preferences")
+    if not isinstance(raw_tags, list):
+        raise DeepSeekGenerationError("DeepSeek preference JSON must include preferences array.")
+    return validate_preference_tags(
+        tuple(str(tag) for tag in raw_tags),
+        fallback_preferences,
+    )
 
 
 def _structured_plan_from_dict(plan_data: object) -> StructuredTravelPlan:

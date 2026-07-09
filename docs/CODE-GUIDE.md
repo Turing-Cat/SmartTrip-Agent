@@ -8,11 +8,11 @@ Read the code in this order:
 
 2. `smarttrip_agent/providers.py`
 
-   Owns plan generation. `DemoPlanningProvider` is the fake provider for deterministic local runs. `DeepSeekPlanningProvider` is the real API-backed provider and converts model JSON into `StructuredTravelPlan`. This is also where common LLM JSON shape drift is normalized, such as `time_blocks` arriving as a named object or text list instead of the preferred object array.
+   Owns plan generation. `DemoPlanningProvider` is the fake provider for deterministic local runs. `DeepSeekPlanningProvider` is the real API-backed provider and converts model JSON into `StructuredTravelPlan`. It can also interpret free-text preferences into supported project tags before generation. This is also where common LLM JSON shape drift is normalized, such as `time_blocks` arriving as a named object or text list instead of the preferred object array.
 
 3. `smarttrip_agent/preferences.py`
 
-   Normalizes raw preference text into the first-version preference tags used by checks and output.
+   Defines the supported preference tag vocabulary, validates model-returned tags, and provides keyword fallback normalization for raw preference text.
 
 4. `smarttrip_agent/requirements.py`
 
@@ -20,7 +20,7 @@ Read the code in this order:
 
 5. `smarttrip_agent/workflow.py`
 
-   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, ask a provider for a plan, run deterministic budget and preference checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
+   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, ask a provider for a plan, run deterministic budget and preference checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
 
 6. `smarttrip_agent/travel_data.py`
 
@@ -37,13 +37,13 @@ Read the code in this order:
 ## Test Map
 
 - `tests/test_cli_planning_workflow.py` verifies the visible CLI and structured workflow skeleton.
-- `tests/test_deepseek_generation.py` verifies the DeepSeek request shape, clear configuration failures, and preference normalization through the workflow.
+- `tests/test_deepseek_generation.py` verifies the DeepSeek request shape, clear configuration failures, DeepSeek-backed preference interpretation, and preference normalization through the workflow.
 - `tests/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, and structured travel data collection.
 - `tests/test_budget_workflow.py` verifies budget ranges, over-budget revision, retry limits, missing budget, missing estimates, and range-crossing advisory behavior.
 - `tests/test_travel_data_checks.py` verifies weather, distance, confirmed-closure, and opening-hours advisory behavior through the public workflow.
 - `tests/test_clarification_workflow.py` verifies requirement clarification, complete input, CLI interactive collection, confirmation behavior, and pace behavior.
 - `tests/test_planning_failure.py` verifies retry-limit failure, risky candidate marking, manual adjustment suggestions, and the intentionally difficult demo scenario.
-- `tests/test_preference_checks.py` verifies full, partial, and missing preference coverage behavior.
+- `tests/test_preference_checks.py` verifies provider-backed preference interpretation, rule fallback, and full, partial, and missing preference coverage behavior.
 - `tests/test_langgraph_workflow.py` verifies the public LangGraph node structure and public workflow result behavior.
 
 Run tests with:
