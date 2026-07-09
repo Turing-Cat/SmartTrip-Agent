@@ -87,3 +87,11 @@ Decision: The demo provider supports both Chengdu and Shanghai fixed plans, whil
 Reasoning: Demo scenarios should be reliable without API keys, network access, or model variability. Chengdu shows food and history with relaxed pace; Shanghai shows history and local experience with standard pace; the difficult scenario shows the failure path.
 
 Lesson: A credible portfolio demo needs stable story paths. Real APIs prove integration, but fixed demos make walkthroughs repeatable.
+
+## 2026-07-09: Treat Weak Preference Match as Advisory
+
+Decision: Preference checks inspect activity kind, name, rationale, and meal suggestions. Missing preference coverage is advisory rather than blocking.
+
+Reasoning: Preference matching is important, but first-version keyword coverage is not precise enough to force replanning. Showing weak coverage keeps the user informed without overclaiming certainty.
+
+Lesson: Not every imperfect match should block the workflow. Use advisory status when the signal is useful but not strong enough to reject a plan.

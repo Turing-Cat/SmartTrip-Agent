@@ -18,7 +18,7 @@ The current runnable flow supports Chengdu, Shanghai, and intentionally difficul
 - `DemoPlanningProvider` returns fixed structured plans for tests and local demos without credentials.
 - `DeepSeekPlanningProvider` calls DeepSeek through its OpenAI-compatible chat completions API and parses the model's JSON into the same structured plan objects.
 
-Free-text preferences are normalized into first-version preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化".
+Free-text preferences are normalized into first-version preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化". The workflow now inspects planned activities to see whether those tags are actually represented; weak preference coverage is shown as advisory instead of pretending the match is perfect.
 
 The workflow can also attach external travel data through `AmapTravelDataProvider`. This provider collects city adcode, weather, activity POIs, restaurant POIs, hotel candidates, and distance estimates. Opening-hours data is treated carefully: if the provider does not return reliable hours, the workflow records an advisory data gap instead of claiming a hard pass or hard fail.
 

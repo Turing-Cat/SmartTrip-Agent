@@ -104,11 +104,7 @@ def _run_skeleton_checks(
     return (
         _run_budget_check(requirement, plan.cost_estimate),
         _run_pace_check(requirement, plan),
-        CheckResult(
-            name="偏好",
-            status="passed",
-            message=f"计划覆盖{'、'.join(requirement.preferences)}偏好。",
-        ),
+        _run_preference_check(requirement, plan),
     )
 
 
@@ -127,6 +123,84 @@ def _run_pace_check(
             "活动密度已按节奏调整。"
         ),
     )
+
+
+_PREFERENCE_MATCH_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "美食": ("美食", "吃", "小吃", "火锅", "餐厅", "餐饮", "川菜", "生煎", "本帮"),
+    "历史文化": (
+        "历史",
+        "文化",
+        "博物馆",
+        "遗址",
+        "古迹",
+        "三国",
+        "建筑",
+        "艺术",
+        "教堂",
+        "展馆",
+    ),
+    "自然风景": ("自然", "风景", "山", "湖", "公园", "户外", "滨江", "海", "步道"),
+    "亲子友好": ("亲子", "孩子", "儿童", "家庭"),
+    "购物": ("购物", "商场", "买", "伴手礼", "步行街"),
+    "夜生活": ("夜生活", "酒吧", "夜市", "夜景", "晚上", "夜间"),
+    "本地体验": ("本地", "当地", "市井", "茶馆", "生活", "街区", "里弄"),
+    "避开网红": ("小众", "避开网红", "非网红", "安静"),
+}
+
+
+def _run_preference_check(
+    requirement: TravelRequirement,
+    plan: StructuredTravelPlan,
+) -> CheckResult:
+    covered = tuple(
+        preference
+        for preference in requirement.preferences
+        if _plan_matches_preference(plan, preference)
+    )
+    missing = tuple(
+        preference
+        for preference in requirement.preferences
+        if preference not in covered
+    )
+    if not missing:
+        return CheckResult(
+            name="偏好",
+            status="passed",
+            message=f"偏好匹配已覆盖: {'、'.join(covered)}。",
+        )
+
+    covered_text = "、".join(covered) if covered else "无"
+    return CheckResult(
+        name="偏好",
+        status="advisory",
+        message=(
+            f"偏好匹配偏弱，已覆盖: {covered_text}；"
+            f"缺少: {'、'.join(missing)}。"
+        ),
+    )
+
+
+def _plan_matches_preference(
+    plan: StructuredTravelPlan,
+    preference: str,
+) -> bool:
+    keywords = _PREFERENCE_MATCH_KEYWORDS.get(preference, (preference,))
+    for day in plan.days:
+        for block in day.time_blocks:
+            activity = block.main_activity
+            haystack = " ".join(
+                part
+                for part in (
+                    activity.name,
+                    activity.kind,
+                    activity.rationale,
+                    block.meal_suggestion or "",
+                )
+                if part
+            )
+            if activity.kind == preference or any(keyword in haystack for keyword in keywords):
+                return True
+    return False
 
 
 def _append_travel_data_checks(
