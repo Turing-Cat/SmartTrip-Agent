@@ -71,3 +71,11 @@ Decision: When blocking failures remain after three revision attempts, the workf
 Reasoning: A candidate plan can still be useful after checks fail, but only if the UI makes the risk impossible to miss. Reusing the same wording as a successful itinerary would teach users to trust an invalid plan.
 
 Lesson: Failure is a product state, not just an exception. Agent workflows need honest terminal states for "we tried, checked, and still cannot satisfy the constraints."
+
+## 2026-07-09: Confirm Custom Requirements Before Provider Setup
+
+Decision: `--demo none` shows a requirement summary and asks for confirmation before initializing DeepSeek or Amap providers.
+
+Reasoning: Custom CLI input is vulnerable to typing mistakes and terminal rendering artifacts, especially with Chinese text. Confirmation gives the user one last checkpoint before spending real API calls or hitting provider configuration errors.
+
+Lesson: Put cheap human confirmation before expensive external side effects. The right boundary is after clarification has produced a requirement, but before provider setup and generation.

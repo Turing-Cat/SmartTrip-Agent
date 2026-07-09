@@ -5,12 +5,14 @@ import os
 from pathlib import Path
 
 from smarttrip_agent.demo import chengdu_demo_requirement, difficult_demo_requirement
+from smarttrip_agent.models import TravelRequirement
 from smarttrip_agent.providers import (
     DemoPlanningProviderError,
     DeepSeekConfigurationError,
     DeepSeekGenerationError,
     DeepSeekPlanningProvider,
 )
+from smarttrip_agent.preferences import normalize_preference_tags
 from smarttrip_agent.rendering import render_cli_output, render_markdown
 from smarttrip_agent.requirements import collect_travel_requirement
 from smarttrip_agent.travel_data import (
@@ -75,6 +77,9 @@ def main() -> None:
                 preferences=(args.preferences,) if args.preferences else None,
                 pace=args.pace,
             )
+            if not _confirm_requirement(requirement):
+                print("已取消生成。")
+                return
     except EOFError:
         parser.exit(2, "输入错误: 缺少用于补齐旅行需求的交互输入。\n")
     try:
@@ -121,6 +126,31 @@ def _load_dotenv(path: Path) -> None:
         value = value.strip().strip("\"'")
         if key and key not in os.environ:
             os.environ[key] = value
+
+
+def _confirm_requirement(
+    requirement: TravelRequirement,
+    input_fn=input,
+    output_fn=print,
+) -> bool:
+    normalized_preferences = normalize_preference_tags(requirement.preferences)
+    output_fn("")
+    output_fn("请确认旅行需求")
+    output_fn(f"- 目的地: {requirement.destination}")
+    output_fn(f"- 天数: {requirement.days}")
+    output_fn(f"- 人数: {requirement.travelers}")
+    output_fn(f"- 预算: {requirement.budget} 元")
+    output_fn(f"- 偏好: {'、'.join(normalized_preferences)}")
+    output_fn(f"- 节奏: {requirement.pace}")
+    output_fn("")
+
+    while True:
+        answer = input_fn("确认生成吗？(y/n) ").strip().lower()
+        if answer in {"y", "yes", "是", "确认", "好"}:
+            return True
+        if answer in {"n", "no", "否", "不", "取消"}:
+            return False
+        output_fn("请输入 y 或 n。")
 
 
 if __name__ == "__main__":

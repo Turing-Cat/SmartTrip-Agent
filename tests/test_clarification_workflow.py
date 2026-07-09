@@ -86,6 +86,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                     "6000",
                     "想吃地道小吃，也想看历史文化",
                     "轻松",
+                    "y",
                 ]
             )
             + "\n",
@@ -102,6 +103,8 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertIn("预算", output)
         self.assertIn("偏好", output)
         self.assertIn("节奏", output)
+        self.assertIn("请确认旅行需求", output)
+        self.assertIn("确认生成吗", output)
         self.assertIn("智慧旅行计划：成都 4 日", output)
         self.assertIn("偏好: 美食、历史文化", output)
 
@@ -116,6 +119,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                     "6000元",
                     "想吃地道小吃，也想看历史文化",
                     "轻松",
+                    "yes",
                 ]
             )
             + "\n",
@@ -140,6 +144,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                     "6000元",
                     "想吃热干面，也想看历史文化",
                     "标准",
+                    "y",
                 ]
             )
             + "\n",
@@ -151,6 +156,62 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("生成错误", completed.stderr)
         self.assertIn("成都 demo", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr)
+
+    def test_cli_confirmation_no_cancels_before_provider_setup(self):
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "main.py",
+                "--demo",
+                "none",
+                "--provider",
+                "deepseek",
+            ],
+            input="\n".join(
+                [
+                    "武汉",
+                    "3天",
+                    "2人",
+                    "6000元",
+                    "想吃热干面，也想看历史文化",
+                    "标准",
+                    "n",
+                ]
+            )
+            + "\n",
+            capture_output=True,
+            text=True,
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
+            check=True,
+        )
+
+        self.assertIn("请确认旅行需求", completed.stdout)
+        self.assertIn("已取消生成", completed.stdout)
+        self.assertNotIn("DEEPSEEK_API_KEY", completed.stderr)
+        self.assertNotIn("智慧旅行计划", completed.stdout)
+
+    def test_cli_confirmation_eof_fails_without_traceback(self):
+        completed = subprocess.run(
+            [sys.executable, "main.py", "--demo", "none"],
+            input="\n".join(
+                [
+                    "成都",
+                    "4",
+                    "2",
+                    "6000",
+                    "想吃地道小吃，也想看历史文化",
+                    "轻松",
+                ]
+            )
+            + "\n",
+            capture_output=True,
+            text=True,
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("输入错误", completed.stderr)
         self.assertNotIn("Traceback", completed.stderr)
 
     def test_cli_missing_interactive_input_fails_without_traceback(self):

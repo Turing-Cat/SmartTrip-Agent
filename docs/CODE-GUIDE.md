@@ -32,7 +32,7 @@ Read the code in this order:
 
 8. `main.py`
 
-   Wires the CLI flags to the workflow. `--provider demo` needs no credentials. `--provider deepseek` reads `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL`. `--travel-data amap` reads `AMAP_KEY` and `AMAP_BASE_URL`.
+   Wires the CLI flags to the workflow. `--demo none` collects and confirms custom requirements before provider setup. `--provider demo` needs no credentials. `--provider deepseek` reads `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL`. `--travel-data amap` reads `AMAP_KEY` and `AMAP_BASE_URL`.
 
 ## Test Map
 
@@ -41,7 +41,7 @@ Read the code in this order:
 - `tests/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, and structured travel data collection.
 - `tests/test_budget_workflow.py` verifies budget ranges, over-budget revision, retry limits, missing budget, missing estimates, and range-crossing advisory behavior.
 - `tests/test_travel_data_checks.py` verifies weather, distance, confirmed-closure, and opening-hours advisory behavior through the public workflow.
-- `tests/test_clarification_workflow.py` verifies requirement clarification, complete input, CLI interactive collection, and pace behavior.
+- `tests/test_clarification_workflow.py` verifies requirement clarification, complete input, CLI interactive collection, confirmation behavior, and pace behavior.
 - `tests/test_planning_failure.py` verifies retry-limit failure, risky candidate marking, manual adjustment suggestions, and the intentionally difficult demo scenario.
 
 Run tests with:
