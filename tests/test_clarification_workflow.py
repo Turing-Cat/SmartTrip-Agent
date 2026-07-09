@@ -1,0 +1,144 @@
+import subprocess
+import sys
+import unittest
+
+from smarttrip_agent.models import TravelRequirement
+from smarttrip_agent.requirements import collect_travel_requirement
+from smarttrip_agent.workflow import run_planning_workflow
+
+
+class ClarificationWorkflowTests(unittest.TestCase):
+    def test_collects_all_missing_key_requirements(self):
+        answers = iter(
+            [
+                "成都",
+                "4",
+                "2",
+                "6000",
+                "想吃地道小吃，也想看历史文化",
+                "轻松",
+            ]
+        )
+        prompts: list[str] = []
+
+        requirement = collect_travel_requirement(
+            input_fn=lambda prompt: prompts.append(prompt) or next(answers),
+        )
+
+        self.assertEqual(requirement.destination, "成都")
+        self.assertEqual(requirement.days, 4)
+        self.assertEqual(requirement.travelers, 2)
+        self.assertEqual(requirement.budget, 6000)
+        self.assertEqual(requirement.preferences, ("想吃地道小吃，也想看历史文化",))
+        self.assertEqual(requirement.pace, "轻松")
+        self.assertIn("目的地", "\n".join(prompts))
+        self.assertIn("几天", "\n".join(prompts))
+        self.assertIn("几个人", "\n".join(prompts))
+        self.assertIn("预算", "\n".join(prompts))
+        self.assertIn("偏好", "\n".join(prompts))
+        self.assertIn("节奏", "\n".join(prompts))
+
+    def test_complete_requirement_does_not_prompt(self):
+        prompts: list[str] = []
+
+        requirement = collect_travel_requirement(
+            destination="成都",
+            days=4,
+            travelers=2,
+            budget=6000,
+            preferences=("美食", "历史文化"),
+            pace="standard",
+            input_fn=lambda prompt: prompts.append(prompt) or "",
+        )
+
+        self.assertEqual(requirement.pace, "标准")
+        self.assertEqual(prompts, [])
+
+    def test_cli_asks_for_missing_requirements_when_demo_is_none(self):
+        completed = subprocess.run(
+            [sys.executable, "main.py", "--demo", "none"],
+            input="\n".join(
+                [
+                    "成都",
+                    "4",
+                    "2",
+                    "6000",
+                    "想吃地道小吃，也想看历史文化",
+                    "轻松",
+                ]
+            )
+            + "\n",
+            capture_output=True,
+            text=True,
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
+            check=True,
+        )
+
+        output = completed.stdout
+        self.assertIn("目的地", output)
+        self.assertIn("几天", output)
+        self.assertIn("几个人", output)
+        self.assertIn("预算", output)
+        self.assertIn("偏好", output)
+        self.assertIn("节奏", output)
+        self.assertIn("智慧旅行计划：成都 4 日", output)
+        self.assertIn("偏好: 美食、历史文化", output)
+
+    def test_cli_missing_interactive_input_fails_without_traceback(self):
+        completed = subprocess.run(
+            [sys.executable, "main.py", "--demo", "none"],
+            input="",
+            capture_output=True,
+            text=True,
+            env={"SMARTTRIP_SKIP_DOTENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("输入错误", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr)
+
+    def test_relaxed_standard_and_compact_pace_have_visible_density_difference(self):
+        relaxed = run_planning_workflow(
+            TravelRequirement(
+                destination="成都",
+                days=4,
+                travelers=2,
+                budget=6000,
+                preferences=("美食", "历史文化"),
+                pace="轻松",
+            )
+        )
+        standard = run_planning_workflow(
+            TravelRequirement(
+                destination="成都",
+                days=4,
+                travelers=2,
+                budget=6000,
+                preferences=("美食", "历史文化"),
+                pace="标准",
+            )
+        )
+        compact = run_planning_workflow(
+            TravelRequirement(
+                destination="成都",
+                days=4,
+                travelers=2,
+                budget=6000,
+                preferences=("美食", "历史文化"),
+                pace="紧凑",
+            )
+        )
+
+        relaxed_blocks = sum(len(day.time_blocks) for day in relaxed.plan.days)
+        standard_blocks = sum(len(day.time_blocks) for day in standard.plan.days)
+        compact_blocks = sum(len(day.time_blocks) for day in compact.plan.days)
+        self.assertLess(relaxed_blocks, standard_blocks)
+        self.assertLess(standard_blocks, compact_blocks)
+        compact_pace_check = next(
+            check for check in compact.check_summary if check.name == "节奏"
+        )
+        self.assertIn("紧凑", compact_pace_check.message)
+
+
+if __name__ == "__main__":
+    unittest.main()

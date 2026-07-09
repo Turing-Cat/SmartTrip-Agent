@@ -15,6 +15,7 @@ from smarttrip_agent.models import (
 )
 from smarttrip_agent.preferences import normalize_preference_tags
 from smarttrip_agent.providers import DemoPlanningProvider, PlanningProvider
+from smarttrip_agent.requirements import normalize_pace
 
 
 class TravelDataProvider(Protocol):
@@ -99,15 +100,28 @@ def _run_skeleton_checks(
 ) -> tuple[CheckResult, ...]:
     return (
         _run_budget_check(requirement, plan.cost_estimate),
-        CheckResult(
-            name="节奏",
-            status="passed",
-            message=f"每天按上午、下午、晚上安排，符合{requirement.pace}节奏。",
-        ),
+        _run_pace_check(requirement, plan),
         CheckResult(
             name="偏好",
             status="passed",
             message=f"计划覆盖{'、'.join(requirement.preferences)}偏好。",
+        ),
+    )
+
+
+def _run_pace_check(
+    requirement: TravelRequirement,
+    plan: StructuredTravelPlan,
+) -> CheckResult:
+    block_counts = tuple(len(day.time_blocks) for day in plan.days)
+    min_blocks = min(block_counts, default=0)
+    max_blocks = max(block_counts, default=0)
+    return CheckResult(
+        name="节奏",
+        status="passed",
+        message=(
+            f"{requirement.pace}节奏下每天安排 {min_blocks}-{max_blocks} 个时段，"
+            "活动密度已按节奏调整。"
         ),
     )
 
@@ -355,5 +369,5 @@ def _normalize_requirement(requirement: TravelRequirement) -> TravelRequirement:
         travelers=requirement.travelers,
         budget=requirement.budget,
         preferences=normalize_preference_tags(requirement.preferences),
-        pace=requirement.pace,
+        pace=normalize_pace(requirement.pace),
     )

@@ -47,3 +47,11 @@ Decision: Confirmed closures are blocking failures, but missing or uncertain ope
 Reasoning: Amap POI data is useful, but opening-hours coverage is not reliable enough to claim every planned activity definitely passes. Blocking only on confirmed closure keeps the agent honest without making every data gap a planning failure.
 
 Lesson: External data checks need confidence levels. Clear data can block a plan; uncertain data should be visible without pretending to be certain.
+
+## 2026-07-08: Keep Clarification Before Generation
+
+Decision: The CLI collects key missing travel requirements before invoking a planning provider.
+
+Reasoning: Destination, trip length, traveler count, budget, preferences, and pace are product inputs, not details the model should invent. Asking for them up front makes the first candidate plan more credible and keeps revision attempts focused on fixing failed checks rather than guessing user intent.
+
+Lesson: Clarification and revision are different workflow states. Clarification fills missing user intent; revision changes a candidate plan after deterministic checks fail.

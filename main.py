@@ -11,6 +11,7 @@ from smarttrip_agent.providers import (
     DeepSeekPlanningProvider,
 )
 from smarttrip_agent.rendering import render_cli_output, render_markdown
+from smarttrip_agent.requirements import collect_travel_requirement
 from smarttrip_agent.travel_data import (
     AmapConfigurationError,
     AmapDataError,
@@ -26,9 +27,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SmartTrip Agent CLI demo")
     parser.add_argument(
         "--demo",
-        choices=("chengdu",),
+        choices=("chengdu", "none"),
         default="chengdu",
         help="Run a built-in demo scenario.",
+    )
+    parser.add_argument("--destination", help="Trip destination city.")
+    parser.add_argument("--days", type=int, help="Trip length in days.")
+    parser.add_argument("--travelers", type=int, help="Traveler count.")
+    parser.add_argument("--budget", type=int, help="Total trip budget in RMB.")
+    parser.add_argument("--preferences", help="Free-text travel preferences.")
+    parser.add_argument(
+        "--pace",
+        choices=("轻松", "标准", "紧凑", "relaxed", "standard", "compact"),
+        help="Travel pace.",
     )
     parser.add_argument(
         "--provider",
@@ -49,7 +60,21 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    requirement = chengdu_demo_requirement()
+    try:
+        requirement = (
+            chengdu_demo_requirement()
+            if args.demo == "chengdu"
+            else collect_travel_requirement(
+                destination=args.destination,
+                days=args.days,
+                travelers=args.travelers,
+                budget=args.budget,
+                preferences=(args.preferences,) if args.preferences else None,
+                pace=args.pace,
+            )
+        )
+    except EOFError:
+        parser.exit(2, "输入错误: 缺少用于补齐旅行需求的交互输入。\n")
     try:
         provider = (
             DeepSeekPlanningProvider.from_env()

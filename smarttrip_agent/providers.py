@@ -185,7 +185,7 @@ class DemoPlanningProvider:
 
         return StructuredTravelPlan(
             destination=requirement.destination,
-            days=days,
+            days=_shape_days_for_pace(days, requirement.pace),
             lodging_area="春熙路/太古里或宽窄巷子周边",
             budget_estimate="约 5200-5900 元",
             cost_estimate=CostEstimate(
@@ -207,6 +207,54 @@ class DemoPlanningProvider:
         attempt: int,
     ) -> StructuredTravelPlan:
         return self.create_plan(requirement)
+
+
+def _shape_days_for_pace(
+    days: tuple[TravelDay, ...],
+    pace: str,
+) -> tuple[TravelDay, ...]:
+    if pace == "紧凑":
+        return tuple(
+            _with_extra_blocks(
+                day,
+                (
+                    _pace_block("傍晚加选", "顺路补充体验", "在相邻区域增加一个短停留点。"),
+                    _pace_block("夜间加选", "夜间轻体验", "体力允许时增加夜间城市体验。"),
+                ),
+            )
+            for day in days
+        )
+    if pace == "标准":
+        return tuple(
+            _with_extra_blocks(
+                day,
+                (_pace_block("傍晚加选", "顺路补充体验", "在相邻区域增加一个短停留点。"),),
+            )
+            for day in days
+        )
+    return days
+
+
+def _with_extra_blocks(
+    day: TravelDay,
+    extra_blocks: tuple[TimeBlock, ...],
+) -> TravelDay:
+    return TravelDay(
+        number=day.number,
+        theme=day.theme,
+        time_blocks=day.time_blocks + extra_blocks,
+    )
+
+
+def _pace_block(name: str, activity_name: str, rationale: str) -> TimeBlock:
+    return TimeBlock(
+        name=name,
+        main_activity=Activity(
+            name=activity_name,
+            kind="本地体验",
+            rationale=rationale,
+        ),
+    )
 
 
 class DeepSeekPlanningProvider:

@@ -26,6 +26,8 @@ Budget is now the first real deterministic check. The model may estimate categor
 
 Weather, distance, and opening-hours data now affect the workflow too. Rain or high temperature can block outdoor activities, unreasonable activity-to-activity distance can block a plan, and confirmed closures can block a planned activity. Missing opening-hours data stays advisory because the agent should be honest about uncertainty instead of pretending the check is certain.
 
+The CLI can now collect missing travel requirements before planning. This is called a clarification turn: the agent asks for key missing information such as destination, trip length, traveler count, budget, preferences, and pace instead of generating a vague plan.
+
 ## Key Learning Point
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
@@ -35,3 +37,5 @@ The same idea now applies to external travel data. The workflow asks for a `Trav
 The budget revision loop shows why agent workflows need state, not just one prompt. The first model answer can be useful but too expensive; the workflow checks it, feeds the failed constraint back into the provider, and then checks the revised structure again.
 
 The same revision loop now applies to external data failures. The model can propose a new plan, but code re-checks the new plan against budget and external data before it becomes user-facing.
+
+Clarification turns happen before generation. They are different from revision attempts: clarification collects missing user intent, while revision changes a candidate plan after checks fail.
