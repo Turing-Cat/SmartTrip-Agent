@@ -95,3 +95,11 @@ Decision: Preference checks inspect activity kind, name, rationale, and meal sug
 Reasoning: Preference matching is important, but first-version keyword coverage is not precise enough to force replanning. Showing weak coverage keeps the user informed without overclaiming certainty.
 
 Lesson: Not every imperfect match should block the workflow. Use advisory status when the signal is useful but not strong enough to reject a plan.
+
+## 2026-07-09: Use LangGraph for Workflow Orchestration
+
+Decision: `run_planning_workflow` now invokes a compiled LangGraph `StateGraph` with explicit nodes for normalization, generation, checks, travel data, revision, and finalization.
+
+Reasoning: The project already had a real state machine hidden inside ordinary Python control flow. LangGraph makes those transitions inspectable while preserving the existing provider boundaries and test seams.
+
+Lesson: Add orchestration tooling after the domain states are understood. The graph should clarify the workflow, not hide business logic inside framework glue.

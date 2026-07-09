@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from typing import Protocol
+from functools import lru_cache
+from typing import Any, Literal, Protocol, TypedDict
+
+from langgraph.graph import END, START, StateGraph
 
 from smarttrip_agent.models import (
     CheckResult,
@@ -27,74 +30,167 @@ class TravelDataProvider(Protocol):
         """Collect external travel data for downstream plan checks."""
 
 
+class PlanningWorkflowState(TypedDict, total=False):
+    requirement: TravelRequirement
+    provider: PlanningProvider
+    travel_data_provider: TravelDataProvider | None
+    plan: StructuredTravelPlan
+    checks: tuple[CheckResult, ...]
+    travel_data: TravelDataBundle | None
+    revision_attempts: int
+    result: WorkflowResult
+
+
 def run_planning_workflow(
     requirement: TravelRequirement,
     provider: PlanningProvider | None = None,
     travel_data_provider: TravelDataProvider | None = None,
 ) -> WorkflowResult:
-    requirement = _normalize_requirement(requirement)
-    planning_provider = provider or DemoPlanningProvider()
-    plan = planning_provider.create_plan(requirement)
-    revision_attempts = 0
-    checks = _run_skeleton_checks(requirement, plan)
-    while (
-        requirement.budget > 0
-        and _has_blocking_budget_failure(checks)
-        and revision_attempts < 3
-    ):
-        revision_attempts += 1
-        plan = planning_provider.revise_plan(
-            requirement=requirement,
-            plan=plan,
-            check_messages=tuple(
-                check.message for check in checks if check.status == "failed"
-            ),
-            attempt=revision_attempts,
-        )
-        checks = _run_skeleton_checks(requirement, plan)
+    graph = build_planning_graph()
+    final_state = graph.invoke(
+        {
+            "requirement": requirement,
+            "provider": provider or DemoPlanningProvider(),
+            "travel_data_provider": travel_data_provider,
+        }
+    )
+    return final_state["result"]
 
+
+@lru_cache(maxsize=1)
+def build_planning_graph() -> Any:
+    graph = StateGraph(PlanningWorkflowState)
+    graph.add_node("normalize_requirement", _normalize_requirement_node)
+    graph.add_node("generate_plan", _generate_plan_node)
+    graph.add_node("run_budget_checks", _run_budget_checks_node)
+    graph.add_node("collect_travel_data", _collect_travel_data_node)
+    graph.add_node("run_travel_data_checks", _run_travel_data_checks_node)
+    graph.add_node("revise_plan", _revise_plan_node)
+    graph.add_node("finalize", _finalize_node)
+
+    graph.add_edge(START, "normalize_requirement")
+    graph.add_edge("normalize_requirement", "generate_plan")
+    graph.add_edge("generate_plan", "run_budget_checks")
+    graph.add_conditional_edges(
+        "run_budget_checks",
+        _route_after_budget_checks,
+        {
+            "revise": "revise_plan",
+            "continue": "collect_travel_data",
+        },
+    )
+    graph.add_edge("collect_travel_data", "run_travel_data_checks")
+    graph.add_conditional_edges(
+        "run_travel_data_checks",
+        _route_after_travel_data_checks,
+        {
+            "revise": "revise_plan",
+            "finalize": "finalize",
+        },
+    )
+    graph.add_edge("revise_plan", "run_budget_checks")
+    graph.add_edge("finalize", END)
+    return graph.compile()
+
+
+def _normalize_requirement_node(
+    state: PlanningWorkflowState,
+) -> PlanningWorkflowState:
+    return {"requirement": _normalize_requirement(state["requirement"])}
+
+
+def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    provider = state["provider"]
+    requirement = state["requirement"]
+    return {
+        "plan": provider.create_plan(requirement),
+        "revision_attempts": 0,
+    }
+
+
+def _run_budget_checks_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    return {
+        "checks": _run_skeleton_checks(state["requirement"], state["plan"]),
+    }
+
+
+def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    travel_data_provider = state.get("travel_data_provider")
     travel_data = (
-        travel_data_provider.collect(requirement, plan)
+        travel_data_provider.collect(state["requirement"], state["plan"])
         if travel_data_provider
         else None
     )
-    checks = _append_travel_data_checks(checks, plan, travel_data)
-    while (
-        _has_revisable_blocking_failure(checks, requirement)
-        and revision_attempts < 3
-    ):
-        revision_attempts += 1
-        plan = planning_provider.revise_plan(
-            requirement=requirement,
-            plan=plan,
-            check_messages=tuple(
-                check.message for check in checks if check.status == "failed"
-            ),
-            attempt=revision_attempts,
-        )
-        travel_data = (
-            travel_data_provider.collect(requirement, plan)
-            if travel_data_provider
-            else None
-        )
-        checks = _append_travel_data_checks(
-            _run_skeleton_checks(requirement, plan),
-            plan,
-            travel_data,
-        )
-    blocking_failures = _blocking_failures(checks)
-    status = "success" if not blocking_failures else "planning_failure"
+    return {"travel_data": travel_data}
 
-    return WorkflowResult(
-        requirement=requirement,
-        plan=plan,
-        check_summary=checks,
-        status=status,
-        travel_data=travel_data,
-        revision_attempts=revision_attempts,
-        risky_candidate=bool(blocking_failures),
-        manual_adjustment_suggestions=_manual_adjustment_suggestions(blocking_failures),
+
+def _run_travel_data_checks_node(
+    state: PlanningWorkflowState,
+) -> PlanningWorkflowState:
+    checks = _append_travel_data_checks(
+        _run_skeleton_checks(state["requirement"], state["plan"]),
+        state["plan"],
+        state.get("travel_data"),
     )
+    return {"checks": checks}
+
+
+def _revise_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    attempt = state.get("revision_attempts", 0) + 1
+    plan = state["provider"].revise_plan(
+        requirement=state["requirement"],
+        plan=state["plan"],
+        check_messages=tuple(
+            check.message for check in state["checks"] if check.status == "failed"
+        ),
+        attempt=attempt,
+    )
+    return {
+        "plan": plan,
+        "revision_attempts": attempt,
+    }
+
+
+def _finalize_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    blocking_failures = _blocking_failures(state["checks"])
+    status = "success" if not blocking_failures else "planning_failure"
+    return {
+        "result": WorkflowResult(
+            requirement=state["requirement"],
+            plan=state["plan"],
+            check_summary=state["checks"],
+            status=status,
+            travel_data=state.get("travel_data"),
+            revision_attempts=state.get("revision_attempts", 0),
+            risky_candidate=bool(blocking_failures),
+            manual_adjustment_suggestions=_manual_adjustment_suggestions(
+                blocking_failures
+            ),
+        )
+    }
+
+
+def _route_after_budget_checks(
+    state: PlanningWorkflowState,
+) -> Literal["revise", "continue"]:
+    if (
+        state["requirement"].budget > 0
+        and _has_blocking_budget_failure(state["checks"])
+        and state.get("revision_attempts", 0) < 3
+    ):
+        return "revise"
+    return "continue"
+
+
+def _route_after_travel_data_checks(
+    state: PlanningWorkflowState,
+) -> Literal["revise", "finalize"]:
+    if (
+        _has_revisable_blocking_failure(state["checks"], state["requirement"])
+        and state.get("revision_attempts", 0) < 3
+    ):
+        return "revise"
+    return "finalize"
 
 
 def _run_skeleton_checks(

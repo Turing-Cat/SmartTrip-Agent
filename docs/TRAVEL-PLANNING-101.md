@@ -32,6 +32,8 @@ For custom trips, the CLI now shows a requirement confirmation page before provi
 
 The workflow also has an explicit planning-failure path. If blocking failures remain after three revision attempts, the result becomes `planning_failure`, keeps the last candidate plan only as a clearly marked risky candidate, and shows manual adjustment suggestions.
 
+The orchestration is now modeled as a LangGraph state graph. Each major workflow state has a named node: normalize requirement, generate plan, run checks, collect travel data, revise, and finalize.
+
 ## Key Learning Point
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
@@ -41,6 +43,8 @@ The same idea now applies to external travel data. The workflow asks for a `Trav
 The budget revision loop shows why agent workflows need state, not just one prompt. The first model answer can be useful but too expensive; the workflow checks it, feeds the failed constraint back into the provider, and then checks the revised structure again.
 
 The same revision loop now applies to external data failures. The model can propose a new plan, but code re-checks the new plan against budget and external data before it becomes user-facing.
+
+LangGraph does not replace the provider boundary or deterministic checks. It makes the state transitions visible, while the same Python functions still own generation, data collection, checking, and rendering responsibilities.
 
 Clarification turns happen before generation. They are different from revision attempts: clarification collects missing user intent, while revision changes a candidate plan after checks fail.
 

@@ -20,7 +20,7 @@ Read the code in this order:
 
 5. `smarttrip_agent/workflow.py`
 
-   Coordinates the current planning flow: normalize the requirement, ask a provider for a plan, run deterministic budget and preference checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
+   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, ask a provider for a plan, run deterministic budget and preference checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
 
 6. `smarttrip_agent/travel_data.py`
 
@@ -44,6 +44,7 @@ Read the code in this order:
 - `tests/test_clarification_workflow.py` verifies requirement clarification, complete input, CLI interactive collection, confirmation behavior, and pace behavior.
 - `tests/test_planning_failure.py` verifies retry-limit failure, risky candidate marking, manual adjustment suggestions, and the intentionally difficult demo scenario.
 - `tests/test_preference_checks.py` verifies full, partial, and missing preference coverage behavior.
+- `tests/test_langgraph_workflow.py` verifies the public LangGraph node structure and public workflow result behavior.
 
 Run tests with:
 
