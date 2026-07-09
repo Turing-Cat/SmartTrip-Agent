@@ -55,3 +55,11 @@ Decision: The CLI collects key missing travel requirements before invoking a pla
 Reasoning: Destination, trip length, traveler count, budget, preferences, and pace are product inputs, not details the model should invent. Asking for them up front makes the first candidate plan more credible and keeps revision attempts focused on fixing failed checks rather than guessing user intent.
 
 Lesson: Clarification and revision are different workflow states. Clarification fills missing user intent; revision changes a candidate plan after deterministic checks fail.
+
+## 2026-07-09: Normalize LLM JSON Shape Drift at the Provider Boundary
+
+Decision: `DeepSeekPlanningProvider` still asks for strict `time_blocks` arrays, but it also accepts common equivalent shapes such as named time-block objects and text time-block lists.
+
+Reasoning: Real model output can drift slightly even when `response_format` requests JSON. The workflow should not need to know about those provider quirks; it should receive a stable `StructuredTravelPlan` or a clear generation error.
+
+Lesson: Prompts reduce drift, but parsers own safety. Keep the tolerant parsing at the external-service boundary, then pass project-owned dataclasses to the rest of the code.

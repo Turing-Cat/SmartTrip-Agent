@@ -348,6 +348,7 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
                 "cost_estimate 包含 categories 数组，每项包含 category、low、high，金额为整数人民币。"
                 "预算分类必须覆盖住宿、餐饮、门票活动、市内交通、杂项缓冲。"
                 "days 每项包含 number、theme、time_blocks。"
+                "time_blocks 必须是数组，不要写成对象或字符串。"
                 "time_blocks 必须包含上午、下午、晚上，每项包含 name、main_activity、可选 meal_suggestion。"
                 "main_activity 包含 name、kind、rationale。"
                 "示例 json: {"
@@ -470,30 +471,44 @@ def _travel_day_from_dict(day_data: object) -> TravelDay:
         return TravelDay(
             number=int(day_data["number"]),
             theme=str(day_data["theme"]),
-            time_blocks=tuple(
-                _time_block_from_dict(block)
-                for block in day_data["time_blocks"]
-            ),
+            time_blocks=_time_blocks_from_data(day_data["time_blocks"]),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise DeepSeekGenerationError("DeepSeek day JSON is missing required fields.") from exc
 
 
-def _time_block_from_dict(block_data: object) -> TimeBlock:
+def _time_blocks_from_data(blocks_data: object) -> tuple[TimeBlock, ...]:
+    if isinstance(blocks_data, list):
+        return tuple(_time_block_from_data(block) for block in blocks_data)
+    if isinstance(blocks_data, dict):
+        return tuple(
+            _time_block_from_named_value(name, value)
+            for name, value in blocks_data.items()
+        )
+    raise DeepSeekGenerationError("time_blocks in DeepSeek plan JSON must be an array.")
+
+
+def _time_block_from_named_value(name: object, value: object) -> TimeBlock:
+    if isinstance(value, dict):
+        block_data = dict(value)
+        block_data.setdefault("name", str(name))
+        return _time_block_from_data(block_data)
+    if isinstance(value, str):
+        return _time_block_from_text(f"{name}: {value}")
+    raise DeepSeekGenerationError("Each named time block in DeepSeek plan JSON must be usable.")
+
+
+def _time_block_from_data(block_data: object) -> TimeBlock:
+    if isinstance(block_data, str):
+        return _time_block_from_text(block_data)
     if not isinstance(block_data, dict):
         raise DeepSeekGenerationError("Each time block in DeepSeek plan JSON must be an object.")
     try:
         activity_data = block_data["main_activity"]
-        if not isinstance(activity_data, dict):
-            raise DeepSeekGenerationError("main_activity in DeepSeek plan JSON must be an object.")
 
         return TimeBlock(
             name=str(block_data["name"]),
-            main_activity=Activity(
-                name=str(activity_data["name"]),
-                kind=str(activity_data["kind"]),
-                rationale=str(activity_data["rationale"]),
-            ),
+            main_activity=_activity_from_data(activity_data),
             meal_suggestion=(
                 str(block_data["meal_suggestion"])
                 if block_data.get("meal_suggestion")
@@ -502,6 +517,51 @@ def _time_block_from_dict(block_data: object) -> TimeBlock:
         )
     except (KeyError, TypeError) as exc:
         raise DeepSeekGenerationError("DeepSeek time block JSON is missing required fields.") from exc
+
+
+def _time_block_from_text(text: str) -> TimeBlock:
+    name, activity_name = _split_time_block_text(text)
+    return TimeBlock(
+        name=name,
+        main_activity=Activity(
+            name=activity_name,
+            kind="本地体验",
+            rationale="模型未提供结构化理由，已按原始活动文本保留。",
+        ),
+    )
+
+
+def _split_time_block_text(text: str) -> tuple[str, str]:
+    stripped = text.strip()
+    if not stripped:
+        raise DeepSeekGenerationError("Text time block in DeepSeek plan JSON cannot be empty.")
+
+    for separator in ("：", ":"):
+        if separator in stripped:
+            name, activity_name = stripped.split(separator, 1)
+            if name.strip() and activity_name.strip():
+                return name.strip(), activity_name.strip()
+    return "行程", stripped
+
+
+def _activity_from_data(activity_data: object) -> Activity:
+    if isinstance(activity_data, str):
+        return Activity(
+            name=activity_data,
+            kind="本地体验",
+            rationale="模型未提供结构化理由，已按原始活动文本保留。",
+        )
+    if not isinstance(activity_data, dict):
+        raise DeepSeekGenerationError("main_activity in DeepSeek plan JSON must be an object.")
+
+    try:
+        return Activity(
+            name=str(activity_data["name"]),
+            kind=str(activity_data.get("kind") or "本地体验"),
+            rationale=str(activity_data.get("rationale") or "模型未提供详细理由。"),
+        )
+    except (KeyError, TypeError) as exc:
+        raise DeepSeekGenerationError("DeepSeek activity JSON is missing required fields.") from exc
 
 
 def _plan_to_json_content(plan: StructuredTravelPlan) -> str:

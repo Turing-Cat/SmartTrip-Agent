@@ -102,6 +102,122 @@ class DeepSeekGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(DeepSeekConfigurationError, "DEEPSEEK_API_KEY"):
             DeepSeekPlanningProvider.from_env(env={})
 
+    def test_deepseek_provider_accepts_named_time_block_object(self):
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            plan_json = {
+                "destination": "武汉",
+                "lodging_area": "江汉路周边",
+                "budget_estimate": "约 2600-3000 元",
+                "cost_estimate": {
+                    "categories": [
+                        {"category": "住宿", "low": 900, "high": 1100},
+                        {"category": "餐饮", "low": 700, "high": 800},
+                        {"category": "门票活动", "low": 300, "high": 400},
+                        {"category": "市内交通", "low": 200, "high": 300},
+                        {"category": "杂项缓冲", "low": 500, "high": 500},
+                    ]
+                },
+                "days": [
+                    {
+                        "number": 1,
+                        "theme": "轻松抵达",
+                        "time_blocks": {
+                            "上午": {
+                                "main_activity": {
+                                    "name": "抵达武汉，入住酒店",
+                                    "kind": "交通住宿",
+                                    "rationale": "先放行李，降低第一天强度。",
+                                }
+                            },
+                            "下午": {
+                                "main_activity": {
+                                    "name": "江汉路步行街",
+                                    "kind": "本地体验",
+                                    "rationale": "轻松熟悉城市。",
+                                }
+                            },
+                        },
+                    }
+                ],
+            }
+            return {
+                "choices": [
+                    {"message": {"content": json.dumps(plan_json, ensure_ascii=False)}}
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(
+            api_key="test-key",
+            http_post=fake_http_post,
+        )
+
+        plan = provider.create_plan(
+            TravelRequirement(
+                destination="武汉",
+                days=3,
+                travelers=3,
+                budget=3000,
+                preferences=("轻松",),
+                pace="轻松",
+            )
+        )
+
+        self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(plan.days[0].time_blocks[0].main_activity.name, "抵达武汉，入住酒店")
+
+    def test_deepseek_provider_accepts_text_time_blocks(self):
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            plan_json = {
+                "destination": "武汉",
+                "lodging_area": "江汉路周边",
+                "budget_estimate": "约 2600-3000 元",
+                "cost_estimate": {
+                    "categories": [
+                        {"category": "住宿", "low": 900, "high": 1100},
+                        {"category": "餐饮", "low": 700, "high": 800},
+                        {"category": "门票活动", "low": 300, "high": 400},
+                        {"category": "市内交通", "low": 200, "high": 300},
+                        {"category": "杂项缓冲", "low": 500, "high": 500},
+                    ]
+                },
+                "days": [
+                    {
+                        "number": 1,
+                        "theme": "轻松抵达",
+                        "time_blocks": [
+                            "上午：抵达武汉，入住酒店",
+                            "下午：江汉路步行街",
+                            "晚上：户部巷小吃",
+                        ],
+                    }
+                ],
+            }
+            return {
+                "choices": [
+                    {"message": {"content": json.dumps(plan_json, ensure_ascii=False)}}
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(
+            api_key="test-key",
+            http_post=fake_http_post,
+        )
+
+        plan = provider.create_plan(
+            TravelRequirement(
+                destination="武汉",
+                days=3,
+                travelers=3,
+                budget=3000,
+                preferences=("轻松",),
+                pace="轻松",
+            )
+        )
+
+        self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(plan.days[0].time_blocks[0].main_activity.name, "抵达武汉，入住酒店")
+        self.assertEqual(plan.days[0].time_blocks[0].main_activity.kind, "本地体验")
+
     def test_cli_deepseek_provider_without_key_fails_without_traceback(self):
         env = os.environ.copy()
         env.pop("DEEPSEEK_API_KEY", None)
