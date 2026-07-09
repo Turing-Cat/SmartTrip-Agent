@@ -183,6 +183,49 @@ class TravelDataCheckTests(unittest.TestCase):
         self.assertEqual(weather_check.status, "passed")
         self.assertIn("中雨", weather_check.message)
 
+    def test_shower_weather_is_advisory_instead_of_revision(self):
+        provider = RevisingProvider(
+            first_plan=_plan(
+                Activity(
+                    name="冈巴拉山口观景",
+                    kind="自然风景",
+                    rationale="短暂停留拍照，也可视天气调整为车览。",
+                )
+            ),
+            revised_plan=_plan(
+                Activity(
+                    name="西藏博物馆",
+                    kind="历史文化",
+                    rationale="不应因为阵雨直接触发修订。",
+                )
+            ),
+        )
+        travel_data_provider = FixedTravelDataProvider(
+            _travel_data(
+                weather=WeatherSnapshot(
+                    city="拉萨市",
+                    weather="阵雨",
+                    temperature="26",
+                    report_time="2026-07-09 17:38:21",
+                )
+            )
+        )
+
+        result = run_planning_workflow(
+            _requirement(),
+            provider=provider,
+            travel_data_provider=travel_data_provider,
+        )
+
+        self.assertEqual(provider.revision_calls, 0)
+        self.assertEqual(result.status, "success")
+        weather_check = next(
+            check for check in result.check_summary if check.name == "天气"
+        )
+        self.assertEqual(weather_check.status, "advisory")
+        self.assertIn("阵雨", weather_check.message)
+        self.assertIn("备选", weather_check.message)
+
     def test_unreasonable_distance_triggers_revision(self):
         provider = RevisingProvider(
             first_plan=_plan(
@@ -235,6 +278,49 @@ class TravelDataCheckTests(unittest.TestCase):
         )
         self.assertEqual(distance_check.status, "passed")
         self.assertIn("未发现明显不合理移动", distance_check.message)
+
+    def test_distance_check_ignores_transport_and_rest_endpoints(self):
+        provider = RevisingProvider(
+            first_plan=_plan(
+                Activity(
+                    name="西藏博物馆",
+                    kind="历史文化",
+                    rationale="了解西藏历史文化。",
+                )
+            ),
+            revised_plan=_plan(
+                Activity(
+                    name="室内备选",
+                    kind="历史文化",
+                    rationale="不应被错误距离触发。",
+                )
+            ),
+        )
+        travel_data_provider = FixedTravelDataProvider(
+            _travel_data(
+                distances=(
+                    DistanceEstimate(
+                        origin="抵达拉萨",
+                        destination="西藏博物馆",
+                        meters=378000,
+                    ),
+                )
+            )
+        )
+
+        result = run_planning_workflow(
+            _requirement(),
+            provider=provider,
+            travel_data_provider=travel_data_provider,
+        )
+
+        self.assertEqual(provider.revision_calls, 0)
+        self.assertEqual(result.status, "success")
+        distance_check = next(
+            check for check in result.check_summary if check.name == "距离"
+        )
+        self.assertEqual(distance_check.status, "passed")
+        self.assertIn("最远约 0 公里", distance_check.message)
 
     def test_confirmed_closure_triggers_revision(self):
         provider = RevisingProvider(

@@ -111,3 +111,19 @@ Decision: Preference normalization now asks a provider to interpret free-text pr
 Reasoning: User preference text is semantic. A phrase like "体验西藏的文化和路途中的美景" should map to both "历史文化" and "自然风景", but a pure keyword list can miss natural wording. At the same time, the rest of the product needs a stable tag vocabulary for checks and rendering. The CLI confirmation page still uses rule-based initial recognition because provider setup intentionally happens only after confirmation.
 
 Lesson: Let the model handle fuzzy language understanding, but let code own the product contract: allowed labels, de-duplication, fallback, and downstream checks.
+
+## 2026-07-09: Separate Itinerary Actions From Searchable POIs
+
+Decision: Arrival, return, hotel rest, transit, and similar itinerary actions are filtered out before Amap activity POI search. Distance checks also ignore estimates whose endpoints look like non-POI itinerary actions.
+
+Reasoning: Real plans often include sensible logistics such as "抵达拉萨" or "酒店休息". Those are valid activities for a traveler, but they are not attractions. Searching them as POIs can match unrelated places and produce bogus long-distance failures, such as "抵达 到 西藏博物馆 约 378 公里".
+
+Lesson: Not every itinerary activity is a geographic attraction. External-data checks need a domain filter before using text as a POI query.
+
+## 2026-07-09: Grade Weather Risk Instead of Treating All Rain as Blocking
+
+Decision: Weather checks now distinguish blocking weather from advisory weather. Medium/heavy rain, thunder, snow, dust, hail, and high temperature can still block outdoor activities. Light rain or showers produce advisory backup guidance instead of triggering revision.
+
+Reasoning: A travel product should not invalidate a whole itinerary just because of showers, especially for low-exposure stops, short viewpoints, or drive-by scenery. But clearly dangerous or highly disruptive weather should still block plans with outdoor activities.
+
+Lesson: Checks should encode confidence and severity. Some signals should stop the plan; others should warn the user and ask for backup options.

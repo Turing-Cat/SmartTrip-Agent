@@ -5,6 +5,7 @@ from typing import Any, Literal, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from smarttrip_agent.activity_filters import is_non_poi_activity_name
 from smarttrip_agent.models import (
     CheckResult,
     CostEstimate,
@@ -385,7 +386,7 @@ def _run_weather_check(
     plan: StructuredTravelPlan,
     weather: WeatherSnapshot,
 ) -> CheckResult:
-    bad_weather = _is_unsuitable_weather(weather)
+    weather_risk = _weather_risk(weather)
     outdoor_activities = tuple(
         block.main_activity.name
         for day in plan.days
@@ -393,13 +394,22 @@ def _run_weather_check(
         if _is_outdoor_activity(block.main_activity)
     )
     weather_message = _weather_message(weather)
-    if bad_weather and outdoor_activities:
+    if weather_risk == "blocking" and outdoor_activities:
         return CheckResult(
             name="天气",
             status="failed",
             message=(
                 f"{weather_message} 不适合户外活动："
                 f"{'、'.join(outdoor_activities)}，需要改为室内或低暴露安排。"
+            ),
+        )
+    if weather_risk == "advisory" and outdoor_activities:
+        return CheckResult(
+            name="天气",
+            status="advisory",
+            message=(
+                f"{weather_message}，户外活动可能受影响："
+                f"{'、'.join(outdoor_activities)}。建议准备室内、车览或短暂停留备选方案。"
             ),
         )
     return CheckResult(
@@ -412,6 +422,11 @@ def _run_weather_check(
 def _run_distance_check(
     estimates: tuple[DistanceEstimate, ...],
 ) -> CheckResult:
+    estimates = tuple(
+        estimate
+        for estimate in estimates
+        if not _has_non_poi_distance_endpoint(estimate)
+    )
     unreasonable = tuple(
         estimate for estimate in estimates if estimate.meters > 15000
     )
@@ -485,18 +500,33 @@ def _run_opening_hours_checks(travel_data: TravelDataBundle) -> tuple[CheckResul
     return tuple(checks)
 
 
-def _is_unsuitable_weather(weather: WeatherSnapshot) -> bool:
+def _weather_risk(weather: WeatherSnapshot) -> Literal["blocking", "advisory", "clear"]:
     weather_text = weather.weather
     temperature_text = weather.temperature
-    has_bad_condition = any(
+    has_blocking_condition = any(
         keyword in weather_text
-        for keyword in ("雨", "暴雨", "雷", "雪", "冰雹", "沙尘")
+        for keyword in ("中雨", "大雨", "暴雨", "雷", "雪", "冰雹", "沙尘")
+    )
+    has_advisory_condition = any(
+        keyword in weather_text
+        for keyword in ("阵雨", "小雨", "雨")
     )
     try:
         high_temperature = int(temperature_text) >= 35
     except (TypeError, ValueError):
         high_temperature = False
-    return has_bad_condition or high_temperature
+    if has_blocking_condition or high_temperature:
+        return "blocking"
+    if has_advisory_condition:
+        return "advisory"
+    return "clear"
+
+
+def _has_non_poi_distance_endpoint(estimate: DistanceEstimate) -> bool:
+    return (
+        is_non_poi_activity_name(estimate.origin)
+        or is_non_poi_activity_name(estimate.destination)
+    )
 
 
 def _is_outdoor_activity(activity: Activity) -> bool:

@@ -3,6 +3,15 @@ import sys
 import unittest
 
 from smarttrip_agent.demo import chengdu_demo_requirement
+from smarttrip_agent.models import (
+    Activity,
+    CostEstimate,
+    CostRange,
+    StructuredTravelPlan,
+    TimeBlock,
+    TravelDay,
+    TravelRequirement,
+)
 from smarttrip_agent.providers import DemoPlanningProvider
 from smarttrip_agent.travel_data import (
     AmapConfigurationError,
@@ -97,6 +106,113 @@ class AmapTravelDataTests(unittest.TestCase):
         self.assertIn("https://restapi.amap.com/v3/distance", requested_urls)
         for _url, params in calls:
             self.assertEqual(params["key"], "test-key")
+
+    def test_amap_provider_skips_transport_and_rest_activities_for_poi_distance_chain(self):
+        place_keywords: list[str] = []
+
+        def fake_http_get(url: str, params: dict[str, str]):
+            if url.endswith("/v3/geocode/geo"):
+                return {
+                    "status": "1",
+                    "geocodes": [{"city": "拉萨市", "adcode": "540100"}],
+                }
+            if url.endswith("/v3/weather/weatherInfo"):
+                return {
+                    "status": "1",
+                    "forecasts": [
+                        {
+                            "city": "拉萨市",
+                            "reporttime": "2026-07-09 10:00:00",
+                            "casts": [{"dayweather": "多云", "daytemp": "26"}],
+                        }
+                    ],
+                }
+            if url.endswith("/v3/place/text"):
+                keyword = params["keywords"]
+                place_keywords.append(keyword)
+                return {
+                    "status": "1",
+                    "pois": [
+                        {
+                            "name": keyword,
+                            "address": f"{keyword}地址",
+                            "location": "91.130000,29.650000",
+                            "type": "风景名胜",
+                        }
+                    ],
+                }
+            if url.endswith("/v3/distance"):
+                raise AssertionError(
+                    "only one real activity POI should avoid distance calls"
+                )
+            raise AssertionError(f"unexpected URL: {url}")
+
+        plan = StructuredTravelPlan(
+            destination="西藏",
+            days=(
+                TravelDay(
+                    number=1,
+                    theme="抵达与适应",
+                    time_blocks=(
+                        TimeBlock(
+                            name="上午",
+                            main_activity=Activity(
+                                name="抵达拉萨",
+                                kind="交通住宿",
+                                rationale="抵达后入住酒店，适应高原。",
+                            ),
+                        ),
+                        TimeBlock(
+                            name="下午",
+                            main_activity=Activity(
+                                name="西藏博物馆",
+                                kind="历史文化",
+                                rationale="了解西藏历史文化。",
+                            ),
+                        ),
+                        TimeBlock(
+                            name="晚上",
+                            main_activity=Activity(
+                                name="酒店休息",
+                                kind="交通住宿",
+                                rationale="避免高反，早点休息。",
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            lodging_area="八廓街周边",
+            budget_estimate="约 6000-7000 元",
+            cost_estimate=CostEstimate(
+                categories=(
+                    CostRange(category="住宿", low=2000, high=2400),
+                    CostRange(category="餐饮", low=1200, high=1500),
+                    CostRange(category="门票活动", low=1000, high=1200),
+                )
+            ),
+        )
+        provider = AmapTravelDataProvider(
+            api_key="test-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+        )
+        requirement = TravelRequirement(
+            destination="西藏",
+            days=1,
+            travelers=3,
+            budget=7000,
+            preferences=("历史文化", "自然风景"),
+            pace="标准",
+        )
+
+        data = provider.collect(requirement, plan)
+
+        self.assertEqual(
+            tuple(poi.name for poi in data.activity_pois),
+            ("西藏博物馆",),
+        )
+        self.assertNotIn("抵达拉萨", place_keywords)
+        self.assertNotIn("酒店休息", place_keywords)
 
     def test_missing_amap_key_has_clear_configuration_error(self):
         with self.assertRaisesRegex(AmapConfigurationError, "AMAP_KEY"):

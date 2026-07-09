@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
+from smarttrip_agent.activity_filters import is_searchable_activity
 from smarttrip_agent.models import (
     DistanceEstimate,
     PoiReference,
@@ -167,7 +168,10 @@ class AmapTravelDataProvider:
         names: list[str] = []
         for day in plan.days:
             for block in day.time_blocks:
-                name = block.main_activity.name
+                activity = block.main_activity
+                if not is_searchable_activity(activity):
+                    continue
+                name = activity.name
                 if name not in names:
                     names.append(name)
 
