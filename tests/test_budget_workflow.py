@@ -152,7 +152,7 @@ class BudgetWorkflowTests(unittest.TestCase):
 
         self.assertEqual(provider.revision_calls, 3)
         self.assertEqual(result.revision_attempts, 3)
-        self.assertEqual(result.status, "failure")
+        self.assertEqual(result.status, "planning_failure")
         budget_check = next(
             check for check in result.check_summary if check.name == "预算"
         )
@@ -180,7 +180,7 @@ class BudgetWorkflowTests(unittest.TestCase):
         result = run_planning_workflow(requirement, provider=provider)
 
         self.assertEqual(provider.revision_calls, 0)
-        self.assertEqual(result.status, "failure")
+        self.assertEqual(result.status, "planning_failure")
         budget_check = next(
             check for check in result.check_summary if check.name == "预算"
         )
@@ -195,7 +195,7 @@ class BudgetWorkflowTests(unittest.TestCase):
         )
 
         self.assertEqual(provider.revision_calls, 3)
-        self.assertEqual(result.status, "failure")
+        self.assertEqual(result.status, "planning_failure")
         budget_check = next(
             check for check in result.check_summary if check.name == "预算"
         )

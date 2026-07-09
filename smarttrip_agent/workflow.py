@@ -82,7 +82,8 @@ def run_planning_workflow(
             plan,
             travel_data,
         )
-    status = "success" if _has_no_blocking_failures(checks) else "failure"
+    blocking_failures = _blocking_failures(checks)
+    status = "success" if not blocking_failures else "planning_failure"
 
     return WorkflowResult(
         requirement=requirement,
@@ -91,6 +92,8 @@ def run_planning_workflow(
         status=status,
         travel_data=travel_data,
         revision_attempts=revision_attempts,
+        risky_candidate=bool(blocking_failures),
+        manual_adjustment_suggestions=_manual_adjustment_suggestions(blocking_failures),
     )
 
 
@@ -336,8 +339,29 @@ def _weather_message(weather: WeatherSnapshot) -> str:
     )
 
 
-def _has_no_blocking_failures(checks: tuple[CheckResult, ...]) -> bool:
-    return all(check.status != "failed" for check in checks)
+def _blocking_failures(checks: tuple[CheckResult, ...]) -> tuple[CheckResult, ...]:
+    return tuple(check for check in checks if check.status == "failed")
+
+
+def _manual_adjustment_suggestions(
+    failures: tuple[CheckResult, ...],
+) -> tuple[str, ...]:
+    suggestions: list[str] = []
+    failure_names = {failure.name for failure in failures}
+
+    if "预算" in failure_names:
+        suggestions.append("预算: 提高预算、减少天数/人数、降低住宿档次或减少付费活动。")
+    if "天气" in failure_names:
+        suggestions.append("天气: 将户外活动替换为博物馆、商场、室内展馆等低暴露安排。")
+    if "距离" in failure_names:
+        suggestions.append("距离: 减少跨区移动，按同一区域重排每天活动。")
+    if "营业时间" in failure_names:
+        suggestions.append("营业时间: 替换确认闭馆的地点，或调整到可靠开放时段。")
+
+    if not suggestions and failures:
+        suggestions.append("约束: 放宽失败约束，或减少行程复杂度后重新生成。")
+
+    return tuple(suggestions)
 
 
 def _has_blocking_budget_failure(checks: tuple[CheckResult, ...]) -> bool:

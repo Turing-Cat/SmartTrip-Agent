@@ -121,3 +121,5 @@ class WorkflowResult:
     status: str
     travel_data: TravelDataBundle | None = None
     revision_attempts: int = 0
+    risky_candidate: bool = False
+    manual_adjustment_suggestions: tuple[str, ...] = ()

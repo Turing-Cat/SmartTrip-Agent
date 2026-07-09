@@ -28,6 +28,8 @@ Weather, distance, and opening-hours data now affect the workflow too. Rain or h
 
 The CLI can now collect missing travel requirements before planning. This is called a clarification turn: the agent asks for key missing information such as destination, trip length, traveler count, budget, preferences, and pace instead of generating a vague plan.
 
+The workflow also has an explicit planning-failure path. If blocking failures remain after three revision attempts, the result becomes `planning_failure`, keeps the last candidate plan only as a clearly marked risky candidate, and shows manual adjustment suggestions.
+
 ## Key Learning Point
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
@@ -39,3 +41,5 @@ The budget revision loop shows why agent workflows need state, not just one prom
 The same revision loop now applies to external data failures. The model can propose a new plan, but code re-checks the new plan against budget and external data before it becomes user-facing.
 
 Clarification turns happen before generation. They are different from revision attempts: clarification collects missing user intent, while revision changes a candidate plan after checks fail.
+
+Planning failure is different from a crash. A crash means the program could not continue; `planning_failure` means the program finished honestly and found that the candidate plan still violates required constraints.

@@ -63,3 +63,11 @@ Decision: `DeepSeekPlanningProvider` still asks for strict `time_blocks` arrays,
 Reasoning: Real model output can drift slightly even when `response_format` requests JSON. The workflow should not need to know about those provider quirks; it should receive a stable `StructuredTravelPlan` or a clear generation error.
 
 Lesson: Prompts reduce drift, but parsers own safety. Keep the tolerant parsing at the external-service boundary, then pass project-owned dataclasses to the rest of the code.
+
+## 2026-07-09: Separate Planning Failure From Successful Plans
+
+Decision: When blocking failures remain after three revision attempts, the workflow returns `planning_failure`, marks the last plan as a risky candidate, and renders manual adjustment suggestions.
+
+Reasoning: A candidate plan can still be useful after checks fail, but only if the UI makes the risk impossible to miss. Reusing the same wording as a successful itinerary would teach users to trust an invalid plan.
+
+Lesson: Failure is a product state, not just an exception. Agent workflows need honest terminal states for "we tried, checked, and still cannot satisfy the constraints."

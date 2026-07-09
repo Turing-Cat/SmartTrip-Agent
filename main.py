@@ -4,7 +4,7 @@ import argparse
 import os
 from pathlib import Path
 
-from smarttrip_agent.demo import chengdu_demo_requirement
+from smarttrip_agent.demo import chengdu_demo_requirement, difficult_demo_requirement
 from smarttrip_agent.providers import (
     DemoPlanningProviderError,
     DeepSeekConfigurationError,
@@ -28,7 +28,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SmartTrip Agent CLI demo")
     parser.add_argument(
         "--demo",
-        choices=("chengdu", "none"),
+        choices=("chengdu", "difficult", "none"),
         default="chengdu",
         help="Run a built-in demo scenario.",
     )
@@ -62,10 +62,12 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
-        requirement = (
-            chengdu_demo_requirement()
-            if args.demo == "chengdu"
-            else collect_travel_requirement(
+        if args.demo == "chengdu":
+            requirement = chengdu_demo_requirement()
+        elif args.demo == "difficult":
+            requirement = difficult_demo_requirement()
+        else:
+            requirement = collect_travel_requirement(
                 destination=args.destination,
                 days=args.days,
                 travelers=args.travelers,
@@ -73,7 +75,6 @@ def main() -> None:
                 preferences=(args.preferences,) if args.preferences else None,
                 pace=args.pace,
             )
-        )
     except EOFError:
         parser.exit(2, "输入错误: 缺少用于补齐旅行需求的交互输入。\n")
     try:
