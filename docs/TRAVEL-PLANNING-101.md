@@ -124,6 +124,12 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 
 路线时间较长但仍可接受时，结果是“路线负担提示”，让用户决定是否把更多时间留给这段体验；预计超过四小时或关键路线没有可靠证据时，才触发既有的修订循环。这样替代了过去“超过 15 公里就失败”的僵硬规则。
 
+### 行程地图
+
+地图是行程卡片的增强视图，不是第二个规划系统。后端把 Agent 已解析的地点按天和顺序整理成 Map Presentation，浏览器只渲染这些地点与安全的路线覆盖，不再次搜索 POI 或调用路线服务，因此不会产生与检查结果不一致的地图。
+
+服务器使用 `AMAP_KEY` 调用高德 Web Service；浏览器使用独立的 `VITE_AMAP_MAP_KEY` 加载高德 JavaScript API。浏览器 Key 可以受到域名限制，但仍不应替代服务器密钥。没有浏览器 Key、SDK 加载失败或部分地点无法解析时，地图只降级为地点清单和提示，永远不影响已生成的行程卡片。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

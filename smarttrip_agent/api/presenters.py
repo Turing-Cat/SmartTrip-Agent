@@ -5,6 +5,9 @@ from smarttrip_agent.api.schemas import (
     CheckResponse,
     CostEstimateResponse,
     CostRangeResponse,
+    MapOverlayResponse,
+    MapPlaceResponse,
+    MapPresentationResponse,
     PlanResponse,
     PlanningResponse,
     RequirementResponse,
@@ -12,7 +15,7 @@ from smarttrip_agent.api.schemas import (
     TimeBlockResponse,
     TravelDayResponse,
 )
-from smarttrip_agent.models import WorkflowResult
+from smarttrip_agent.models import MapOverlay, MapPlace, MapPresentation, WorkflowResult
 from smarttrip_agent.rendering import render_markdown
 
 
@@ -93,5 +96,37 @@ def planning_response_from_result(
         revision_attempts=result.revision_attempts,
         risky_candidate=result.risky_candidate,
         manual_adjustment_suggestions=list(result.manual_adjustment_suggestions),
+        map_presentation=_map_presentation_from_result(result),
         markdown=render_markdown(result),
+    )
+
+
+def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResponse | None:
+    if result.travel_data is None:
+        return None
+    locations = {poi.name: poi.location for poi in result.travel_data.activity_pois if poi.location}
+    places: list[MapPlace] = []
+    omitted: list[str] = []
+    for day in result.plan.current_segment.days:
+        order = 0
+        for block in day.time_blocks:
+            location = locations.get(block.main_activity.name)
+            if location is None:
+                omitted.append(block.main_activity.name)
+                continue
+            order += 1
+            places.append(MapPlace(day.number, order, block.main_activity.name, location))
+    overlays = tuple(
+        MapOverlay(day_number=day, origin_name=origin.name, destination_name=destination.name, geometry=None, kind="position_relation")
+        for day in {place.day_number for place in places}
+        for origin, destination in zip(
+            tuple(place for place in places if place.day_number == day),
+            tuple(place for place in places if place.day_number == day)[1:],
+        )
+    )
+    presentation = MapPresentation(tuple(places), overlays, tuple(dict.fromkeys(omitted)))
+    return MapPresentationResponse(
+        places=[MapPlaceResponse(**place.__dict__) for place in presentation.places],
+        overlays=[MapOverlayResponse(**overlay.__dict__) for overlay in presentation.overlays],
+        omitted_activity_names=list(presentation.omitted_activity_names),
     )

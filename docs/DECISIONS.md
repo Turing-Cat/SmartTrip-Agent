@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-11: Render Maps From Reviewed Server Evidence
+
+Decision: The Planning API returns a dedicated Map Presentation with display-safe, day-ordered resolved places and overlay type. The browser may load Amap JavaScript using a separate `VITE_AMAP_MAP_KEY`, but it never calls Amap place search or routing. Missing configuration or map failure degrades only the visualization.
+
+Reasoning: Repeating provider calls in the browser would spend duplicate quota and could render a route different from the one reviewed by the Agent. Separating the browser key from `AMAP_KEY` preserves the server credential boundary while allowing an operator-controlled interactive map.
+
+Lesson: Maps are persuasive, so their evidence boundary needs to be stricter than a decorative visualization. The textual itinerary remains authoritative when map data is incomplete.
+
 ## 2026-07-11: Review Route Burden With Time Evidence, Not Fixed Distance
 
 Decision: LangGraph now reviews selected consecutive core activities with the Route Intelligence Tool after candidate generation. More than two hours is a Route Burden Advisory; more than four hours or missing evidence for a critical leg enters the existing revision loop. Meals, arrivals, hotel/rest, luggage, and return activities are excluded. Natural-scenery legs ask transit first, then may use a clearly labeled driving-time assumption.

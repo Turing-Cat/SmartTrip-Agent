@@ -62,6 +62,11 @@ function successfulPlan(destination = '成都') {
     revision_attempts: 0,
     risky_candidate: false,
     manual_adjustment_suggestions: [],
+    map_presentation: {
+      places: [{ day_number: 1, order: 1, name: '宽窄巷子', location: '104.08,30.66' }],
+      overlays: [],
+      omitted_activity_names: ['未解析地点'],
+    },
     markdown: `# ${destination} 4 日智慧旅行计划`,
   }
 }
@@ -92,9 +97,11 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(
     await screen.findByRole('heading', { name: '第 1 天：城市初识与川菜体验' }),
   ).toBeInTheDocument()
-  expect(screen.getByText('宽窄巷子')).toBeInTheDocument()
+  expect(screen.getAllByText('宽窄巷子')).toHaveLength(2)
   expect(screen.getByText('2026-07-15 · 基准住宿区域：春熙路/太古里或宽窄巷子周边')).toBeInTheDocument()
   expect(screen.getByText('费用估算')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '全部' })).toBeInTheDocument()
+  expect(screen.getByText('地图暂不可用，已保留地点清单供你查看。')).toBeInTheDocument()
   expect(screen.getByText('预算通过')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '下载 Markdown' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '复制计划摘要' }))

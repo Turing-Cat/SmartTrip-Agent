@@ -162,6 +162,27 @@ class CheckResponse(BaseModel):
     message: str
 
 
+class MapPlaceResponse(BaseModel):
+    day_number: int
+    order: int
+    name: str
+    location: str
+
+
+class MapOverlayResponse(BaseModel):
+    day_number: int
+    origin_name: str
+    destination_name: str
+    geometry: str | None
+    kind: Literal["position_relation", "route_geometry"]
+
+
+class MapPresentationResponse(BaseModel):
+    places: list[MapPlaceResponse]
+    overlays: list[MapOverlayResponse]
+    omitted_activity_names: list[str]
+
+
 class PlanningResponse(BaseModel):
     status: Literal["success", "planning_failure"]
     requirement: RequirementResponse
@@ -170,6 +191,7 @@ class PlanningResponse(BaseModel):
     revision_attempts: int
     risky_candidate: bool
     manual_adjustment_suggestions: list[str]
+    map_presentation: MapPresentationResponse | None
     markdown: str
 
 

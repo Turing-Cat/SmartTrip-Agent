@@ -54,6 +54,10 @@ Read the code in this order:
 
    `planning.ts` owns the browser-side Planning API client, turns non-success HTTP responses into readable request errors, and downloads Markdown. `PlanResult.tsx` renders both accepted plans and clearly marked risky candidates as structured itinerary cards, cost categories, preference interpretation, checks, and adjustment suggestions.
 
+13. `web/src/ItineraryMap.tsx`
+
+   Loads the optional Amap JavaScript API only when `VITE_AMAP_MAP_KEY` is configured. It renders the API's Map Presentation without recomputing routes, draws verified geometry differently from endpoint relationships, and falls back to a readable unavailable state when the key or SDK is unavailable.
+
 13. `web/src/App.tsx`
 
    Defines the React workbench shell. It collects the Travel Requirement, relies on native required/minimum controls for immediate feedback, shows explanatory waiting stages for a single active request, shows request errors without clearing form inputs, and chooses between the empty state and structured success result.

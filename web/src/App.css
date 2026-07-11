@@ -271,6 +271,20 @@ button:focus-visible {
   font-size: 26px;
 }
 
+.itinerary-map { padding: 18px 20px; border-bottom: 1px solid #c7ded9; background: #f5fbf9; }
+.map-heading { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.map-heading h3 { margin: 0; font-size: 18px; }
+.map-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-days button { min-height: 32px; padding: 0 10px; border: 1px solid #b9ded4; background: #fff; color: #31555a; font-size: 12px; }
+.map-days .map-day-active { background: #177d70; color: #fff; }
+.map-place-list { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.map-place-list li { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid #c7ded9; border-radius: 8px; background: #fff; font-size: 13px; }
+.map-place-list span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #dff3ed; color: #176f65; font-size: 11px; font-weight: 800; }
+.map-place-list small, .map-unavailable { color: #587179; }
+.map-unavailable { margin: 14px 0 0; font-size: 13px; }
+.amap-canvas { display: grid; min-height: 300px; margin-top: 14px; place-items: center; border: 1px solid #c7ded9; border-radius: 8px; background: #eaf7f5; color: #587179; font-size: 13px; overflow: hidden; }
+@media (max-width: 680px) { .amap-canvas { min-height: 240px; } .map-heading { align-items: start; flex-direction: column; } }
+
 .meta-row {
   display: flex;
   flex-wrap: wrap;
