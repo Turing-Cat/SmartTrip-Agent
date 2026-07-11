@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 import urllib.error
@@ -31,6 +32,7 @@ HttpGet = Callable[[str, dict[str, str]], dict[str, object]]
 Sleeper = Callable[[float], None]
 
 _AMAP_RETRIABLE_INFOS = {"CUQPS_HAS_EXCEEDED_THE_LIMIT"}
+logger = logging.getLogger(__name__)
 
 
 class AmapTravelDataProvider:
@@ -76,6 +78,7 @@ class AmapTravelDataProvider:
         requirement: TravelRequirement,
         plan: StructuredTravelPlan,
     ) -> TravelDataBundle:
+        logger.info("agent.provider.amap.collection_started destination=%s", requirement.destination)
         city_data = self._geocode_city(requirement.destination)
         city = city_data["city"]
         adcode = city_data["adcode"]
@@ -83,13 +86,13 @@ class AmapTravelDataProvider:
         activity_pois = self._collect_activity_pois(plan, city)
         restaurant_pois = self._collect_restaurant_pois(plan, city)
         hotel_candidates = self._search_pois(
-            keywords=f"{plan.lodging_area} 酒店",
+            keywords=f"{plan.current_segment.lodging_base} 酒店",
             city=city,
             kind="酒店",
             limit=3,
         )
 
-        return TravelDataBundle(
+        bundle = TravelDataBundle(
             city=city,
             adcode=adcode,
             weather=self._fetch_weather(adcode),
@@ -102,6 +105,13 @@ class AmapTravelDataProvider:
                 "当前仅作为 advisory 展示。"
             ),
         )
+        logger.info(
+            "agent.provider.amap.collection_completed city=%s activity_pois=%s distances=%s",
+            bundle.city,
+            len(bundle.activity_pois),
+            len(bundle.distance_estimates),
+        )
+        return bundle
 
     def _geocode_city(self, destination: str) -> dict[str, str]:
         response = self._get(
@@ -166,7 +176,7 @@ class AmapTravelDataProvider:
         city: str,
     ) -> tuple[PoiReference, ...]:
         names: list[str] = []
-        for day in plan.days:
+        for day in plan.current_segment.days:
             for block in day.time_blocks:
                 activity = block.main_activity
                 if not is_searchable_activity(activity):
@@ -193,7 +203,7 @@ class AmapTravelDataProvider:
         city: str,
     ) -> tuple[PoiReference, ...]:
         suggestions: list[str] = []
-        for day in plan.days:
+        for day in plan.current_segment.days:
             for block in day.time_blocks:
                 if block.meal_suggestion and block.meal_suggestion not in suggestions:
                     suggestions.append(block.meal_suggestion)
@@ -274,6 +284,7 @@ class AmapTravelDataProvider:
         request_params = {"key": self._api_key, **params}
         url = f"{self._base_url}{path}"
         for attempt in range(self._max_retries + 1):
+            logger.debug("agent.provider.amap.request path=%s attempt=%s", path, attempt + 1)
             if self._request_interval_seconds > 0:
                 self._sleeper(self._request_interval_seconds)
             response = self._http_get(url, request_params)
@@ -282,8 +293,15 @@ class AmapTravelDataProvider:
 
             info = str(response.get("info", "unknown error"))
             if info in _AMAP_RETRIABLE_INFOS and attempt < self._max_retries:
+                logger.warning(
+                    "agent.provider.amap.retry path=%s attempt=%s reason=%s",
+                    path,
+                    attempt + 1,
+                    info,
+                )
                 self._sleeper(self._retry_sleep_seconds * (attempt + 1))
                 continue
+            logger.error("agent.provider.amap.request_failed path=%s reason=%s", path, info)
             raise AmapDataError(f"Amap request failed: {info}")
 
         raise AmapDataError("Amap request failed after retries.")

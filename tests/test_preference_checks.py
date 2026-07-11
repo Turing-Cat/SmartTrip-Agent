@@ -4,6 +4,7 @@ from smarttrip_agent.models import (
     Activity,
     CostEstimate,
     CostRange,
+    StaySegment,
     StructuredTravelPlan,
     TimeBlock,
     TravelDay,
@@ -25,18 +26,22 @@ def _requirement(preferences: tuple[str, ...]) -> TravelRequirement:
 
 def _plan(*activities: Activity) -> StructuredTravelPlan:
     return StructuredTravelPlan(
-        destination="成都",
-        days=(
-            TravelDay(
-                number=1,
-                theme="偏好测试",
-                time_blocks=tuple(
-                    TimeBlock(name=f"时段 {index}", main_activity=activity)
-                    for index, activity in enumerate(activities, start=1)
+        stay_segments=(
+            StaySegment(
+                travel_anchor="成都",
+                lodging_base="测试区域",
+                days=(
+                    TravelDay(
+                        number=1,
+                        theme="偏好测试",
+                        time_blocks=tuple(
+                            TimeBlock(name=f"时段 {index}", main_activity=activity)
+                            for index, activity in enumerate(activities, start=1)
+                        ),
+                    ),
                 ),
             ),
         ),
-        lodging_area="测试区域",
         budget_estimate="约 500-700 元",
         cost_estimate=CostEstimate(
             categories=(

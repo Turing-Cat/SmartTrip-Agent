@@ -20,7 +20,7 @@ The current runnable flow supports Chengdu, Shanghai, and intentionally difficul
 
 Free-text preferences are normalized into project preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化". When the active planning provider can interpret preferences, such as `DeepSeekPlanningProvider`, the workflow asks the model to map the user's natural wording to the supported tag list. Code still validates those tags and falls back to keyword rules when model interpretation fails. The workflow then inspects planned activities to see whether those tags are actually represented; weak preference coverage is shown as advisory instead of pretending the match is perfect.
 
-The workflow can also attach external travel data through `AmapTravelDataProvider`. This provider collects city adcode, weather, activity POIs, restaurant POIs, hotel candidates, and distance estimates. It now filters out non-POI itinerary actions such as arrival, return, hotel rest, and transit before building the activity POI distance chain. Opening-hours data is treated carefully: if the provider does not return reliable hours, the workflow records an advisory data gap instead of claiming a hard pass or hard fail.
+The workflow can also attach external travel data through `AmapTravelDataProvider`. This provider collects city adcode, weather, activity POIs, restaurant POIs, hotel candidates, and distance estimates. Restaurant and hotel candidates remain internal data in the first web phase because the project cannot yet verify price, inventory, complete opening hours, or ranking quality; the page shows only the lodging area and itinerary meal suggestions. The provider also filters out non-POI itinerary actions such as arrival, return, hotel rest, and transit before building the activity POI distance chain. Opening-hours data is treated carefully: if the provider does not return reliable hours, the workflow records an advisory data gap instead of claiming a hard pass or hard fail.
 
 Budget is now the first real deterministic check. The model may estimate category ranges such as lodging, meals, tickets, local transport, and buffer, but code decides whether the total range passes the user's budget. If the low end of the estimate already exceeds the budget, the workflow asks the provider to revise the plan up to three times.
 
@@ -34,7 +34,67 @@ The confirmation page shows both the raw preference text and a rule-based initia
 
 The workflow also has an explicit planning-failure path. If blocking failures remain after three revision attempts, the result becomes `planning_failure`, keeps the last candidate plan only as a clearly marked risky candidate, and shows manual adjustment suggestions.
 
+In the Web Client, a planning failure is not shown as a successful itinerary or as a server crash. A prominent "风险候选计划" banner appears before the candidate content, failed checks remain visible, and the related adjustment suggestions explain what to change. The traveler cannot edit generated cards because that would bypass checking; they edit the original requirement and submit a new, fully checked run instead.
+
 The orchestration is now modeled as a LangGraph state graph. Each major workflow state has a named node: normalize requirement, generate plan, run checks, collect travel data, revise, and finalize.
+
+The first Web Planning Console now defaults to Real API Mode. A React form sends a Planning Request to `POST /api/plans`; FastAPI reads server-side `.env` configuration, validates the request, creates the existing DeepSeek and Amap Providers, runs the same Planning Workflow used by the CLI, and maps the result into a dedicated Planning Response. The response preserves the original preference text and the interpreted tags, then returns structured days and time blocks, lodging area, cost ranges, check summary, and server-rendered Markdown. The browser reads structured data as the main interface and downloads the Markdown unchanged. Demo Mode is an explicit developer setting only; a missing key, provider failure, or timeout becomes a clear API error rather than a hidden fixed itinerary. While a synchronous run is waiting, the page shows explanatory planning stages, but these are not claimed to be exact live LangGraph events.
+
+The backend and Agent now emit lifecycle logs for debugging. A planning run records its input summary, requirement normalization, plan generation, checks, optional Amap collection, revisions, final status, and elapsed failure path. The API records request acceptance, validation rejection, configuration/provider/timeout errors, and completion. Set `SMARTTRIP_LOG_LEVEL=DEBUG` when investigating provider behavior. Logs deliberately exclude credentials, authorization headers, full preference text, prompts, and raw provider responses.
+
+## Planning Scope
+
+The first Web Planning Console phase supports a Base-City Trip. The traveler stays in one base city, combines city activities with reasonable nearby outings, and returns to the same lodging base each day. The current data model represents this explicitly as one Stay Segment containing one Travel Anchor, one Lodging Base, and its Travel Days; the travel-data flow still collects one city-centered bundle.
+
+The Web Planning API makes that boundary explicit before planning starts. It accepts a concrete city such as "拉萨" but rejects a region-level input such as "西藏" with a correction message. Required values, positive day/traveler/budget numbers, pace vocabulary, and nonblank text are also validated at the API boundary. The browser mirrors the basic required and numeric rules for quick feedback, but the API remains the final authority because a caller can bypass the page. When validation fails, the page keeps the entered requirement so the traveler can correct only the problematic part and submit again.
+
+Development and deployment intentionally use different shapes. During development, Vite and FastAPI run separately so the browser gets fast frontend feedback through an `/api` proxy. In a built deployment, FastAPI serves the compiled React files and `/api` from one origin. The Docker image performs the frontend build first, then contains only the compiled files and Python service. Demo versus Real Mode stays a server-side runtime choice; credentials are supplied as runtime environment variables, never bundled into the browser.
+
+Longer travel will be added as a second-phase Multi-Base Trip. The trip will be divided into regional stays, with one base city used for two to four consecutive nights before moving to the next region. That future capability requires explicit regional segments, transfer days, per-region weather and place data, and checks that understand overnight movement. It is recorded product scope, but it is not part of the first front-end/back-end integration.
+
+Long-distance movement between regions is therefore deferred rather than judged by the current route rule. A future lodging-base change must appear as an explicit Transfer Day in a Multi-Base Trip; it must not be hidden inside an ordinary sightseeing day. New date-aware and experience-anchored interfaces should leave room for multiple regional stays later without implementing their generation or checks in the current slice.
+
+The Stay Segment foundation is now implemented. A Structured Travel Plan owns an ordered Stay Segment list, and a Stay Segment owns one Travel Anchor, one Lodging Base, and its consecutive Travel Days. The current workflow validates that every plan has exactly one segment; allowing multiple segments and Transfer Days remains future work.
+
+## Agreed Next Slice: Date-Aware Planning
+
+This capability is agreed but not implemented yet. A travel requirement will add a required Trip Start Date, meaning the calendar date on which Day 1 activities begin at the destination, plus optional morning, afternoon, or evening Arrival and Departure Windows. The start date and trip length derive an inclusive Travel Date Range; the full range must remain between today and the next 30 calendar days.
+
+The Arrival Window limits how much can be planned after arrival on Day 1. The Departure Window limits the final day and preserves time for luggage and station or airport travel. When either window is omitted, the relevant boundary day stays light, local, and easy to cancel, and the missing timing remains advisory rather than becoming a fabricated schedule or a planning failure.
+
+The 30-day Near-Term Planning Horizon is not a promise of 30 days of accurate weather. The workflow will use seasonal suitability to help generate date-appropriate activities, but a deterministic Weather Check may judge only dates for which the active provider returns date-matched forecasts. Other dates remain advisory and tell the traveler to rerun planning closer to departure instead of treating current weather or seasonal knowledge as an actual forecast.
+
+Weather collection is a mandatory workflow-owned step rather than an optional model tool call. Once the Travel Anchor and Travel Date Range are normalized, LangGraph requests the available Amap forecast before candidate generation and gives both date-matched forecasts and coverage gaps to the model. Route lookup remains model-initiated because Route-Critical Legs do not exist until the candidate itinerary identifies its places.
+
+## Agreed Next Slice: Experience-Anchored Planning
+
+This capability is also agreed but not implemented yet. A valid Travel Anchor may be either a concrete city such as Chengdu or a specific scenic area such as Sayram Lake. A city anchor normally shares its Lodging Base; a scenic-area anchor lets the workflow derive a practical nearby Lodging Base and organize related experiences around the anchor.
+
+This expands the current Web API boundary, which still accepts only a concrete base city. It is needed because real trips may be organized around a lake, mountain, scenic road, or cultural site rather than an administrative city. Distance logic must therefore understand the anchor, lodging base, and meaningful route before judging whether movement is unreasonable.
+
+The current implementation still flattens found POIs into one chain and fails any checked pair over 15 kilometers. The agreed replacement is a Daily Route Feasibility Check. It distinguishes ordinary Transfer Legs from Experience Movement such as scenic cycling, hiking, or driving a landscape route, then reasons about travel time, activity duration, route continuity, daily load, and return to the Lodging Base. A long but intentional experience is not automatically an unreasonable transfer.
+
+The traveler will not be required to select allowed local transport modes as structured input. Choosing a workable route remains part of planning rather than a prerequisite the traveler must solve first. The route check must still judge whether the resulting arrangement is credible; any transport limitation the traveler voluntarily includes in natural-language preferences remains a real constraint.
+
+Travel-time estimates primarily support internal checking; the user-facing itinerary remains organized by morning, afternoon, and evening and does not assign a fabricated duration to every activity. A long but feasible route produces a visible Route Burden Advisory, while only a route that cannot credibly fit the day or return to its Lodging Base becomes a blocking failure. Key long transfers may show an approximate travel time so the traveler understands the trade-off and can choose to spend longer at the main experience.
+
+The agreed implementation direction replaces the fixed 15-kilometer rule with an Agent-callable Route Intelligence Tool backed by Amap route planning. The Tool returns route facts such as resolved endpoints, distance, estimated travel time, mode, and data availability; it does not judge the itinerary. The model uses those facts to understand meaningful routes, revise implausible combinations, and write long-route guidance. Deterministic code keeps only structural guardrails, such as one Lodging Base per current Stay Segment and no passed route check when required route evidence is unavailable.
+
+The model calls this Tool selectively for Route-Critical Legs: connections between a Lodging Base and a remote anchor, between primary activities in different areas, or back to the base after a remote final activity. Meals, hotel rest, luggage handling, and ordinary movement inside one scenic area do not each require a route call. The Tool layer caches repeated origin/destination queries and enforces a configurable call budget; exhausting that budget creates an explicit data gap rather than silently treating unchecked routes as feasible.
+
+The model supplies human-readable Place References with the current Travel Anchor or regional context; it never invents coordinates. The Tool resolves those references through Amap and continues only when the POI identity, address, coordinates, and administrative area form an unambiguous Resolved Place. Ambiguous or missing matches return a data gap that the model may refine with more context, but the Tool never silently trusts the first search result.
+
+Route failures use existing product states. A provider-wide outage, invalid key, or timeout remains a clear service error. A Route Evidence Gap on a Route-Critical Leg drives the normal revision loop and may finish as a strongly marked Risky Candidate Plan after the allowed attempts. Missing evidence for a non-critical connection remains advisory. No missing route result may be converted into a passed route check.
+
+Route mode selection, POI identity, coordinates, provider calls, caching, retries, call budgets, and raw route alternatives remain Agent-internal. The Web Client shows no route detail for ordinary local movement. It exposes only a concise Route Burden Advisory when movement materially affects experience time, budget, or feasibility, including the approximate time assumption and any action the traveler should take.
+
+The agreed map presentation uses Amap JavaScript API rather than drawing a map manually with Canvas. The Itinerary Map shows numbered Resolved Places, filters or highlights them by Travel Day, and draws Route Overlays only when provider-backed geometry is available. Endpoint-only connections are labeled as position relationships, not real road routes. A dedicated browser-side Amap JS key is configured by the operator and protected with the provider's client security controls; the server-side Web Service key remains separate and neither key is entered by the traveler.
+
+The map is progressive enhancement, not a planning dependency. Missing browser map configuration, SDK load failure, or one unresolved marker cannot change a successful or risky Planning Result; structured itinerary cards remain authoritative and the page provides a quiet map-unavailable state. Markdown export remains textual in this slice.
+
+The Planning API derives a dedicated Map Presentation from the same Resolved Places and route evidence used by the Agent. It contains only day ordering, display-safe place identity and coordinates, route assumptions, and safe overlay geometry. The browser does not repeat POI search or route planning, so the visible map cannot silently disagree with the route review or spend duplicate provider quota; raw Amap responses remain server-internal.
+
+In the Web Client, the Itinerary Map is a stable full-width result band below the result heading and below any Web Risk Banner. It defaults to the whole current Stay Segment, provides day filters, uses numbered markers for activity order, and synchronizes selection with the corresponding itinerary day card. It is not placed in the narrow checks sidebar and does not float over content while scrolling.
 
 ## Key Learning Point
 
@@ -53,6 +113,8 @@ Preference interpretation is a good example of mixing model judgment with code g
 Clarification turns happen before generation. They are different from revision attempts: clarification collects missing user intent, while revision changes a candidate plan after checks fail.
 
 Confirmation is a guardrail between clarification and generation. It does not change the plan; it gives the user one last chance to verify the requirement before the system spends provider calls.
+
+The Web Client uses a different confirmation gesture from the CLI: submitting the visible requirement form is the confirmation. The Planning API is an adapter around the existing workflow, not another place to implement generation or checks.
 
 Planning failure is different from a crash. A crash means the program could not continue; `planning_failure` means the program finished honestly and found that the candidate plan still violates required constraints.
 

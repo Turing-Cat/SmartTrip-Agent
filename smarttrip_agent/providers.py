@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -11,6 +12,7 @@ from smarttrip_agent.models import (
     Activity,
     CostEstimate,
     CostRange,
+    StaySegment,
     StructuredTravelPlan,
     TimeBlock,
     TravelDay,
@@ -20,6 +22,9 @@ from smarttrip_agent.preferences import (
     supported_preference_tags_text,
     validate_preference_tags,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class DeepSeekConfigurationError(RuntimeError):
@@ -209,9 +214,13 @@ def _chengdu_plan(requirement: TravelRequirement) -> StructuredTravelPlan:
     )
 
     return StructuredTravelPlan(
-        destination=requirement.destination,
-        days=_shape_days_for_pace(days, requirement.pace),
-        lodging_area="春熙路/太古里或宽窄巷子周边",
+        stay_segments=(
+            StaySegment(
+                travel_anchor=requirement.destination,
+                lodging_base="春熙路/太古里或宽窄巷子周边",
+                days=_shape_days_for_pace(days, requirement.pace),
+            ),
+        ),
         budget_estimate="约 5200-5900 元",
         cost_estimate=CostEstimate(
             categories=(
@@ -329,9 +338,13 @@ def _shanghai_plan(requirement: TravelRequirement) -> StructuredTravelPlan:
     )
 
     return StructuredTravelPlan(
-        destination=requirement.destination,
-        days=_shape_days_for_pace(days, requirement.pace),
-        lodging_area="人民广场/南京东路或徐家汇周边",
+        stay_segments=(
+            StaySegment(
+                travel_anchor=requirement.destination,
+                lodging_base="人民广场/南京东路或徐家汇周边",
+                days=_shape_days_for_pace(days, requirement.pace),
+            ),
+        ),
         budget_estimate="约 2400-3000 元",
         cost_estimate=CostEstimate(
             categories=(
@@ -482,12 +495,23 @@ class DeepSeekPlanningProvider:
             "Authorization": f"Bearer {self._api_key}",
         }
 
+        logger.info(
+            "agent.provider.deepseek.request model=%s messages=%s max_tokens=%s",
+            self._model,
+            len(messages),
+            max_tokens,
+        )
         response = self._http_post(
             f"{self._base_url}/chat/completions",
             headers,
             payload,
         )
-        return _extract_message_content(response)
+        content = _extract_message_content(response)
+        logger.info(
+            "agent.provider.deepseek.response_received content_chars=%s",
+            len(content),
+        )
+        return content
 
 
 def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
@@ -496,7 +520,8 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
             "role": "system",
             "content": (
                 "你是智慧旅行计划 Agent。必须只输出 json，不要输出 Markdown。"
-                "JSON 结构必须包含 destination、lodging_area、budget_estimate、cost_estimate、days。"
+                "JSON 结构必须包含 stay_segments、budget_estimate、cost_estimate。"
+                "stay_segments 必须是只包含一个对象的数组；该对象包含 travel_anchor、lodging_base、days。"
                 "cost_estimate 包含 categories 数组，每项包含 category、low、high，金额为整数人民币。"
                 "预算分类必须覆盖住宿、餐饮、门票活动、市内交通、杂项缓冲。"
                 "days 每项包含 number、theme、time_blocks。"
@@ -504,7 +529,7 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
                 "time_blocks 必须包含上午、下午、晚上，每项包含 name、main_activity、可选 meal_suggestion。"
                 "main_activity 包含 name、kind、rationale。"
                 "示例 json: {"
-                '"destination":"成都","lodging_area":"春熙路周边",'
+                '"stay_segments":[{"travel_anchor":"成都","lodging_base":"春熙路周边",'
                 '"budget_estimate":"约 5200-5900 元",'
                 '"cost_estimate":{"categories":['
                 '{"category":"住宿","low":2200,"high":2500},'
@@ -515,7 +540,7 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
                 "]},"
                 '"days":[{"number":1,"theme":"美食与历史",'
                 '"time_blocks":[{"name":"上午","main_activity":{'
-                '"name":"宽窄巷子","kind":"历史文化","rationale":"适合了解城市文化。"}}]}]}'
+                '"name":"宽窄巷子","kind":"历史文化","rationale":"适合了解城市文化。"}}]}]}]}'
             ),
         },
         {
@@ -609,16 +634,41 @@ def _structured_plan_from_dict(plan_data: object) -> StructuredTravelPlan:
         raise DeepSeekGenerationError("DeepSeek plan JSON must be an object.")
 
     try:
-        days = tuple(_travel_day_from_dict(day) for day in plan_data["days"])
         return StructuredTravelPlan(
-            destination=str(plan_data["destination"]),
-            lodging_area=str(plan_data["lodging_area"]),
+            stay_segments=_stay_segments_from_dict(plan_data),
             budget_estimate=str(plan_data["budget_estimate"]),
             cost_estimate=_cost_estimate_from_dict(plan_data.get("cost_estimate")),
-            days=days,
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise DeepSeekGenerationError("DeepSeek plan JSON is missing required fields.") from exc
+
+
+def _stay_segments_from_dict(plan_data: dict[object, object]) -> tuple[StaySegment, ...]:
+    raw_segments = plan_data.get("stay_segments")
+    if raw_segments is None:
+        return (
+            StaySegment(
+                travel_anchor=str(plan_data["destination"]),
+                lodging_base=str(plan_data["lodging_area"]),
+                days=tuple(_travel_day_from_dict(day) for day in plan_data["days"]),
+            ),
+        )
+    if not isinstance(raw_segments, list):
+        raise DeepSeekGenerationError("stay_segments in DeepSeek plan JSON must be an array.")
+    return tuple(_stay_segment_from_dict(segment) for segment in raw_segments)
+
+
+def _stay_segment_from_dict(segment_data: object) -> StaySegment:
+    if not isinstance(segment_data, dict):
+        raise DeepSeekGenerationError("Each StaySegment in DeepSeek plan JSON must be an object.")
+    try:
+        return StaySegment(
+            travel_anchor=str(segment_data["travel_anchor"]),
+            lodging_base=str(segment_data["lodging_base"]),
+            days=tuple(_travel_day_from_dict(day) for day in segment_data["days"]),
         )
     except (KeyError, TypeError) as exc:
-        raise DeepSeekGenerationError("DeepSeek plan JSON is missing required fields.") from exc
+        raise DeepSeekGenerationError("DeepSeek StaySegment JSON is missing required fields.") from exc
 
 
 def _cost_estimate_from_dict(data: object) -> CostEstimate | None:
@@ -753,8 +803,32 @@ def _activity_from_data(activity_data: object) -> Activity:
 def _plan_to_json_content(plan: StructuredTravelPlan) -> str:
     return json.dumps(
         {
-            "destination": plan.destination,
-            "lodging_area": plan.lodging_area,
+            "stay_segments": [
+                {
+                    "travel_anchor": segment.travel_anchor,
+                    "lodging_base": segment.lodging_base,
+                    "days": [
+                        {
+                            "number": day.number,
+                            "theme": day.theme,
+                            "time_blocks": [
+                                {
+                                    "name": block.name,
+                                    "main_activity": {
+                                        "name": block.main_activity.name,
+                                        "kind": block.main_activity.kind,
+                                        "rationale": block.main_activity.rationale,
+                                    },
+                                    "meal_suggestion": block.meal_suggestion,
+                                }
+                                for block in day.time_blocks
+                            ],
+                        }
+                        for day in segment.days
+                    ],
+                }
+                for segment in plan.stay_segments
+            ],
             "budget_estimate": plan.budget_estimate,
             "cost_estimate": (
                 {
@@ -770,25 +844,6 @@ def _plan_to_json_content(plan: StructuredTravelPlan) -> str:
                 if plan.cost_estimate
                 else None
             ),
-            "days": [
-                {
-                    "number": day.number,
-                    "theme": day.theme,
-                    "time_blocks": [
-                        {
-                            "name": block.name,
-                            "main_activity": {
-                                "name": block.main_activity.name,
-                                "kind": block.main_activity.kind,
-                                "rationale": block.main_activity.rationale,
-                            },
-                            "meal_suggestion": block.meal_suggestion,
-                        }
-                        for block in day.time_blocks
-                    ],
-                }
-                for day in plan.days
-            ],
         },
         ensure_ascii=False,
     )

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import logging
+from time import perf_counter
 from functools import lru_cache
+from dataclasses import asdict
 from typing import Any, Literal, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -23,6 +26,10 @@ from smarttrip_agent.preferences import (
 )
 from smarttrip_agent.providers import DemoPlanningProvider, PlanningProvider
 from smarttrip_agent.requirements import normalize_pace
+from smarttrip_agent.logging_config import log_json
+
+
+logger = logging.getLogger(__name__)
 
 
 class TravelDataProvider(Protocol):
@@ -50,14 +57,35 @@ def run_planning_workflow(
     provider: PlanningProvider | None = None,
     travel_data_provider: TravelDataProvider | None = None,
 ) -> WorkflowResult:
-    graph = build_planning_graph()
-    final_state = graph.invoke(
-        {
-            "requirement": requirement,
-            "provider": provider or DemoPlanningProvider(),
-            "travel_data_provider": travel_data_provider,
-        }
+    active_provider = provider or DemoPlanningProvider()
+    started_at = perf_counter()
+    logger.info(
+        "agent.state.initial destination=%s days=%s travelers=%s budget=%s provider=%s travel_data=%s",
+        requirement.destination,
+        requirement.days,
+        requirement.travelers,
+        requirement.budget,
+        type(active_provider).__name__,
+        type(travel_data_provider).__name__ if travel_data_provider else "none",
     )
+    log_json(logger, "agent.state.initial_json", {"requirement": asdict(requirement)})
+    graph = build_planning_graph()
+    try:
+        final_state = graph.invoke(
+            {
+                "requirement": requirement,
+                "provider": active_provider,
+                "travel_data_provider": travel_data_provider,
+            }
+        )
+    except Exception as exc:
+        logger.error(
+            "agent.run.failed destination=%s elapsed_ms=%d error_type=%s",
+            requirement.destination,
+            (perf_counter() - started_at) * 1000,
+            type(exc).__name__,
+        )
+        raise
     return final_state["result"]
 
 
@@ -100,35 +128,61 @@ def build_planning_graph() -> Any:
 def _normalize_requirement_node(
     state: PlanningWorkflowState,
 ) -> PlanningWorkflowState:
-    return {
-        "requirement": _normalize_requirement(
-            state["requirement"],
-            state.get("provider"),
-        )
-    }
+    requirement = _normalize_requirement(state["requirement"], state.get("provider"))
+    logger.info(
+        "agent.state.requirement destination=%s pace=%s preference_tags=%s",
+        requirement.destination,
+        requirement.pace,
+        ",".join(requirement.preferences) or "none",
+    )
+    log_json(logger, "agent.state.requirement_json", {"requirement": asdict(requirement)})
+    return {"requirement": requirement}
 
 
 def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     provider = state["provider"]
     requirement = state["requirement"]
-    return {
-        "plan": provider.create_plan(requirement),
-        "revision_attempts": 0,
-    }
+    logger.info("agent.plan.generation_started destination=%s", requirement.destination)
+    plan = provider.create_plan(requirement)
+    segment = plan.current_segment
+    logger.info(
+        "agent.state.plan destination=%s days=%s lodging_area=%s",
+        segment.travel_anchor,
+        len(segment.days),
+        segment.lodging_base,
+    )
+    log_json(logger, "agent.state.plan_json", {"plan": asdict(plan)})
+    return {"plan": plan, "revision_attempts": 0}
 
 
 def _run_budget_checks_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
-    return {
-        "checks": _run_skeleton_checks(state["requirement"], state["plan"]),
-    }
+    checks = _run_skeleton_checks(state["requirement"], state["plan"])
+    logger.info("agent.checks.completed stage=core checks=%s", _check_summary(checks))
+    log_json(
+        logger,
+        "agent.state.core_checks_json",
+        {"checks": [asdict(check) for check in checks]},
+    )
+    return {"checks": checks}
 
 
 def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     travel_data_provider = state.get("travel_data_provider")
-    travel_data = (
-        travel_data_provider.collect(state["requirement"], state["plan"])
-        if travel_data_provider
-        else None
+    if not travel_data_provider:
+        logger.info("agent.travel_data.skipped reason=no_provider")
+        return {"travel_data": None}
+    logger.info(
+        "agent.travel_data.collection_started provider=%s destination=%s",
+        type(travel_data_provider).__name__,
+        state["requirement"].destination,
+    )
+    travel_data = travel_data_provider.collect(state["requirement"], state["plan"])
+    logger.info(
+        "agent.travel_data.collected city=%s activity_pois=%s restaurant_pois=%s distances=%s",
+        travel_data.city,
+        len(travel_data.activity_pois),
+        len(travel_data.restaurant_pois),
+        len(travel_data.distance_estimates),
     )
     return {"travel_data": travel_data}
 
@@ -141,17 +195,24 @@ def _run_travel_data_checks_node(
         state["plan"],
         state.get("travel_data"),
     )
+    logger.info("agent.checks.completed stage=travel_data checks=%s", _check_summary(checks))
     return {"checks": checks}
 
 
 def _revise_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     attempt = state.get("revision_attempts", 0) + 1
+    failed_messages = tuple(
+        check.message for check in state["checks"] if check.status == "failed"
+    )
+    logger.warning(
+        "agent.plan.revision_started attempt=%s failed_checks=%s",
+        attempt,
+        ",".join(check.name for check in state["checks"] if check.status == "failed"),
+    )
     plan = state["provider"].revise_plan(
         requirement=state["requirement"],
         plan=state["plan"],
-        check_messages=tuple(
-            check.message for check in state["checks"] if check.status == "failed"
-        ),
+        check_messages=failed_messages,
         attempt=attempt,
     )
     return {
@@ -163,6 +224,12 @@ def _revise_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
 def _finalize_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     blocking_failures = _blocking_failures(state["checks"])
     status = "success" if not blocking_failures else "planning_failure"
+    logger.info(
+        "agent.run.completed status=%s revisions=%s blocking_checks=%s",
+        status,
+        state.get("revision_attempts", 0),
+        ",".join(check.name for check in blocking_failures) or "none",
+    )
     return {
         "result": WorkflowResult(
             requirement=state["requirement"],
@@ -177,6 +244,10 @@ def _finalize_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
             ),
         )
     }
+
+
+def _check_summary(checks: tuple[CheckResult, ...]) -> str:
+    return ",".join(f"{check.name}:{check.status}" for check in checks)
 
 
 def _route_after_budget_checks(
@@ -217,7 +288,7 @@ def _run_pace_check(
     requirement: TravelRequirement,
     plan: StructuredTravelPlan,
 ) -> CheckResult:
-    block_counts = tuple(len(day.time_blocks) for day in plan.days)
+    block_counts = tuple(len(day.time_blocks) for day in plan.current_segment.days)
     min_blocks = min(block_counts, default=0)
     max_blocks = max(block_counts, default=0)
     return CheckResult(
@@ -290,7 +361,7 @@ def _plan_matches_preference(
     preference: str,
 ) -> bool:
     keywords = _PREFERENCE_MATCH_KEYWORDS.get(preference, (preference,))
-    for day in plan.days:
+    for day in plan.current_segment.days:
         for block in day.time_blocks:
             activity = block.main_activity
             haystack = " ".join(
@@ -389,7 +460,7 @@ def _run_weather_check(
     weather_risk = _weather_risk(weather)
     outdoor_activities = tuple(
         block.main_activity.name
-        for day in plan.days
+        for day in plan.current_segment.days
         for block in day.time_blocks
         if _is_outdoor_activity(block.main_activity)
     )

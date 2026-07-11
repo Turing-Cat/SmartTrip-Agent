@@ -85,17 +85,18 @@ class DeepSeekGenerationTests(unittest.TestCase):
 
         plan = provider.create_plan(chengdu_demo_requirement())
 
-        self.assertEqual(plan.destination, "成都")
-        self.assertEqual(plan.lodging_area, "春熙路周边")
+        self.assertEqual(plan.current_segment.travel_anchor, "成都")
+        self.assertEqual(plan.current_segment.lodging_base, "春熙路周边")
         self.assertEqual(plan.cost_estimate.total_low, 5200)
         self.assertEqual(plan.cost_estimate.total_high, 5900)
-        self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(plan.current_segment.days[0].time_blocks[0].name, "上午")
         self.assertEqual(captured["url"], "https://api.deepseek.com/chat/completions")
         self.assertEqual(captured["headers"]["Authorization"], "Bearer test-key")
         payload = captured["payload"]
         self.assertEqual(payload["model"], "deepseek-v4-pro")
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertFalse(payload["stream"])
+        self.assertIn("stay_segments", payload["messages"][0]["content"])
         self.assertIn("cost_estimate", payload["messages"][0]["content"])
 
     def test_missing_deepseek_api_key_has_clear_configuration_error(self):
@@ -201,8 +202,11 @@ class DeepSeekGenerationTests(unittest.TestCase):
             )
         )
 
-        self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
-        self.assertEqual(plan.days[0].time_blocks[0].main_activity.name, "抵达武汉，入住酒店")
+        self.assertEqual(plan.current_segment.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(
+            plan.current_segment.days[0].time_blocks[0].main_activity.name,
+            "抵达武汉，入住酒店",
+        )
 
     def test_deepseek_provider_accepts_text_time_blocks(self):
         def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
@@ -253,9 +257,15 @@ class DeepSeekGenerationTests(unittest.TestCase):
             )
         )
 
-        self.assertEqual(plan.days[0].time_blocks[0].name, "上午")
-        self.assertEqual(plan.days[0].time_blocks[0].main_activity.name, "抵达武汉，入住酒店")
-        self.assertEqual(plan.days[0].time_blocks[0].main_activity.kind, "本地体验")
+        self.assertEqual(plan.current_segment.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(
+            plan.current_segment.days[0].time_blocks[0].main_activity.name,
+            "抵达武汉，入住酒店",
+        )
+        self.assertEqual(
+            plan.current_segment.days[0].time_blocks[0].main_activity.kind,
+            "本地体验",
+        )
 
     def test_cli_deepseek_provider_without_key_fails_without_traceback(self):
         env = os.environ.copy()

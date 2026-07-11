@@ -7,6 +7,7 @@ from smarttrip_agent.models import (
     Activity,
     CostEstimate,
     CostRange,
+    StaySegment,
     StructuredTravelPlan,
     TimeBlock,
     TravelDay,
@@ -148,40 +149,44 @@ class AmapTravelDataTests(unittest.TestCase):
             raise AssertionError(f"unexpected URL: {url}")
 
         plan = StructuredTravelPlan(
-            destination="西藏",
-            days=(
-                TravelDay(
-                    number=1,
-                    theme="抵达与适应",
-                    time_blocks=(
-                        TimeBlock(
-                            name="上午",
-                            main_activity=Activity(
-                                name="抵达拉萨",
-                                kind="交通住宿",
-                                rationale="抵达后入住酒店，适应高原。",
-                            ),
-                        ),
-                        TimeBlock(
-                            name="下午",
-                            main_activity=Activity(
-                                name="西藏博物馆",
-                                kind="历史文化",
-                                rationale="了解西藏历史文化。",
-                            ),
-                        ),
-                        TimeBlock(
-                            name="晚上",
-                            main_activity=Activity(
-                                name="酒店休息",
-                                kind="交通住宿",
-                                rationale="避免高反，早点休息。",
+            stay_segments=(
+                StaySegment(
+                    travel_anchor="西藏",
+                    lodging_base="八廓街周边",
+                    days=(
+                        TravelDay(
+                            number=1,
+                            theme="抵达与适应",
+                            time_blocks=(
+                                TimeBlock(
+                                    name="上午",
+                                    main_activity=Activity(
+                                        name="抵达拉萨",
+                                        kind="交通住宿",
+                                        rationale="抵达后入住酒店，适应高原。",
+                                    ),
+                                ),
+                                TimeBlock(
+                                    name="下午",
+                                    main_activity=Activity(
+                                        name="西藏博物馆",
+                                        kind="历史文化",
+                                        rationale="了解西藏历史文化。",
+                                    ),
+                                ),
+                                TimeBlock(
+                                    name="晚上",
+                                    main_activity=Activity(
+                                        name="酒店休息",
+                                        kind="交通住宿",
+                                        rationale="避免高反，早点休息。",
+                                    ),
+                                ),
                             ),
                         ),
                     ),
                 ),
             ),
-            lodging_area="八廓街周边",
             budget_estimate="约 6000-7000 元",
             cost_estimate=CostEstimate(
                 categories=(

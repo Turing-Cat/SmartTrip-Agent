@@ -55,12 +55,25 @@ class CostEstimate:
 
 
 @dataclass(frozen=True)
-class StructuredTravelPlan:
-    destination: str
+class StaySegment:
+    travel_anchor: str
+    lodging_base: str
     days: tuple[TravelDay, ...]
-    lodging_area: str
+
+
+@dataclass(frozen=True)
+class StructuredTravelPlan:
+    stay_segments: tuple[StaySegment, ...]
     budget_estimate: str
     cost_estimate: CostEstimate | None = None
+
+    def __post_init__(self) -> None:
+        if len(self.stay_segments) != 1:
+            raise ValueError("Current planning requires exactly one StaySegment.")
+
+    @property
+    def current_segment(self) -> StaySegment:
+        return self.stay_segments[0]
 
 
 @dataclass(frozen=True)

@@ -27,6 +27,7 @@ def render_cli_output(result: WorkflowResult) -> str:
 
 
 def render_markdown(result: WorkflowResult) -> str:
+    segment = result.plan.current_segment
     lines = [
         f"# {_markdown_title(result)}",
         "",
@@ -34,7 +35,7 @@ def render_markdown(result: WorkflowResult) -> str:
         f"- 预算: {result.requirement.budget} 元",
         f"- 偏好: {'、'.join(result.requirement.preferences)}",
         f"- 节奏: {result.requirement.pace}",
-        f"- 住宿区域建议: {result.plan.lodging_area}",
+        f"- 住宿区域建议: {segment.lodging_base}",
         f"- 费用估算: {result.plan.budget_estimate}",
     ]
     lines.extend(_render_failure_notice(result))
@@ -53,15 +54,17 @@ def render_markdown(result: WorkflowResult) -> str:
 
 
 def _cli_title(result: WorkflowResult) -> str:
+    anchor = result.plan.current_segment.travel_anchor
     if result.risky_candidate:
-        return f"规划未通过：{result.plan.destination} {result.requirement.days} 日风险候选计划"
-    return f"智慧旅行计划：{result.plan.destination} {result.requirement.days} 日"
+        return f"规划未通过：{anchor} {result.requirement.days} 日风险候选计划"
+    return f"智慧旅行计划：{anchor} {result.requirement.days} 日"
 
 
 def _markdown_title(result: WorkflowResult) -> str:
+    anchor = result.plan.current_segment.travel_anchor
     if result.risky_candidate:
-        return f"{result.plan.destination} {result.requirement.days} 日规划未通过"
-    return f"{result.plan.destination} {result.requirement.days} 日智慧旅行计划"
+        return f"{anchor} {result.requirement.days} 日规划未通过"
+    return f"{anchor} {result.requirement.days} 日智慧旅行计划"
 
 
 def _plan_section_title(result: WorkflowResult) -> str:
@@ -81,7 +84,7 @@ def _render_failure_notice(result: WorkflowResult) -> list[str]:
 
 def _render_plan_lines(result: WorkflowResult) -> list[str]:
     lines: list[str] = []
-    for day in result.plan.days:
+    for day in result.plan.current_segment.days:
         lines.append("")
         lines.append(f"第 {day.number} 天：{day.theme}")
         for block in day.time_blocks:

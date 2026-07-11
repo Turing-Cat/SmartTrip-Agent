@@ -4,11 +4,11 @@ Read the code in this order:
 
 1. `smarttrip_agent/models.py`
 
-   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, structured plans, checks, and workflow results.
+   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, Stay Segments, structured plans, checks, and workflow results. A `StructuredTravelPlan` now owns an ordered `stay_segments` list; the current workflow enforces exactly one segment, whose Travel Anchor, Lodging Base, and days replace the previous global plan fields.
 
 2. `smarttrip_agent/providers.py`
 
-   Owns plan generation. `DemoPlanningProvider` is the fake provider for deterministic local runs. `DeepSeekPlanningProvider` is the real API-backed provider and converts model JSON into `StructuredTravelPlan`. It can also interpret free-text preferences into supported project tags before generation. This is also where common LLM JSON shape drift is normalized, such as `time_blocks` arriving as a named object or text list instead of the preferred object array.
+   Owns plan generation. `DemoPlanningProvider` is the fake provider for deterministic local runs. `DeepSeekPlanningProvider` is the real API-backed provider and converts model JSON into a one-segment `StructuredTravelPlan`; it continues to accept the older single-city JSON shape during the migration. It can also interpret free-text preferences into supported project tags before generation. This is also where common LLM JSON shape drift is normalized, such as `time_blocks` arriving as a named object or text list instead of the preferred object array.
 
 3. `smarttrip_agent/preferences.py`
 
@@ -34,12 +34,33 @@ Read the code in this order:
 
    Converts the structured workflow result into Chinese CLI text or Markdown. This keeps raw model JSON away from the user-facing output.
 
-9. `main.py`
+9. `smarttrip_agent/api/schemas.py`
+
+   Defines the dedicated Web Contract. `PlanningRequest` validates required and positive values, allowed pace, nonblank text, and the first-phase Base-City destination boundary before the workflow can run. Region-level inputs such as `西藏` receive a correction asking for a city such as `拉萨`. `PlanningResponse` contains the requirement provenance, structured itinerary, cost estimate, checks, candidate status, adjustment guidance, and Markdown without exposing `WorkflowResult` directly.
+
+10. `smarttrip_agent/api/presenters.py`
+
+   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. This is the Web boundary that prevents raw Provider data, POIs, prompts, and LangGraph state from leaking into the browser.
+
+11. `smarttrip_agent/logging_config.py`, `smarttrip_agent/config.py`, and `smarttrip_agent/api/app.py`
+
+   `logging_config.py` configures concise console logs through `SMARTTRIP_LOG_LEVEL`; `config.py` loads project-local `.env` values without overwriting explicit shell variables. `app.py` defines the FastAPI application factory and `POST /api/plans`: Real Mode is the default and constructs DeepSeek plus Amap Providers; Demo Mode is explicit. API, workflow, and provider logs record safe lifecycle summaries without credentials, prompts, raw preferences, or provider payloads. Request validation and configuration/provider/timeout/unexpected failures use one `{ "error": { "code", "message" } }` response shape.
+
+12. `web/src/planning.ts` and `web/src/PlanResult.tsx`
+
+   `planning.ts` owns the browser-side Planning API client, turns non-success HTTP responses into readable request errors, and downloads Markdown. `PlanResult.tsx` renders both accepted plans and clearly marked risky candidates as structured itinerary cards, cost categories, preference interpretation, checks, and adjustment suggestions.
+
+13. `web/src/App.tsx`
+
+   Defines the React workbench shell. It collects the Travel Requirement, relies on native required/minimum controls for immediate feedback, shows explanatory waiting stages for a single active request, shows request errors without clearing form inputs, and chooses between the empty state and structured success result.
+
+14. `main.py`
 
    Wires the CLI flags to the workflow. `--demo chengdu`, `--demo shanghai`, and `--demo difficult` run fixed local scenarios. `--demo none` collects and confirms custom requirements before provider setup. `--provider demo` needs no credentials. `--provider deepseek` reads `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL`. `--travel-data amap` reads `AMAP_KEY` and `AMAP_BASE_URL`.
 
 ## Test Map
 
+- `tests/test_stay_segment_contract.py` verifies the exactly-one Stay Segment domain invariant.
 - `tests/test_cli_planning_workflow.py` verifies the visible CLI and structured workflow skeleton.
 - `tests/test_deepseek_generation.py` verifies the DeepSeek request shape, clear configuration failures, DeepSeek-backed preference interpretation, and preference normalization through the workflow.
 - `tests/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, structured travel data collection, and non-POI activity filtering before Amap distance estimation.
@@ -49,9 +70,67 @@ Read the code in this order:
 - `tests/test_planning_failure.py` verifies retry-limit failure, risky candidate marking, manual adjustment suggestions, and the intentionally difficult demo scenario.
 - `tests/test_preference_checks.py` verifies provider-backed preference interpretation, rule fallback, and full, partial, and missing preference coverage behavior.
 - `tests/test_langgraph_workflow.py` verifies the public LangGraph node structure and public workflow result behavior.
+- `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
+- `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, and manually retry a service error through the Web Client.
 
 Run tests with:
 
 ```bash
 uv run python -m unittest
 ```
+
+Run the Web Client checks with:
+
+```bash
+cd web
+npm test
+npm run build
+npm run lint
+npm run test:e2e
+```
+
+`npm run test:e2e` starts an explicit Demo API and Vite server, then uses Playwright Chromium to verify a desktop success plan and a mobile risky candidate. Screenshot baselines live under `web/e2e/planning-workbench.spec.ts-snapshots/`.
+
+Run the Web Client locally in two terminals. The API defaults to Real Mode and reads `.env`:
+
+```bash
+uv run uvicorn smarttrip_agent.api.app:create_app --factory
+```
+
+```bash
+cd web
+npm run dev
+```
+
+For deterministic offline walkthroughs, select Demo Mode explicitly:
+
+```bash
+SMARTTRIP_MODE=demo uv run uvicorn smarttrip_agent.api.app:create_app --factory
+```
+
+For an opt-in real integration check, outside the default test suite:
+
+```bash
+uv run python -m smarttrip_agent.api.smoke --destination 成都 --days 3
+```
+
+Use debug-level lifecycle logs while diagnosing a real run:
+
+```bash
+SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn smarttrip_agent.api.app:create_app --factory
+```
+
+To additionally print server-side request, Agent state, and response JSON during local debugging:
+
+```bash
+SMARTTRIP_LOG_PAYLOADS=1 uv run uvicorn smarttrip_agent.api.app:create_app --factory
+```
+
+For a single-service production-like check:
+
+```bash
+docker build -t smarttrip-agent:local .
+docker run --rm -p 8000:8000 -e SMARTTRIP_MODE=demo smarttrip-agent:local
+```
+
+The `Dockerfile` is a two-stage build: Node produces `web/dist`; the final Python image copies it to `web/dist`, and `smarttrip_agent/api/app.py` mounts its assets and SPA fallback only after `/api` routes are registered.

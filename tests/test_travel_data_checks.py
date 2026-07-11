@@ -6,6 +6,7 @@ from smarttrip_agent.models import (
     CostRange,
     DistanceEstimate,
     OpeningHoursFinding,
+    StaySegment,
     StructuredTravelPlan,
     TimeBlock,
     TravelDataBundle,
@@ -29,20 +30,24 @@ def _requirement() -> TravelRequirement:
 
 def _plan(activity: Activity) -> StructuredTravelPlan:
     return StructuredTravelPlan(
-        destination="成都",
-        days=(
-            TravelDay(
-                number=1,
-                theme="测试行程",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=activity,
+        stay_segments=(
+            StaySegment(
+                travel_anchor="成都",
+                lodging_base="春熙路周边",
+                days=(
+                    TravelDay(
+                        number=1,
+                        theme="测试行程",
+                        time_blocks=(
+                            TimeBlock(
+                                name="上午",
+                                main_activity=activity,
+                            ),
+                        ),
                     ),
                 ),
             ),
         ),
-        lodging_area="春熙路周边",
         budget_estimate="约 1000-1500 元",
         cost_estimate=CostEstimate(
             categories=(
@@ -112,7 +117,7 @@ class PlanAwareTravelDataProvider:
         self.collect_calls += 1
         activity_names = {
             block.main_activity.name
-            for day in plan.days
+            for day in plan.current_segment.days
             for block in day.time_blocks
         }
         if self.blocked_activity_name in activity_names:
@@ -176,7 +181,10 @@ class TravelDataCheckTests(unittest.TestCase):
 
         self.assertEqual(provider.revision_calls, 1)
         self.assertEqual(result.status, "success")
-        self.assertEqual(result.plan.days[0].time_blocks[0].main_activity.name, "成都博物馆")
+        self.assertEqual(
+            result.plan.current_segment.days[0].time_blocks[0].main_activity.name,
+            "成都博物馆",
+        )
         weather_check = next(
             check for check in result.check_summary if check.name == "天气"
         )

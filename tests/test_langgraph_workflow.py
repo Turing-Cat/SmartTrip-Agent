@@ -21,7 +21,7 @@ class LangGraphWorkflowTests(unittest.TestCase):
         result = run_planning_workflow(shanghai_demo_requirement())
 
         self.assertEqual(result.status, "success")
-        self.assertEqual(result.plan.destination, "上海")
+        self.assertEqual(result.plan.current_segment.travel_anchor, "上海")
         self.assertEqual(result.revision_attempts, 0)
 
 

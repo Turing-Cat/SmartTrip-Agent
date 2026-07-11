@@ -4,6 +4,8 @@ import argparse
 import os
 from pathlib import Path
 
+from smarttrip_agent.config import load_dotenv
+from smarttrip_agent.logging_config import configure_logging
 from smarttrip_agent.demo import (
     chengdu_demo_requirement,
     difficult_demo_requirement,
@@ -29,7 +31,8 @@ from smarttrip_agent.workflow import run_planning_workflow
 
 def main() -> None:
     if os.environ.get("SMARTTRIP_SKIP_DOTENV") != "1":
-        _load_dotenv(Path(".env"))
+        load_dotenv(Path(".env"))
+    configure_logging()
 
     parser = argparse.ArgumentParser(description="SmartTrip Agent CLI demo")
     parser.add_argument(
@@ -116,22 +119,6 @@ def main() -> None:
         args.export.parent.mkdir(parents=True, exist_ok=True)
         args.export.write_text(render_markdown(result), encoding="utf-8")
         print(f"\n已导出 Markdown: {args.export}")
-
-
-def _load_dotenv(path: Path) -> None:
-    if not path.exists():
-        return
-
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip("\"'")
-        if key and key not in os.environ:
-            os.environ[key] = value
 
 
 def _confirm_requirement(

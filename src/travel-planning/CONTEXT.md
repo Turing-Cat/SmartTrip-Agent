@@ -16,8 +16,80 @@ _Avoid_: Production travel product, booking platform
 The first interaction surface for demonstrating the agent. The user interacts through a command-line flow rather than a web or mobile interface.
 _Avoid_: Web app, mobile app, production UI
 
+**Portfolio Demo User**:
+The first web audience for the project: a reviewer, interviewer, teacher, or curious user who wants to understand and try the agent's planning loop. This user is evaluating the agent's reasoning and product clarity, not trying to complete a real booking.
+_Avoid_: Paying traveler, platform customer, merchant
+
+**Web Planning Console**:
+The first web interaction surface for the project. It lets a portfolio demo user enter a travel requirement, confirm the requirement, generate a checked plan, inspect check results, see planning failures, and export the result. It does not include accounts, booking, payment, or long-term trip management.
+_Avoid_: Travel marketplace, booking site, marketing landing page
+
+**Web Client**:
+The browser-based part of the Web Planning Console that collects a travel requirement and presents planning progress, itinerary cards, check results, failures, and exports.
+_Avoid_: Static prototype, provider console, browser-side agent
+
+**Planning API**:
+The server-side web boundary that accepts a travel requirement, runs the Planning Workflow, and returns a structured planning result to the Web Client.
+_Avoid_: DeepSeek API, Amap API, agent UI
+
+**Planning Request**:
+The stable web input contract sent by the Web Client to start one Planning Run. It carries the user's preference as original natural-language text rather than requiring the browser to infer Preference Tags.
+_Avoid_: Internal workflow state, provider prompt, form payload
+
+**Planning Response**:
+The stable web result contract returned by the Planning API, containing the information needed to present a successful plan or a Risky Candidate Plan. It preserves the original User Preference alongside the interpreted Preference Tags without exposing internal workflow or provider data.
+_Avoid_: WorkflowResult serialization, raw model output, provider response
+
+**Interface Prototype**:
+A disposable design artifact used to validate the Web Planning Console's layout, states, and vocabulary before building the production frontend and backend integration.
+_Avoid_: Production web app, API implementation, permanent documentation page
+
+**Real API Mode**:
+The default operating mode for the Web Planning Console. It runs the existing planning workflow with real provider integrations, currently DeepSeek for planning and Amap for travel data, using server-side environment variables; failures remain visible and never silently switch to Demo Mode.
+_Avoid_: Mock-only UI, static showcase, client-side secret entry
+
+**Demo Mode**:
+A backend-configured operating mode for stable offline demonstrations. It exercises the same user-facing workflow shape as Real API Mode, but runs only when a developer explicitly selects it.
+_Avoid_: Automatic failure fallback, primary product mode, decorative sample page
+
+**Backend Runtime Configuration**:
+The server-side configuration that explicitly chooses Real API Mode or Demo Mode and configures provider integrations. Real API Mode is the default, and the Web Client never exposes mode selection, provider selection, or secret entry.
+_Avoid_: Front-end provider switch, browser secret input, model settings form
+
+**Single-Page Planning Workbench**:
+The chosen layout model for the first Web Planning Console. The user can edit requirements, run planning, and inspect the generated plan and checks on one screen, so the planning loop stays visible.
+_Avoid_: Multi-step wizard, separate result-only page
+
+**Agent Progress Track**:
+A user-facing summary of the planning workflow's major milestones, such as requirement confirmation, candidate generation, budget check, weather check, distance check, preference check, and final status. It helps users understand why the plan can be trusted without exposing internal graph state or debug logs.
+_Avoid_: LangGraph trace, raw workflow state, developer log
+
+**Synchronous Planning Run**:
+The first web execution model for Real API Mode. The user starts one planning run, waits while the system completes provider calls and checks, then receives the final result in one response.
+_Avoid_: Live event stream, multi-request workflow
+
+**Displayed Planning Stage**:
+A front-end status label that tells the user what kind of work is happening during a synchronous planning run, such as preparing requirements, calling providers, collecting travel data, running checks, or rendering results. It is an explanatory UI state, not a guarantee that the backend has emitted a live trace event.
+_Avoid_: Backend trace event, exact internal node state
+
+**Structured Itinerary Card**:
+The primary web presentation unit for a checked travel plan. It displays one day, time block, activity, rationale, meal suggestion, or check finding in a scannable structured layout instead of relying on one long Markdown document as the main reading surface.
+_Avoid_: Raw Markdown as primary UI, unstructured chat answer
+
+**Itinerary Map**:
+An optional interactive Amap view of Resolved Places and available route geometry, grouped by Travel Day and connected to the itinerary cards. It explains spatial relationships and checked route assumptions but is not turn-by-turn navigation, and its absence never changes the Planning Result.
+_Avoid_: Canvas sketch presented as a real map, booking map, navigation guarantee
+
+**Route Overlay**:
+A day-specific line drawn on the Itinerary Map from provider-backed route geometry. When only endpoint coordinates are available, any simpler connection must be labeled as a location relationship rather than a verified road route.
+_Avoid_: Unlabeled straight-line route, raw provider polyline, navigation instruction
+
+**Map Presentation**:
+The deliberate Planning Response subset used to render an Itinerary Map, containing day-ordered places and safe route overlays derived from the same evidence reviewed by the Agent. The Web Client renders it without repeating place resolution or route planning.
+_Avoid_: Raw Amap response, browser-side route recomputation, internal Travel Data Bundle
+
 **Plan Export**:
-A Markdown version of the final travel plan and check summary that can be saved after a CLI demo run.
+A Markdown version of the final travel plan and check summary. For the Web Planning Console, it is returned as part of the Planning Response and downloaded by the Web Client.
 _Avoid_: Long-term session history, account history
 
 **Demo Scenario**:
@@ -52,6 +124,22 @@ _Avoid_: Internal JSON, raw model output
 One coarse part of a travel day used to structure the plan. The first version uses morning, afternoon, and evening blocks, with at most one main activity and optional meal suggestions per block.
 _Avoid_: Minute-level schedule, calendar slot
 
+**Daily Route**:
+The ordered set of activities and movements for one Travel Day, normally beginning and ending at its Lodging Base unless the day is an explicit transfer day.
+_Avoid_: Flat POI list, navigation instructions
+
+**Transfer Leg**:
+Movement whose main purpose is reaching the next activity or lodging base. Its travel time contributes to the day's transport burden.
+_Avoid_: Experience Movement, attraction
+
+**Route-Critical Leg**:
+A Transfer Leg or experience connection whose route evidence can materially change whether a Daily Route is credible, such as travel between a Lodging Base and a remote anchor or between primary activities in different areas.
+_Avoid_: Every adjacent activity pair, meal stop, hotel rest
+
+**Experience Movement**:
+Movement that is itself a primary travel experience, such as scenic cycling, hiking, or driving a landscape route. Its duration contributes to activity load rather than being treated only as transport overhead.
+_Avoid_: Transfer Leg, incidental commute
+
 **Cost Estimate**:
 A rough budget check for a travel plan, expressed as totals or ranges when exact prices are not knowable. It is not a guaranteed quote or an itemized invoice.
 _Avoid_: Exact quote, itemized cost, live price
@@ -69,39 +157,119 @@ Real data fetched from outside the agent to check or improve a travel plan, such
 _Avoid_: Mock data, static sample data
 
 **Weather Check**:
-A constraint check that uses real weather data to decide whether activities should be kept, moved, or replaced.
-_Avoid_: Weather display
+A constraint check that uses date-matched forecast data to decide whether activities should be kept, moved, or replaced. Dates outside Forecast Coverage cannot receive a passed weather result.
+_Avoid_: Weather display, current weather used for a future trip
+
+**Seasonal Suitability Guidance**:
+Date-aware guidance used while generating activities that commonly fit the destination's season. It does not claim to know the trip's actual daily weather and does not by itself certify a Weather Check.
+_Avoid_: Weather forecast, deterministic weather result
+
+**Forecast Coverage**:
+The subset of the Travel Date Range for which the active travel-data provider actually returns date-matched forecasts. Dates outside it carry an advisory data gap until the traveler reruns planning closer to departure.
+_Avoid_: Assumed forecast horizon, entire planning horizon
 
 **Opening-Hours Check**:
 A constraint check that verifies whether a planned attraction, restaurant, or activity is likely to be open at the planned time. If opening-hours data is unavailable, the result is advisory rather than blocking.
 _Avoid_: Business listing display
 
-**Distance Check**:
-A constraint check that uses location or distance data to find plans with unreasonable movement between activities. It does not require turn-by-turn route planning in the first version.
-_Avoid_: Navigation routing
+**Daily Route Feasibility Check**:
+A check that evaluates whether a Daily Route is executable using travel time, activity duration, route continuity, mobility mode, daily load, and return-to-base requirements. It distinguishes Transfer Legs from Experience Movement instead of failing a route solely because two places exceed a fixed distance.
+_Avoid_: Distance Check, fixed-kilometer threshold, turn-by-turn navigation
+
+**Route Burden Advisory**:
+A user-facing warning that a Daily Route appears executable but includes substantial movement that may reduce experience time. It exposes only the meaningful travel-time assumption and action needed, not provider calls, raw routes, or internal mode comparisons.
+_Avoid_: Route failure, minute-level itinerary, raw distance output
+
+**Route Intelligence Tool**:
+An Agent-callable capability that returns structured Amap route facts for selected places and modes, including resolved endpoints, distance, estimated travel time, and data availability. It supplies evidence but does not decide whether the itinerary passes.
+_Avoid_: Route judge, raw Amap response, fixed distance checker
+
+**Place Reference**:
+A human-readable place name plus its Travel Anchor or regional context, used as input for provider-backed place resolution. A model must not invent coordinates for it.
+_Avoid_: Verified POI, raw coordinate, globally unique place name
+
+**Resolved Place**:
+A Place Reference matched unambiguously to provider-backed identity and location data, such as a POI ID, address, coordinates, and administrative area. Only Resolved Places may be used as endpoints for trusted route evidence.
+_Avoid_: First search result, model-invented coordinate, ambiguous place match
+
+**Route Evidence Gap**:
+A missing, ambiguous, unsupported, or exhausted route lookup that prevents the Agent from claiming complete route evidence. A gap on a Route-Critical Leg drives revision and may end in a Risky Candidate Plan; a non-critical gap remains advisory.
+_Avoid_: Passed route, provider-wide outage, invented route estimate
+
+**Tool-Informed Route Review**:
+Model reasoning that uses Route Intelligence Tool facts to understand route purpose, identify long but meaningful experiences, revise implausible arrangements, and explain Route Burden Advisories. Code retains structural guardrails and does not let missing route evidence become a passed check.
+_Avoid_: Model self-certification, fixed-kilometer threshold, deterministic route calculation
 
 **Lodging Area**:
 A recommended city area for staying during the trip, chosen for convenience relative to the planned activities and user preferences.
 _Avoid_: Hotel booking
 
+**Travel Anchor**:
+The city or specific scenic area that gives the trip its primary geographic and experiential focus. The planning workflow may derive a different Lodging Base when the anchor itself is not a practical place to stay.
+_Avoid_: Administrative region, lodging address, arbitrary POI
+
+**Lodging Base**:
+The place from which a traveler begins and normally returns at the end of a travel day. It may match a city Travel Anchor or be derived near a scenic-area Travel Anchor.
+_Avoid_: Travel Anchor, booked hotel, administrative destination
+
 **Hotel Candidate**:
-A hotel POI shown as a reference option in the CLI demo. It is not a bookable offer and does not include guaranteed live price or inventory.
-_Avoid_: Hotel offer, room inventory, booking option
+A hotel POI collected as possible reference data for a future recommendation surface. It is not included in the first Planning Response and does not represent guaranteed price, inventory, or suitability.
+_Avoid_: Verified recommendation, hotel offer, room inventory, booking option
 
 **Domestic China Trip**:
 The first-version travel scope: trips within mainland China, planned primarily in Chinese, using RMB budget assumptions and domestic travel data where possible.
 _Avoid_: Global trip, international trip
 
-**Single-City Trip**:
-A trip whose destination is one city. The first version does not plan cross-city transfers or multi-city itineraries.
-_Avoid_: Multi-city trip, cross-city itinerary
+**Base-City Trip**:
+A trip organized around one lodging base city, with city activities and reasonable nearby outings that return to the same base that day. This is the scope of the first Web Planning Console phase.
+_Avoid_: Strict city-limits trip, Multi-Base Trip, cross-city overnight itinerary
+
+**Experience-Anchored Trip**:
+A trip organized around one specific scenic area or primary experience, with a practical Lodging Base derived nearby and related activities connected into meaningful daily routes.
+_Avoid_: Base-City Trip, arbitrary collection of distant POIs, Multi-Base Trip
+
+**Stay Segment**:
+A consecutive portion of a trip organized around one Travel Anchor and one Lodging Base. Current planning contains exactly one Stay Segment; a future Multi-Base Trip may connect multiple segments with Transfer Days.
+_Avoid_: Arbitrary date range, individual hotel night, entire trip assumed to have one base
+
+**Multi-Base Trip**:
+A longer trip divided into regional stays, each organized around a base city for two to four consecutive nights before an inter-region transfer. It belongs to the second web development phase.
+_Avoid_: Base-City Trip, day trip, arbitrary daily hotel changes
+
+**Transfer Day**:
+An explicit Multi-Base Trip day whose primary purpose is moving from one Lodging Base to another. It may include light activities but must not be treated as an ordinary same-base sightseeing day.
+_Avoid_: Day trip, long-distance attraction hop, hidden lodging change
 
 **Travel Requirement**:
-Information the user gives the agent to shape a travel plan, including destination, trip length, traveler count, budget, preferences, and pace.
+Information the user gives the agent to shape a travel plan, including Travel Anchor, Trip Start Date, trip length, traveler count, budget, preferences, and pace, with optional arrival and departure windows.
 _Avoid_: Form field, query parameter
 
+**Trip Start Date**:
+The calendar date assigned to Day 1 of the itinerary, when planned travel activities begin at the destination. It is not necessarily the date or time the traveler leaves home.
+_Avoid_: Booking date, request date, transport departure timestamp
+
+**Travel Date Range**:
+The inclusive range derived from the Trip Start Date and trip length, used to reason about seasonal suitability and date-dependent conditions throughout the trip.
+_Avoid_: Generation date, current forecast window
+
+**Near-Term Planning Horizon**:
+The supported request window from today through the next 30 calendar days. The entire Travel Date Range must fall inside this horizon.
+_Avoid_: Forecast Coverage, unrestricted future planning
+
+**Arrival Window**:
+An optional coarse indication of when the traveler becomes available at the destination on Day 1, expressed as morning, afternoon, or evening rather than an exact transport time.
+_Avoid_: Exact arrival timestamp, transport timetable
+
+**Departure Window**:
+An optional coarse indication of when the traveler must leave the Lodging Base on the final day, expressed as morning, afternoon, or evening. When absent, final-day activities remain light, local, and easy to cancel.
+_Avoid_: Exact departure timestamp, assumed full final day
+
+**Requirement Rerun**:
+The first-version web recovery path after an unsatisfactory or failed plan. The user edits the travel requirement and starts a new planning run instead of directly editing generated itinerary cards.
+_Avoid_: Manual itinerary editing, partial card rewrite
+
 **Key Missing Requirement**:
-A travel requirement that must be clarified before the agent can produce a credible first plan. In the first version, the key requirements are destination, trip length, traveler count, budget, preferences, and pace.
+A travel requirement that must be clarified before the agent can produce a credible first plan. The key requirements include Travel Anchor, Trip Start Date, trip length, traveler count, budget, preferences, and pace; Arrival Window and Departure Window remain optional.
 _Avoid_: Optional detail, nice-to-have input
 
 **Clarification Turn**:
@@ -141,7 +309,7 @@ A rule-based or data-based plan check whose result should not depend on the lang
 _Avoid_: LLM judgment, subjective review
 
 **Blocking Check Failure**:
-A failed plan check that must trigger a revision attempt before the plan can be presented as acceptable. First-version examples include exceeding budget range, confirmed closure, weather-incompatible outdoor activities, unreasonable distance, and pace overload.
+A failed plan check that must trigger a revision attempt before the plan can be presented as acceptable. Examples include exceeding budget range, confirmed closure, weather-incompatible outdoor activities, an infeasible Daily Route, and pace overload.
 _Avoid_: Warning, suggestion
 
 **Advisory Check Finding**:
@@ -159,6 +327,10 @@ _Avoid_: Crash, silent fallback
 **Risky Candidate Plan**:
 A travel plan shown after planning failure that may still be useful to the user but is explicitly marked as not passing required checks.
 _Avoid_: Successful plan, fallback success
+
+**Web Risk Banner**:
+A prominent warning shown in the Web Planning Console when a risky candidate plan is displayed. It explains that the plan failed required checks and highlights the blocking reasons before the user reads the itinerary cards.
+_Avoid_: Subtle warning, hidden error, success styling
 
 **Data Availability Gap**:
 A case where external travel data is missing, stale, incomplete, or unavailable, so the agent must explain the limitation instead of pretending the check is certain.

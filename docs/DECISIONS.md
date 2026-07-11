@@ -1,5 +1,261 @@
 # Decisions
 
+## 2026-07-11: Present Checked Itineraries on an Amap Itinerary Map
+
+Decision: Add an optional interactive Itinerary Map with Amap JavaScript API. The map will show day-filtered, numbered Resolved Places and provider-backed Route Overlays, while structured itinerary cards remain the authoritative plan. The Planning API returns a dedicated Map Presentation derived from the same evidence reviewed by the Agent; the browser renders it without repeating POI search or route planning. It appears as a stable full-width band below the result heading and any risk warning, and synchronizes day selection with itinerary cards. A separate operator-configured browser map key is used instead of exposing the server Web Service key or asking travelers for credentials. Missing map configuration, SDK failure, or an unresolved marker degrades only the visualization and never changes the Planning Result.
+
+Reasoning: A hand-drawn Canvas can show relative points but cannot honestly represent roads, terrain, or route geometry. Amap already supplies the project's domestic place and route facts, and its JavaScript API can render the matching base map, markers, and polylines. Keeping cards authoritative prevents a visualization or client-map failure from changing planning semantics.
+
+Lesson: A route visualization should share the coordinate system and provider identity of its evidence. Use a schematic only when it is clearly labeled as one.
+
+## 2026-07-11: Collect Weather Deterministically Before Model Route Tools
+
+Decision: LangGraph will always collect available Amap forecast data after normalizing the Travel Anchor and Travel Date Range and before candidate generation. The model cannot skip weather collection. Route lookup remains model-initiated because the relevant place pairs emerge only after a candidate itinerary exists.
+
+Reasoning: Weather lookup inputs are already known from the requirement, so delegating whether to query them to the model would add cost and allow accidental omission. Route inputs are discovered during planning and need semantic selection. Keeping those triggers separate makes forecast coverage reliable while preserving Agent tool use where it adds judgment.
+
+Lesson: Tool ownership should follow when its inputs become knowable. Fixed facts belong in deterministic collection; emergent questions belong in the Agent loop.
+
+## 2026-07-11: Use Amap Route Tools With Model Review and Structural Guardrails
+
+Decision: Replace the fixed 15-kilometer Distance Check with an Agent-callable Route Intelligence Tool backed by Amap route planning. The Tool returns structured route facts without judging them; the planning model uses those facts to revise routes and explain long but meaningful travel, while deterministic code retains only structural invariants and honest data-gap handling. Provider-wide failures remain service errors, critical route gaps use the revision and risky-candidate path, and non-critical gaps remain advisory. Tool calls, mode comparisons, POI identifiers, and raw routes stay internal; users see only material long-route guidance.
+
+Reasoning: Fixed distance cannot distinguish a scenic loop from an accidental cross-city jump, while a model without real route evidence can invent travel feasibility. Letting the same model declare an unsupported route passed would also erase the project's generation/check boundary. The hybrid keeps semantic travel judgment flexible, grounds it in provider facts, and reserves hard failures for structural contradictions rather than arbitrary kilometer limits.
+
+Lesson: Tools should provide evidence, models should interpret intent, and code should protect invariants. None of the three should pretend to own the others' knowledge.
+
+## 2026-07-11: Structure Plans as Stay Segments Before Supporting Multi-Base Trips
+
+Decision: Change the structured plan and web contract to contain an ordered Stay Segment list. Each segment owns one Travel Anchor, one Lodging Base, and consecutive Travel Days. The current workflow must still produce and validate exactly one segment; multiple segments and Transfer Days remain deferred.
+
+Reasoning: The existing top-level destination, lodging area, and day list make one lodging base a permanent structural assumption. Introducing the segment boundary while there is no stored-plan database or external API consumer costs less than migrating the Provider output, workflow, API, renderer, and Web Client after they have accumulated more dependencies. A one-element list is a small present cost that preserves the already agreed Multi-Base direction without implementing it early.
+
+Lesson: Reserving a boundary is different from building the future feature. Model the stable unit now, then keep current behavior narrow through validation.
+
+## 2026-07-10: Ship the First Web Version as One FastAPI Service
+
+Decision: Build the React client in a Node Docker stage, copy `web/dist` into the final Python image, and let FastAPI serve `/assets` plus the SPA fallback after registering `/api`. Development remains Vite plus FastAPI with a proxy; the deployed artifact is one Docker service and one origin.
+
+Reasoning: One production origin removes CORS configuration and makes the public contract clear: API routes remain API routes, while all client paths receive the React entry document. Separating the build stage keeps Node tooling out of the final runtime image. Runtime mode and provider credentials remain environment variables so neither is embedded in compiled browser assets or the image.
+
+Lesson: A combined deployment should combine delivery, not responsibilities. The browser still owns interaction and FastAPI still owns secrets and planning; Docker simply packages their verified boundary together.
+
+## 2026-07-10: Render Planning Failure as a Risky Candidate, Not a Broken Page
+
+Decision: A `planning_failure` response remains HTTP 200 and renders its candidate itinerary beneath a prominent `风险候选计划` banner. The result uses no successful wording, exposes failed checks and manual adjustment suggestions, and keeps generated cards read-only. Requirement editing and a new workflow run are the sole correction path.
+
+Reasoning: The workflow may complete honestly while still failing budget, weather, distance, or opening constraints. Hiding its candidate loses useful work, while styling it like a passing plan would make deterministic checks meaningless. Editing a generated card locally would create an unchecked hybrid result.
+
+Lesson: A completed domain failure is still valuable information. Preserve it for explanation, but make its safety status impossible to confuse with acceptance.
+
+## 2026-07-10: Test the API Boundary Without the Deprecated TestClient Adapter
+
+Decision: Planning API tests validate `PlanningRequest` directly and invoke the registered `POST /api/plans` route function after request validation. They no longer use FastAPI's deprecated `TestClient` adapter in this environment; known service errors return their stable `JSONResponse` directly from the route.
+
+Reasoning: The installed FastAPI/httpx combination warns that its `TestClient` adapter is deprecated and blocked on exception-response tests, even though the route's Provider and error-mapping logic is deterministic. The test boundary remains the API contract, but it no longer depends on an unstable in-process transport implementation.
+
+Lesson: A framework test helper is not the product boundary. When an adapter becomes unreliable, test the request model and registered route behavior directly rather than accepting slow or hanging automation.
+
+## 2026-07-10: Log Planning Lifecycle Events Without Logging Sensitive Provider Data
+
+Decision: The backend uses standard Python logging for API request boundaries, LangGraph workflow nodes, DeepSeek request summaries, and Amap collection/retry summaries. `SMARTTRIP_LOG_LEVEL` controls console verbosity, defaulting to `INFO`; `DEBUG` adds endpoint and retry detail. Logs include safe operational context such as destination, day count, provider class, node outcome, check status, revision count, and error category, but exclude API keys, authorization headers, full preference text, prompts, raw model output, and raw Amap payloads.
+
+Reasoning: Agent runs cross several layers, so a terminal error alone cannot show whether the issue occurred during requirement normalization, model generation, external data collection, checking, or revision. Logging the whole request would make debugging easier at the cost of exposing secrets and private user intent. Event summaries provide the useful causal trail while keeping the provider boundary safe to share in a terminal log or bug report.
+
+Lesson: Observability is part of product reliability. Record the decision path and the category of failure, not every byte that passed through the system.
+
+## 2026-07-10: Make Web Service Errors Stable and Human-Actionable
+
+Decision: The Planning API returns every non-domain error as `{ "error": { "code", "message" } }`. Validation uses 422; unavailable real-service configuration uses 503; provider failures use 502; timeouts use 504; unexpected server failures use 500. Real Mode is the default and explicitly constructs DeepSeek plus Amap; it never falls back to Demo Mode. The Web Client shows explanatory stages while a single synchronous request is active, then leaves the requirement in place for manual retry after an error.
+
+Reasoning: A real planning service has failure modes that are different from `planning_failure`: the latter is a completed, inspectable planning result, while the former has no trustworthy itinerary to show. A stable error shape keeps the browser free of provider-specific parsing and prevents a missing key or rate-limited upstream call from masquerading as a normal plan. Keeping the form values is especially important after a request that may have taken time or cost money.
+
+Lesson: Reliability starts with honest boundaries. The UI can make waiting understandable, but it must neither invent live progress nor hide a real service problem behind sample data.
+
+## 2026-07-10: Exclude Specific Hotel and Restaurant Candidates From the First Web Response
+
+Decision: The first Planning Response includes the recommended lodging area and itinerary meal suggestions, but excludes specific hotel candidates, restaurant POI candidates, and raw POI lists. The Web Client does not present those candidates as recommendation cards in the first phase.
+
+Reasoning: The current provider can collect candidate POIs, but the product does not have reliable price, inventory, complete opening-hours coverage, or a ranking model that proves suitability. Displaying specific businesses would visually imply a stronger recommendation than the checks can support. Lodging area and meal suggestions remain useful planning guidance without making transaction-like claims.
+
+Lesson: Data availability is not recommendation quality. Only expose a candidate when the product can explain why it is suitable and what has or has not been verified.
+
+## 2026-07-10: Keep Automated Tests Deterministic and Real API Smoke Tests Explicit
+
+Decision: Planning API tests use fake providers, Web Client tests use controlled fixtures, and browser end-to-end tests run with an explicitly configured Demo Mode. Calls to real DeepSeek and Amap services run only through an explicit smoke-test command or manual acceptance flow, not through the default test suite or CI.
+
+Reasoning: Automated tests must be repeatable, fast, free from provider quotas, and safe to run without secrets. Real integrations still require proof, but network variability and model nondeterminism make them unsuitable as the default correctness signal. Separating deterministic automation from opt-in smoke tests preserves both reliability and integration confidence.
+
+Lesson: Test the contract continuously and the external service deliberately. A stable fake proves application behavior; an explicit smoke test proves the provider wiring.
+
+## 2026-07-10: Keep the First Web Planning Run Single and Non-Cancellable
+
+Decision: The first Web Client allows one active Synchronous Planning Run at a time, disables repeat submission while waiting, does not expose a cancel action, and does not automatically retry failed requests. Provider failures and timeouts produce a clear error, after which the user may manually retry.
+
+Reasoning: The existing workflow and provider clients perform blocking calls. A browser cancel control could stop waiting without reliably stopping the server-side provider call, while automatic retries could duplicate paid model or travel-data requests. Honest progress messaging and manual retry preserve the simple synchronous boundary without claiming cancellation guarantees the system does not have.
+
+Lesson: A control should only promise behavior the whole stack can honor. True cancellation belongs with a cancellable asynchronous job model, not a cosmetic button around blocking work.
+
+## 2026-07-10: Make Local and Docker Execution the First Web Acceptance Target
+
+Decision: The first web phase is complete when the real Planning Workflow runs end to end through the local Web Client and Planning API and the built application can start as one Docker service. Anonymous public access, rate limiting, usage quotas, and internet abuse protection are deferred to a later deployment phase.
+
+Reasoning: Real provider credentials create financial and operational exposure when an unauthenticated endpoint is published. Adding public-access safeguards now would expand the first front-end/back-end integration into an identity, quota, and operations project. Local and protected Docker execution still proves the complete product path without pretending the service is ready for unrestricted traffic.
+
+Lesson: "Deployable" and "safe for anonymous public use" are different milestones. State the acceptance environment explicitly so infrastructure scope cannot expand unnoticed.
+
+## 2026-07-10: Develop Separately but Deploy the Web Client With FastAPI
+
+Decision: During development, run Vite and FastAPI as separate processes and proxy `/api` calls from Vite to FastAPI. For a built deployment, FastAPI serves both the Planning API and the compiled React files from `web/dist`, so users access one origin and one service.
+
+Reasoning: Separate development processes preserve normal frontend tooling and fast refresh. A single built deployment avoids production CORS configuration, keeps provider secrets behind the server boundary, and gives a portfolio reviewer one URL to run or visit. Independent frontend scaling is unnecessary for the current demonstrable-agent scope.
+
+Lesson: Development topology and deployment topology can serve different needs. Optimize the former for feedback speed and the latter for operational clarity.
+
+## 2026-07-10: Never Silently Replace Real API Failures With Demo Data
+
+Decision: Backend Runtime Configuration explicitly selects `real` or `demo`, with `real` as the default. Missing credentials, provider failures, and timeouts in Real API Mode return clear service errors. Demo Mode runs only when a developer explicitly configures it. The Web Client exposes neither mode/provider controls nor secret inputs.
+
+Reasoning: Silent fallback would make a fixed itinerary look like a successful real planning result, undermining the project's main claim and hiding operational failures. Explicit modes preserve trust: Real API Mode proves the actual integration, while Demo Mode remains a deliberate tool for offline walkthroughs and deterministic tests.
+
+Lesson: Resilience must not falsify provenance. A fallback is only honest when the system and its operator intentionally select it rather than quietly substituting it for a failed real result.
+
+## 2026-07-10: Include Server-Rendered Markdown in the Planning Response
+
+Decision: The Planning API uses the existing Python `render_markdown` function to produce the Plan Export and includes it in the Planning Response as a `markdown` field. The Web Client downloads that string without reconstructing the itinerary. The first version does not add a separate export endpoint.
+
+Reasoning: The Python renderer already covers successful plans and strongly marked risky candidates and is protected by existing tests. Keeping export rendering on the server gives structured cards and Markdown one source workflow result. A separate `GET /export` would require persistent plan identifiers or rerunning the workflow, neither of which belongs in the first version without plan storage.
+
+Lesson: Keep presentation formats close to the structured result that defines their meaning. A client should not independently recreate domain-sensitive wording such as planning-failure warnings.
+
+## 2026-07-10: Defer Multi-Base Trips to the Second Web Phase
+
+Decision: The first Web Planning Console phase supports Base-City Trips: one lodging base city plus reasonable nearby outings that return the same day. Multi-Base Trips are an explicit second-phase capability for longer travel, dividing the journey into regional stays of two to four consecutive nights before moving to the next base city.
+
+Reasoning: The current domain and code represent one destination, one lodging area, and one city-centered travel-data bundle. Multi-base planning additionally requires regional segmentation, stay-night allocation, inter-region transfer activities, per-region travel data, and checks across transfer days. Building the Web Client and Planning API against the proven base-city workflow first keeps the initial integration small without discarding the longer-trip product direction.
+
+Lesson: A future capability is safest when it is named and bounded, not vaguely postponed. Preserve the intended travel behavior in the domain model while keeping the first delivery aligned with the system that exists.
+
+## 2026-07-10: Validate the Web Base-City Boundary Before the Workflow
+
+Decision: `POST /api/plans` validates required fields, positive numeric bounds, pace vocabulary, nonblank text, and destination shape before invoking the Planning Workflow. The first Web phase rejects known region-level destinations such as `西藏` and `云南` with a request to enter a concrete base city such as `拉萨`; the Web Client displays that request error while retaining the form values for correction and resubmission.
+
+Reasoning: The workflow currently models one destination, one lodging area, and one city-centered travel-data bundle. Silently choosing a city from a region would fabricate a major travel decision, while sending the region to a Provider creates ambiguous plans and unnecessary paid calls. Native browser validation is useful for speed, but the API must enforce the same core boundary because HTTP callers need not be the browser.
+
+Lesson: Product scope should appear as an explicit input contract. Clear rejection plus retained user input is more respectful than implicit guessing or a late provider-specific failure.
+
+## 2026-07-10: Return Planning Failure as a Successful HTTP Exchange
+
+Decision: When the Planning Workflow reaches `planning_failure`, `POST /api/plans` returns HTTP `200` with a Planning Response whose status identifies the failure and whose risky candidate, failed checks, and adjustment suggestions remain available. HTTP error statuses are reserved for invalid requests, unavailable configuration, provider failures, timeouts, and unexpected server errors.
+
+Reasoning: Planning failure means the system completed its job but could not satisfy the requested constraints within the allowed revisions. Treating that outcome as a transport or server failure would prevent the Web Client from presenting the useful candidate and explaining which constraints blocked acceptance. Conversely, provider or configuration errors have no trustworthy planning result and should not be disguised as domain outcomes.
+
+Lesson: Separate "the planning answer is no" from "the service could not answer." Domain outcomes belong in the response body; transport and infrastructure failures belong in HTTP status and a dedicated error body.
+
+## 2026-07-10: Preserve Preference Text Alongside Interpreted Tags
+
+Decision: The Planning Request accepts one natural-language preference text value. The Planning Response returns both that original text and the validated Preference Tags interpreted by the planning workflow.
+
+Reasoning: The original wording is the user's actual intent, while normalized tags are the agent's structured interpretation for generation, checks, and concise display. Keeping both makes the transformation visible and prevents the Web Client from duplicating preference interpretation rules or silently replacing the user's meaning.
+
+Lesson: Derived labels should not erase their source. Preserve user intent at the boundary and return normalized meaning as an additional, explainable representation.
+
+## 2026-07-10: Give the Planning API a Dedicated Web Contract
+
+Decision: Define dedicated Planning Request and Planning Response schemas for `POST /api/plans`. Convert between those schemas and the existing `TravelRequirement` and `WorkflowResult` models at the API boundary instead of serializing internal dataclasses directly.
+
+Reasoning: `WorkflowResult` contains application and provider-facing structures such as travel-data bundles, POI references, distance estimates, and revision metadata. The Web Client needs a smaller, stable representation designed around itinerary cards, check summaries, success or risky-candidate status, adjustment guidance, and export. A conversion boundary prevents internal workflow changes and provider quirks from becoming accidental browser contracts.
+
+Lesson: Internal structure and public contract serve different readers. Keep the workflow model rich for planning logic and the web response deliberate for product behavior.
+
+## 2026-07-10: Use React and FastAPI for the Web Planning Console
+
+Decision: Build the Web Client with React, TypeScript, and Vite under `web/`. Add the Planning API with FastAPI under `smarttrip_agent/api/`. Keep LangGraph orchestration, provider integrations, travel-data collection, and plan checks in the existing application modules; the API layer should translate HTTP requests and responses rather than duplicate planning behavior.
+
+Reasoning: The approved interface has several meaningful states: editable requirements, synchronous generation, displayed planning stages, successful structured results, strongly marked risky candidates, and export actions. React gives those states explicit component boundaries, while TypeScript can mirror the structured Python result contract. FastAPI keeps secrets and provider configuration on the server and can call the existing Python workflow directly.
+
+Lesson: A web layer should wrap the agent rather than become a second agent implementation. The browser owns interaction state, the API owns the HTTP boundary, and the existing workflow remains the source of planning behavior.
+
+## 2026-07-09: Build the First Web Surface as a Planning Console
+
+Decision: The first web version targets portfolio demo users and should be designed as a Web Planning Console, not a booking site, marketing landing page, or travel marketplace.
+
+Reasoning: The agent's current strength is the checked planning loop: collect requirements, generate a structured plan, run deterministic checks, revise when needed, and present either a successful itinerary or an honest planning failure. A console-style interface makes that loop visible and testable while avoiding unrelated product scope such as login, payment, hotel inventory, or order management.
+
+Lesson: A web product should expose the strongest existing domain loop before adding commerce features. For this project, the differentiator is not "book a trip"; it is "watch an agent produce and verify a plan."
+
+## 2026-07-09: Use a Single-Page Planning Workbench
+
+Decision: The first Web Planning Console will use a single-page workbench layout instead of a multi-step wizard. Requirement input, confirmation, generation state, itinerary output, check summary, planning failure guidance, and export actions should stay in one coherent workspace.
+
+Reasoning: The core learning and portfolio value is seeing the full agent loop: requirement in, structured plan out, deterministic checks applied, and failure handled honestly. A multi-step wizard would make the flow feel like a normal form submit and hide the agent's reasoning loop.
+
+Lesson: UI structure teaches the user what the product is. Keeping inputs and checked output together makes the agent feel inspectable rather than magical.
+
+## 2026-07-09: Show Agent Progress Without Exposing Debug Traces
+
+Decision: The Web Planning Console should show a user-facing Agent Progress Track for the major planning milestones, but it should not expose LangGraph internals, raw JSON, provider prompts, or debug logs as the primary experience.
+
+Reasoning: Portfolio demo users need to understand that the itinerary was generated, checked, and either accepted or rejected. They do not need to read internal state objects to trust the result. A visible progress track makes the agent legible while keeping the interface approachable.
+
+Lesson: Explainability is not the same as dumping internals. Product UI should translate workflow state into user concepts.
+
+## 2026-07-09: Make Real API Mode the Primary Web Path
+
+Decision: The Web Planning Console should default to Real API Mode and treat DeepSeek plus Amap-backed planning as the main product path. Demo Mode remains available as a fallback for stable presentations or missing credentials, but the web app must not be only a static showcase.
+
+Reasoning: The purpose of the web version is to turn the existing agent into a complete usable project. If the first screen only replays canned data, it would hide the hardest and most valuable part of the system: real provider setup, real planning latency, real travel-data checks, and honest failure states.
+
+Lesson: A portfolio project should still be real software. Demo data is useful for resilience, but the default experience should prove the actual integration works.
+
+## 2026-07-09: Start Web Planning With Synchronous Requests
+
+Decision: The first Web Planning Console should run a planning request synchronously: the backend completes the planning workflow and returns one final response. The frontend should still show clear displayed planning stages while the user waits. Real-time streaming, SSE, or WebSocket progress can be added later.
+
+Reasoning: The highest-risk first milestone is proving that the web app can drive the real DeepSeek plus Amap workflow end to end. A synchronous request keeps the backend API small while still letting the UI explain that provider calls, travel-data collection, checks, and rendering may take time.
+
+Lesson: Do the simplest thing that proves the real integration. A progress-looking UI can help the user wait, but it should not pretend to be a precise live trace until the backend actually emits progress events.
+
+## 2026-07-09: Present Web Results as Structured Itinerary Cards
+
+Decision: The Web Planning Console should present generated plans primarily as structured itinerary cards, with Markdown export as a secondary action.
+
+Reasoning: The CLI can work well as text because the terminal is linear. The web surface should help users scan days, time blocks, budget ranges, check statuses, and failure guidance quickly. Markdown remains useful for export, copying, and sharing, but it should not be the primary reading experience.
+
+Lesson: Reusing CLI output in a web app is tempting, but it wastes the web's ability to show structure. The backend should return enough structured data for cards, while rendering can still produce Markdown for export.
+
+## 2026-07-09: Show Risky Candidate Plans With Strong Failure Marking
+
+Decision: When the workflow returns `planning_failure`, the Web Planning Console should still show the candidate itinerary if available, but it must be strongly marked as a Risky Candidate Plan with a Web Risk Banner and highlighted failed checks.
+
+Reasoning: A failed candidate can teach the user what the agent tried and what constraints could not be satisfied. Hiding it loses useful context, but presenting it like a successful itinerary would undermine the check system and could mislead the user.
+
+Lesson: Planning failure is a first-class product state. The UI should preserve useful output while making failed constraints impossible to miss.
+
+## 2026-07-09: Regenerate From Requirements Instead of Editing Plans
+
+Decision: The first Web Planning Console should not support manual editing of generated itinerary cards. If a user wants a different or fixed plan, they should edit the travel requirement and run the workflow again.
+
+Reasoning: The current trust boundary is the checked workflow: requirements go in, the provider generates a structured plan, deterministic checks inspect it, and the result is presented. Manual card editing would create a new product problem: whether edited output has been rechecked and how to show mixed generated/manual responsibility.
+
+Lesson: Keep the first editable surface at the input boundary. Direct plan editing can be added later when the app has a clear recheck model for user edits.
+
+## 2026-07-09: Keep Runtime Mode and Provider Selection in Backend Configuration
+
+Decision: The first Web Planning Console should not expose runtime mode or provider selection in the front end. The backend should choose the operating mode and provider integrations from server-side configuration.
+
+Reasoning: The web product's user-facing job is travel planning, not infrastructure selection. Real API Mode should remain the main configured path, with Demo Mode available as a backend-controlled fallback when needed. Keeping provider names, model names, base URLs, credentials, and mode switches out of the browser protects secrets and makes the page feel like a product instead of a developer settings panel.
+
+Lesson: Runtime configuration belongs behind the backend boundary. If a user cannot make a meaningful product decision with a setting, do not put it in the interface.
+
+## 2026-07-09: Prototype the Web Planning Console Before Implementation
+
+Decision: Before creating the production frontend and backend, the project should use a disposable single-file interface prototype to validate the first Web Planning Console experience.
+
+Reasoning: The web version has several product states that need to feel coherent together: requirement input, real API mode, displayed planning stages, structured itinerary cards, check summaries, planning failure, risky candidate plans, and export. A prototype lets those states be judged visually before hardening API contracts and React components.
+
+Lesson: A prototype is not a detour when the interaction model is still new. It protects implementation time by making the product shape visible early.
+
 ## 2026-07-08: Keep Provider Boundary Between Workflow and LLM
 
 Decision: The workflow depends on a `PlanningProvider` protocol. The demo provider and DeepSeek provider both return `StructuredTravelPlan`.

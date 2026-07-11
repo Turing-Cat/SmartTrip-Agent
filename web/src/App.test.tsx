@@ -1,0 +1,199 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import App from './App'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+Object.assign(navigator, { clipboard: { writeText: vi.fn() } })
+
+function successfulPlan(destination = '成都') {
+  return {
+    status: 'success',
+    requirement: {
+      destination,
+      days: 4,
+      travelers: 2,
+      budget: 6000,
+      preferences_text: '美食和历史文化',
+      preference_tags: ['美食', '历史文化'],
+      pace: '轻松',
+    },
+    plan: {
+      day_count: 4,
+      budget_estimate: '约 5200-5900 元',
+      cost_estimate: {
+        total_low: 5200,
+        total_high: 5900,
+        categories: [{ category: '住宿', low: 2200, high: 2500 }],
+      },
+      stay_segments: [
+        {
+          travel_anchor: destination,
+          lodging_base: '春熙路/太古里或宽窄巷子周边',
+          days: [
+            {
+              number: 1,
+              theme: '城市初识与川菜体验',
+              time_blocks: [
+                {
+                  name: '上午',
+                  activity: {
+                    name: '宽窄巷子',
+                    kind: '历史文化',
+                    rationale: '用轻松步行了解成都老街区。',
+                  },
+                  meal_suggestion: '在附近尝试担担面。',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    checks: [{ name: '预算', status: 'passed', message: '预算符合预期。' }],
+    revision_attempts: 0,
+    risky_candidate: false,
+    manual_adjustment_suggestions: [],
+    markdown: `# ${destination} 4 日智慧旅行计划`,
+  }
+}
+
+function riskyPlan() {
+  return {
+    ...successfulPlan(),
+    status: 'planning_failure',
+    risky_candidate: true,
+    checks: [{ name: '预算', status: 'failed', message: '确定超出预算。' }],
+    manual_adjustment_suggestions: ['预算: 提高预算或减少付费活动。'],
+    markdown: '# 成都 4 日规划未通过',
+  }
+}
+
+test('traveler can generate a demo plan and see its title', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(
+      JSON.stringify(successfulPlan()),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ),
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(
+    await screen.findByRole('heading', { name: '第 1 天：城市初识与川菜体验' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('宽窄巷子')).toBeInTheDocument()
+  expect(screen.getByText('费用估算')).toBeInTheDocument()
+  expect(screen.getByText('预算通过')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '下载 Markdown' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '复制计划摘要' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('计划摘要已复制。')
+})
+
+test('traveler can correct a broad region to a base city and resubmit', async () => {
+  vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          detail: [
+            {
+              msg: '请输入具体基准城市，例如“拉萨”。',
+            },
+          ],
+        }),
+        { status: 422, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(successfulPlan('拉萨')), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+  const user = userEvent.setup()
+
+  render(<App />)
+  const destination = screen.getByLabelText('目的地')
+  await user.clear(destination)
+  await user.type(destination, '西藏')
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '请输入具体基准城市，例如“拉萨”。',
+  )
+  expect(destination).toHaveValue('西藏')
+
+  await user.clear(destination)
+  await user.type(destination, '拉萨')
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(
+    await screen.findByRole('heading', { name: '拉萨 4 日计划' }),
+  ).toBeInTheDocument()
+  expect(globalThis.fetch).toHaveBeenCalledTimes(2)
+})
+
+test('traveler sees progress while one request is active and can retry after a service error', async () => {
+  let resolveRequest: ((response: Response) => void) | undefined
+  vi.spyOn(globalThis, 'fetch').mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        resolveRequest = resolve
+      }),
+  ).mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        error: {
+          code: 'provider_error',
+          message: '旅行服务暂时不可用，请稍后手动重试。',
+        },
+      }),
+      { status: 502, headers: { 'Content-Type': 'application/json' } },
+    ),
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+  const submit = screen.getByRole('button', { name: '生成并核验计划' })
+  await user.click(submit)
+
+  expect(screen.getByText('正在生成候选行程')).toBeInTheDocument()
+  expect(submit).toBeDisabled()
+
+  resolveRequest?.(new Response(JSON.stringify(successfulPlan()), { status: 200 }))
+  await screen.findByRole('heading', { name: '成都 4 日计划' })
+
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '旅行服务暂时不可用，请稍后手动重试。',
+  )
+  expect(screen.getByRole('button', { name: '生成并核验计划' })).toBeEnabled()
+})
+
+test('traveler sees a strongly marked risky candidate and can rerun after changing requirements', async () => {
+  vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(JSON.stringify(riskyPlan()), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(successfulPlan()), { status: 200 }))
+  const user = userEvent.setup()
+
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('风险候选计划')
+  expect(screen.getByText('确定超出预算。')).toBeInTheDocument()
+  expect(screen.getByText('预算: 提高预算或减少付费活动。')).toBeInTheDocument()
+  expect(screen.queryByText('已完成核验')).not.toBeInTheDocument()
+
+  const budget = screen.getByLabelText('总预算（元）')
+  await user.clear(budget)
+  await user.type(budget, '6000')
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByText('已完成核验')).toBeInTheDocument()
+})

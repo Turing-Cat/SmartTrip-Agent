@@ -86,12 +86,13 @@ class CliPlanningWorkflowTests(unittest.TestCase):
 
     def test_workflow_returns_structured_time_block_plan(self):
         result = run_planning_workflow(chengdu_demo_requirement())
+        segment = result.plan.current_segment
 
         self.assertEqual(result.status, "success")
-        self.assertEqual(result.plan.destination, "成都")
-        self.assertEqual(len(result.plan.days), 4)
+        self.assertEqual(segment.travel_anchor, "成都")
+        self.assertEqual(len(segment.days), 4)
 
-        for day in result.plan.days:
+        for day in segment.days:
             block_names = [block.name for block in day.time_blocks]
             self.assertEqual(block_names, ["上午", "下午", "晚上"])
             for block in day.time_blocks:
@@ -103,14 +104,15 @@ class CliPlanningWorkflowTests(unittest.TestCase):
 
     def test_shanghai_demo_workflow_returns_structured_plan(self):
         result = run_planning_workflow(shanghai_demo_requirement())
+        segment = result.plan.current_segment
 
         self.assertEqual(result.status, "success")
-        self.assertEqual(result.plan.destination, "上海")
-        self.assertEqual(len(result.plan.days), 3)
+        self.assertEqual(segment.travel_anchor, "上海")
+        self.assertEqual(len(segment.days), 3)
         self.assertEqual(result.requirement.pace, "标准")
         activity_names = {
             block.main_activity.name
-            for day in result.plan.days
+            for day in segment.days
             for block in day.time_blocks
         }
         self.assertIn("上海博物馆", activity_names)

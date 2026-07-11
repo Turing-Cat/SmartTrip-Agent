@@ -9,6 +9,7 @@ from smarttrip_agent.models import (
     Activity,
     CostEstimate,
     CostRange,
+    StaySegment,
     StructuredTravelPlan,
     TimeBlock,
     TravelDay,
@@ -20,24 +21,28 @@ from smarttrip_agent.workflow import run_planning_workflow
 
 def _over_budget_plan() -> StructuredTravelPlan:
     return StructuredTravelPlan(
-        destination="成都",
-        days=(
-            TravelDay(
-                number=1,
-                theme="超预算测试",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=Activity(
-                            name="高价景点",
-                            kind="本地体验",
-                            rationale="用于测试失败路径。",
+        stay_segments=(
+            StaySegment(
+                travel_anchor="成都",
+                lodging_base="春熙路周边",
+                days=(
+                    TravelDay(
+                        number=1,
+                        theme="超预算测试",
+                        time_blocks=(
+                            TimeBlock(
+                                name="上午",
+                                main_activity=Activity(
+                                    name="高价景点",
+                                    kind="本地体验",
+                                    rationale="用于测试失败路径。",
+                                ),
+                            ),
                         ),
                     ),
                 ),
             ),
         ),
-        lodging_area="春熙路周边",
         budget_estimate="约 8000-9200 元",
         cost_estimate=CostEstimate(
             categories=(

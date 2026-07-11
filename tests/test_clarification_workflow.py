@@ -260,9 +260,15 @@ class ClarificationWorkflowTests(unittest.TestCase):
             )
         )
 
-        relaxed_blocks = sum(len(day.time_blocks) for day in relaxed.plan.days)
-        standard_blocks = sum(len(day.time_blocks) for day in standard.plan.days)
-        compact_blocks = sum(len(day.time_blocks) for day in compact.plan.days)
+        relaxed_blocks = sum(
+            len(day.time_blocks) for day in relaxed.plan.current_segment.days
+        )
+        standard_blocks = sum(
+            len(day.time_blocks) for day in standard.plan.current_segment.days
+        )
+        compact_blocks = sum(
+            len(day.time_blocks) for day in compact.plan.current_segment.days
+        )
         self.assertLess(relaxed_blocks, standard_blocks)
         self.assertLess(standard_blocks, compact_blocks)
         compact_pace_check = next(

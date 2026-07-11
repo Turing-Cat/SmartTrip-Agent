@@ -5,6 +5,7 @@ from smarttrip_agent.models import (
     Activity,
     CostEstimate,
     CostRange,
+    StaySegment,
     StructuredTravelPlan,
     TimeBlock,
     TravelDay,
@@ -16,24 +17,28 @@ from smarttrip_agent.workflow import run_planning_workflow
 
 def _one_day_plan(cost_estimate: CostEstimate | None) -> StructuredTravelPlan:
     return StructuredTravelPlan(
-        destination="成都",
-        days=(
-            TravelDay(
-                number=1,
-                theme="测试行程",
-                time_blocks=(
-                    TimeBlock(
-                        name="上午",
-                        main_activity=Activity(
-                            name="人民公园",
-                            kind="本地体验",
-                            rationale="测试活动。",
+        stay_segments=(
+            StaySegment(
+                travel_anchor="成都",
+                lodging_base="春熙路周边",
+                days=(
+                    TravelDay(
+                        number=1,
+                        theme="测试行程",
+                        time_blocks=(
+                            TimeBlock(
+                                name="上午",
+                                main_activity=Activity(
+                                    name="人民公园",
+                                    kind="本地体验",
+                                    rationale="测试活动。",
+                                ),
+                            ),
                         ),
                     ),
                 ),
             ),
         ),
-        lodging_area="春熙路周边",
         budget_estimate="测试预算",
         cost_estimate=cost_estimate,
     )
