@@ -118,6 +118,12 @@ In the Web Client, the Itinerary Map is a stable full-width result band below th
 
 地点名不唯一、没有结果、没有路线或调用额度耗尽时，工具返回数据缺口，而不是选择第一个搜索结果。这样后续 Agent 可以修订地点描述或把风险诚实展示给用户，而不会拿错误地点生成看似精确的路线结论。
 
+### 路线审查
+
+LangGraph 在候选行程和外部地点数据出现后，才进行路线审查。它只关注连续的核心景点，不把餐饮、入住、行李、返程当作需要查询的路线。城市景点先使用驾车时间估计；自然景区优先检查公交可达性，缺失时才以驾车时间作为明确假设。
+
+路线时间较长但仍可接受时，结果是“路线负担提示”，让用户决定是否把更多时间留给这段体验；预计超过四小时或关键路线没有可靠证据时，才触发既有的修订循环。这样替代了过去“超过 15 公里就失败”的僵硬规则。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

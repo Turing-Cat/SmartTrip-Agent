@@ -14,6 +14,7 @@ class LangGraphWorkflowTests(unittest.TestCase):
         self.assertIn("run_budget_checks", graph_nodes)
         self.assertIn("collect_travel_data", graph_nodes)
         self.assertIn("run_travel_data_checks", graph_nodes)
+        self.assertIn("review_routes", graph_nodes)
         self.assertIn("revise_plan", graph_nodes)
         self.assertIn("finalize", graph_nodes)
 

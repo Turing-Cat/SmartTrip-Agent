@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-11: Review Route Burden With Time Evidence, Not Fixed Distance
+
+Decision: LangGraph now reviews selected consecutive core activities with the Route Intelligence Tool after candidate generation. More than two hours is a Route Burden Advisory; more than four hours or missing evidence for a critical leg enters the existing revision loop. Meals, arrivals, hotel/rest, luggage, and return activities are excluded. Natural-scenery legs ask transit first, then may use a clearly labeled driving-time assumption.
+
+Reasoning: Raw kilometers cannot distinguish a scenic experience from an accidental cross-region jump. Travel time is closer to the daily feasibility question, while a route fact still must not promise taxi supply, charter availability, or fares.
+
+Lesson: Replacing a simple rule does not mean removing guardrails. Keep an explicit evidence threshold and present long-but-feasible trade-offs as choices rather than automatic failures.
+
 ## 2026-07-11: Keep Route Facts Separate From Route Judgment
 
 Decision: Introduce `AmapRouteIntelligenceTool` as a standalone capability that accepts contextual place references and returns resolved endpoints, route distance, duration, optional geometry, or an explicit evidence gap. It caches identical queries per run and enforces a logical query budget. It does not decide whether an itinerary passes.

@@ -236,7 +236,7 @@ class TravelDataCheckTests(unittest.TestCase):
         self.assertIn("阵雨", weather_check.message)
         self.assertIn("备选", weather_check.message)
 
-    def test_unreasonable_distance_triggers_revision(self):
+    def test_legacy_distance_estimates_no_longer_drive_revision(self):
         provider = RevisingProvider(
             first_plan=_plan(
                 Activity(
@@ -281,15 +281,11 @@ class TravelDataCheckTests(unittest.TestCase):
             travel_data_provider=travel_data_provider,
         )
 
-        self.assertEqual(provider.revision_calls, 1)
+        self.assertEqual(provider.revision_calls, 0)
         self.assertEqual(result.status, "success")
-        distance_check = next(
-            check for check in result.check_summary if check.name == "距离"
-        )
-        self.assertEqual(distance_check.status, "passed")
-        self.assertIn("未发现明显不合理移动", distance_check.message)
+        self.assertFalse(any(check.name == "距离" for check in result.check_summary))
 
-    def test_distance_check_ignores_transport_and_rest_endpoints(self):
+    def test_legacy_distance_estimates_do_not_create_a_route_check(self):
         provider = RevisingProvider(
             first_plan=_plan(
                 Activity(
@@ -326,11 +322,7 @@ class TravelDataCheckTests(unittest.TestCase):
 
         self.assertEqual(provider.revision_calls, 0)
         self.assertEqual(result.status, "success")
-        distance_check = next(
-            check for check in result.check_summary if check.name == "距离"
-        )
-        self.assertEqual(distance_check.status, "passed")
-        self.assertIn("最远约 0 公里", distance_check.message)
+        self.assertFalse(any(check.name == "距离" for check in result.check_summary))
 
     def test_confirmed_closure_triggers_revision(self):
         provider = RevisingProvider(
