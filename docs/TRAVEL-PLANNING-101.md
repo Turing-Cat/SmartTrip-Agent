@@ -112,6 +112,12 @@ In the Web Client, the Itinerary Map is a stable full-width result band below th
 
 生成后，工作流再把每个 `TravelDay.calendar_date` 与同日期预报配对。只有每一天都有对应预报且没有冲突时，天气检查才是 `passed`；部分或没有覆盖是 `advisory`，暴雨等风险只会影响同一天的户外活动。这就是“事实覆盖范围”和“旅行计划范围”不能混为一谈的原因。
 
+### 路线事实工具
+
+路线工具的工作是向高德询问事实：两个有上下文的地点能否被唯一解析、驾车或公交大约多远和多久、是否有可安全展示的路线几何。它不会自行说“这个行程合理”或“应该打车”，因为这些判断还需要结合当天活动、景观体验和回到住宿地的代价。
+
+地点名不唯一、没有结果、没有路线或调用额度耗尽时，工具返回数据缺口，而不是选择第一个搜索结果。这样后续 Agent 可以修订地点描述或把风险诚实展示给用户，而不会拿错误地点生成看似精确的路线结论。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-11: Keep Route Facts Separate From Route Judgment
+
+Decision: Introduce `AmapRouteIntelligenceTool` as a standalone capability that accepts contextual place references and returns resolved endpoints, route distance, duration, optional geometry, or an explicit evidence gap. It caches identical queries per run and enforces a logical query budget. It does not decide whether an itinerary passes.
+
+Reasoning: Amap can establish facts about one route, but whether a route is worthwhile depends on the day's activities, scenic intent, and return-to-base burden. Selecting the first same-named POI would also create precise-looking but untrustworthy evidence, so missing or ambiguous place matches become data gaps.
+
+Lesson: A tool should be narrow enough to make its facts auditable. Let deterministic code protect provider use and let the later planning review interpret facts in context.
+
 ## 2026-07-11: Match Weather Facts to Travel Dates
 
 Decision: Amap weather is collected as a dated coverage set before real plan generation. The planning model receives only those dated facts and explicit gaps. After generation, the workflow matches every calendar-dated Travel Day to its own forecast; absent coverage is advisory, never passed.

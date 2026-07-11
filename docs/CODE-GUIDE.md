@@ -30,6 +30,10 @@ Read the code in this order:
 
    Owns Amap-backed external travel data collection. It first geocodes and converts every date-bearing Amap daily cast into `WeatherCoverage`, then later converts the same coverage plus POI and distance responses into `TravelDataBundle`; this avoids a duplicate weather call. Before searching activity POIs, it skips non-POI itinerary actions so "抵达拉萨" or "酒店休息" cannot poison the distance chain.
 
+8. `smarttrip_agent/route_tool.py`
+
+   Defines the standalone Amap Route Intelligence Tool. It resolves a `PlaceReference` only when Amap returns one usable contextual match, then returns driving or public-transit route facts, cached results, or an explicit data gap. It intentionally does not judge route feasibility; that is the next workflow slice.
+
 8. `smarttrip_agent/rendering.py`
 
    Converts the structured workflow result into Chinese CLI text or Markdown. This keeps raw model JSON away from the user-facing output.

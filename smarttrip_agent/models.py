@@ -6,6 +6,7 @@ from typing import Literal
 
 
 TimeWindow = Literal["上午", "下午", "晚上"]
+RouteMode = Literal["driving", "transit"]
 
 
 @dataclass(frozen=True)
@@ -125,6 +126,32 @@ class DistanceEstimate:
     origin: str
     destination: str
     meters: int
+
+
+@dataclass(frozen=True)
+class PlaceReference:
+    name: str
+    context: str
+
+
+@dataclass(frozen=True)
+class ResolvedPlace:
+    name: str
+    address: str
+    location: str
+    adcode: str
+
+
+@dataclass(frozen=True)
+class RouteEvidence:
+    origin: ResolvedPlace | None
+    destination: ResolvedPlace | None
+    mode: RouteMode
+    available: bool
+    distance_meters: int | None = None
+    duration_seconds: int | None = None
+    polyline: str | None = None
+    data_gap: str | None = None
 
 
 @dataclass(frozen=True)
