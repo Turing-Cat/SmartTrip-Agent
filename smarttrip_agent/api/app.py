@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import logging
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -36,6 +37,7 @@ from smarttrip_agent.travel_data import (
     AmapTravelDataProvider,
 )
 from smarttrip_agent.workflow import run_planning_workflow
+from smarttrip_agent.requirements import validate_travel_date_range
 
 
 logger = logging.getLogger(__name__)
@@ -53,6 +55,7 @@ _INTERNAL_MESSAGE = "服务暂时出现异常，请稍后手动重试。"
 def create_app(
     runtime_mode: RuntimeMode | None = None,
     workflow_runner: WorkflowRunner = run_planning_workflow,
+    today_provider: Callable[[], date] = date.today,
 ) -> FastAPI:
     if os.environ.get("SMARTTRIP_SKIP_DOTENV") != "1":
         load_dotenv()
@@ -88,13 +91,28 @@ def create_app(
     def create_plan(request: PlanningRequest) -> PlanningResponse | JSONResponse:
         log_json(logger, "api.request.json", request.model_dump())
         logger.info(
-            "api.request.started destination=%s days=%s travelers=%s budget=%s pace=%s",
+            "api.request.started destination=%s days=%s start_date=%s travelers=%s budget=%s pace=%s",
             request.destination,
             request.days,
+            request.start_date,
             request.travelers,
             request.budget,
             request.pace,
         )
+        try:
+            validate_travel_date_range(
+                start_date=request.start_date,
+                days=request.days,
+                today=today_provider(),
+            )
+        except ValueError as exc:
+            logger.info("api.request.rejected code=validation_error reason=date_range")
+            return _error_response(
+                status_code=422,
+                code="validation_error",
+                message=str(exc),
+            )
+
         requirement = TravelRequirement(
             destination=request.destination,
             days=request.days,
@@ -102,6 +120,9 @@ def create_app(
             budget=request.budget,
             preferences=(request.preferences_text,),
             pace=request.pace,
+            start_date=request.start_date,
+            arrival_window=request.arrival_window,
+            departure_window=request.departure_window,
         )
         try:
             provider, travel_data_provider = _providers_for_mode(mode)

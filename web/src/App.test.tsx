@@ -21,6 +21,9 @@ function successfulPlan(destination = '成都') {
       preferences_text: '美食和历史文化',
       preference_tags: ['美食', '历史文化'],
       pace: '轻松',
+      start_date: '2026-07-15',
+      arrival_window: null,
+      departure_window: null,
     },
     plan: {
       day_count: 4,
@@ -38,6 +41,7 @@ function successfulPlan(destination = '成都') {
             {
               number: 1,
               theme: '城市初识与川菜体验',
+              calendar_date: '2026-07-15',
               time_blocks: [
                 {
                   name: '上午',
@@ -89,6 +93,7 @@ test('traveler can generate a demo plan and see its title', async () => {
     await screen.findByRole('heading', { name: '第 1 天：城市初识与川菜体验' }),
   ).toBeInTheDocument()
   expect(screen.getByText('宽窄巷子')).toBeInTheDocument()
+  expect(screen.getByText('2026-07-15 · 基准住宿区域：春熙路/太古里或宽窄巷子周边')).toBeInTheDocument()
   expect(screen.getByText('费用估算')).toBeInTheDocument()
   expect(screen.getByText('预算通过')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '下载 Markdown' })).toBeInTheDocument()
@@ -120,14 +125,23 @@ test('traveler can correct a broad region to a base city and resubmit', async ()
 
   render(<App />)
   const destination = screen.getByLabelText('目的地')
+  const startDate = screen.getByLabelText('行程第 1 天')
   await user.clear(destination)
   await user.type(destination, '西藏')
   await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(globalThis.fetch).toHaveBeenCalledWith(
+    '/api/plans',
+    expect.objectContaining({
+      body: expect.stringContaining('"start_date"'),
+    }),
+  )
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     '请输入具体基准城市，例如“拉萨”。',
   )
   expect(destination).toHaveValue('西藏')
+  expect(startDate).toHaveValue(new Date().toISOString().slice(0, 10))
 
   await user.clear(destination)
   await user.type(destination, '拉萨')

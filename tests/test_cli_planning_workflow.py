@@ -80,7 +80,7 @@ class CliPlanningWorkflowTests(unittest.TestCase):
         self.assertIn("人数: 1 人", output)
         self.assertIn("预算: 3000 元", output)
         self.assertIn("节奏: 标准", output)
-        self.assertIn("上海博物馆", output)
+        self.assertIn("抵达并入住酒店", output)
         self.assertIn("本地体验", output)
         self.assertIn("最终状态: success", output)
 
@@ -100,7 +100,10 @@ class CliPlanningWorkflowTests(unittest.TestCase):
                 self.assertTrue(block.main_activity.rationale)
 
         self.assertTrue(result.check_summary)
-        self.assertTrue(all(check.status == "passed" for check in result.check_summary))
+        self.assertTrue(all(check.status != "failed" for check in result.check_summary))
+        self.assertTrue(
+            any(check.name == "首尾日时间" and check.status == "advisory" for check in result.check_summary)
+        )
 
     def test_shanghai_demo_workflow_returns_structured_plan(self):
         result = run_planning_workflow(shanghai_demo_requirement())
@@ -115,7 +118,7 @@ class CliPlanningWorkflowTests(unittest.TestCase):
             for day in segment.days
             for block in day.time_blocks
         }
-        self.assertIn("上海博物馆", activity_names)
+        self.assertIn("抵达并入住酒店", activity_names)
         self.assertIn("武康路历史文化街区", activity_names)
 
     def test_workflow_can_include_external_travel_data_findings(self):

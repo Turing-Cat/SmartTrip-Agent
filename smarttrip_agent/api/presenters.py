@@ -32,6 +32,9 @@ def planning_response_from_result(
             preferences_text=preferences_text,
             preference_tags=list(result.requirement.preferences),
             pace=result.requirement.pace,
+            start_date=result.requirement.start_date,
+            arrival_window=result.requirement.arrival_window,
+            departure_window=result.requirement.departure_window,
         ),
         plan=PlanResponse(
             day_count=len(segment.days),
@@ -60,6 +63,7 @@ def planning_response_from_result(
                         TravelDayResponse(
                             number=day.number,
                             theme=day.theme,
+                            calendar_date=day.calendar_date,
                             time_blocks=[
                                 TimeBlockResponse(
                                     name=block.name,

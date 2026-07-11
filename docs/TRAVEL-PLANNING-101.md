@@ -98,6 +98,14 @@ In the Web Client, the Itinerary Map is a stable full-width result band below th
 
 ## Key Learning Point
 
+### 近期日期与首尾日
+
+一次旅行计划不仅有目的地和天数，还必须有“第 1 天实际开始活动的日期”。它不是从家出发的时刻；夜间火车或飞机到达后，真正的 Day 1 仍以在目的地开始活动的日期计算。当前版本只接受今天起未来 30 个自然日内、且整段行程都不越界的日期。这样做不是限制旅行本身，而是避免系统把超出可验证范围的天气和行程说得过于确定。
+
+抵达和离开时段是可选信息，统一使用“上午、下午、晚上”。填写后，首日会从抵达时段开始，并保留入住；末日会在离开时段预留退房、行李和返程。未填写不会让计划失败，但会提示这是一个保守假设：首尾日会优先采用本地、低强度、容易调整的内容。
+
+代码把“用于核验的候选计划”和“用户看到的保守首尾日计划”分开。天气、距离等检查仍查看完整候选中的真实景点；最后呈现才写入抵达和返程活动。这避免了首尾日展示逻辑意外抹掉待检查景点的常见工程错误。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

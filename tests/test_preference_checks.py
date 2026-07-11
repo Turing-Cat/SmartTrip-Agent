@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 
 from smarttrip_agent.models import (
     Activity,
@@ -21,6 +22,7 @@ def _requirement(preferences: tuple[str, ...]) -> TravelRequirement:
         budget=1000,
         preferences=preferences,
         pace="轻松",
+        start_date=date(2026, 7, 15),
     )
 
 

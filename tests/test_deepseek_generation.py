@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import unittest
+from datetime import date
 
 from smarttrip_agent.demo import chengdu_demo_requirement
 from smarttrip_agent.models import TravelRequirement
@@ -199,6 +200,7 @@ class DeepSeekGenerationTests(unittest.TestCase):
                 budget=3000,
                 preferences=("轻松",),
                 pace="轻松",
+                start_date=date(2026, 7, 15),
             )
         )
 
@@ -254,6 +256,7 @@ class DeepSeekGenerationTests(unittest.TestCase):
                 budget=3000,
                 preferences=("轻松",),
                 pace="轻松",
+                start_date=date(2026, 7, 15),
             )
         )
 
@@ -291,6 +294,7 @@ class DeepSeekGenerationTests(unittest.TestCase):
             budget=6000,
             preferences=("想吃地道小吃，也想看历史文化",),
             pace="轻松",
+            start_date=date(2026, 7, 15),
         )
 
         result = run_planning_workflow(requirement)

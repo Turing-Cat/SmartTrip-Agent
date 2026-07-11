@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 
 from smarttrip_agent.models import (
     Activity,
@@ -25,6 +26,7 @@ def _requirement() -> TravelRequirement:
         budget=3000,
         preferences=("本地体验",),
         pace="轻松",
+        start_date=date(2026, 7, 15),
     )
 
 
@@ -183,7 +185,7 @@ class TravelDataCheckTests(unittest.TestCase):
         self.assertEqual(result.status, "success")
         self.assertEqual(
             result.plan.current_segment.days[0].time_blocks[0].main_activity.name,
-            "成都博物馆",
+            "抵达并入住酒店",
         )
         weather_check = next(
             check for check in result.check_summary if check.name == "天气"

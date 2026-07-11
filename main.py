@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+from datetime import date
 from pathlib import Path
 
 from smarttrip_agent.config import load_dotenv
@@ -47,6 +48,21 @@ def main() -> None:
     parser.add_argument("--budget", type=int, help="Total trip budget in RMB.")
     parser.add_argument("--preferences", help="Free-text travel preferences.")
     parser.add_argument(
+        "--start-date",
+        type=date.fromisoformat,
+        help="Date of the first activity day (YYYY-MM-DD).",
+    )
+    parser.add_argument(
+        "--arrival-window",
+        choices=("上午", "下午", "晚上"),
+        help="Optional arrival availability window on Day 1.",
+    )
+    parser.add_argument(
+        "--departure-window",
+        choices=("上午", "下午", "晚上"),
+        help="Optional departure availability window on the final day.",
+    )
+    parser.add_argument(
         "--pace",
         choices=("轻松", "标准", "紧凑", "relaxed", "standard", "compact"),
         help="Travel pace.",
@@ -85,6 +101,9 @@ def main() -> None:
                 budget=args.budget,
                 preferences=(args.preferences,) if args.preferences else None,
                 pace=args.pace,
+                start_date=args.start_date,
+                arrival_window=args.arrival_window,
+                departure_window=args.departure_window,
             )
             if not _confirm_requirement(requirement):
                 print("已取消生成。")
@@ -131,6 +150,9 @@ def _confirm_requirement(
     output_fn("请确认旅行需求")
     output_fn(f"- 目的地: {requirement.destination}")
     output_fn(f"- 天数: {requirement.days}")
+    output_fn(f"- 行程第 1 天: {requirement.start_date.isoformat()}")
+    output_fn(f"- 抵达时间段: {requirement.arrival_window or '未提供（首日按保守安排）'}")
+    output_fn(f"- 离开时间段: {requirement.departure_window or '未提供（末日按保守安排）'}")
     output_fn(f"- 人数: {requirement.travelers}")
     output_fn(f"- 预算: {requirement.budget} 元")
     output_fn(f"- 偏好原文: {'、'.join(requirement.preferences)}")

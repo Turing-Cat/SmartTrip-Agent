@@ -8,6 +8,8 @@ import {
 } from './planning'
 import './App.css'
 
+const initialStartDate = new Date().toISOString().slice(0, 10)
+
 function App() {
   const [result, setResult] = useState<PlanningResponse | null>(null)
   const [isPlanning, setIsPlanning] = useState(false)
@@ -38,6 +40,9 @@ function App() {
           budget: Number(form.get('budget')),
           preferences_text: String(form.get('preferences_text')),
           pace: String(form.get('pace')),
+          start_date: String(form.get('start_date')),
+          arrival_window: String(form.get('arrival_window')) || null,
+          departure_window: String(form.get('departure_window')) || null,
         }),
       )
     } catch (error) {
@@ -83,6 +88,30 @@ function App() {
               </label>
             </div>
             <label>
+              行程第 1 天
+              <input name="start_date" type="date" defaultValue={initialStartDate} required />
+            </label>
+            <div className="field-pair">
+              <label>
+                抵达时间段（可选）
+                <select name="arrival_window" defaultValue="">
+                  <option value="">未确定</option>
+                  <option value="上午">上午</option>
+                  <option value="下午">下午</option>
+                  <option value="晚上">晚上</option>
+                </select>
+              </label>
+              <label>
+                离开时间段（可选）
+                <select name="departure_window" defaultValue="">
+                  <option value="">未确定</option>
+                  <option value="上午">上午</option>
+                  <option value="下午">下午</option>
+                  <option value="晚上">晚上</option>
+                </select>
+              </label>
+            </div>
+            <label>
               总预算（元）
               <input name="budget" type="number" min="1" defaultValue="6000" required />
             </label>
@@ -114,7 +143,7 @@ function App() {
             <section className="planning-progress" aria-label="正在生成旅行计划">
               <p className="result-kicker">正在规划</p>
               <h2>正在生成候选行程</h2>
-              <p>正在调用旅行规划与旅行数据服务，随后统一完成核验。</p>
+              <p>正在调用旅行规划与旅行数据服务，随后统一完成日期、预算与行程核验。</p>
               <ol>
                 <li>整理旅行需求</li>
                 <li>生成候选行程</li>

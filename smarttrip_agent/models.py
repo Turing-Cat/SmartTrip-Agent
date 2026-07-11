@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
+from typing import Literal
+
+
+TimeWindow = Literal["上午", "下午", "晚上"]
 
 
 @dataclass(frozen=True)
@@ -11,6 +16,9 @@ class TravelRequirement:
     budget: int
     preferences: tuple[str, ...]
     pace: str
+    start_date: date
+    arrival_window: TimeWindow | None = None
+    departure_window: TimeWindow | None = None
 
 
 @dataclass(frozen=True)
@@ -32,6 +40,7 @@ class TravelDay:
     number: int
     theme: str
     time_blocks: tuple[TimeBlock, ...]
+    calendar_date: date | None = None
 
 
 @dataclass(frozen=True)

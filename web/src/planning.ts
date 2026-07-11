@@ -8,6 +8,9 @@ export type PlanningResponse = {
     preferences_text: string
     preference_tags: string[]
     pace: string
+    start_date: string
+    arrival_window: '上午' | '下午' | '晚上' | null
+    departure_window: '上午' | '下午' | '晚上' | null
   }
   plan: {
     day_count: number
@@ -23,6 +26,7 @@ export type PlanningResponse = {
       days: Array<{
         number: number
         theme: string
+        calendar_date: string
         time_blocks: Array<{
           name: string
           activity: { name: string; kind: string; rationale: string }
@@ -47,6 +51,9 @@ export async function requestPlan(request: {
   budget: number
   preferences_text: string
   pace: string
+  start_date: string
+  arrival_window: string | null
+  departure_window: string | null
 }): Promise<PlanningResponse> {
   const response = await fetch('/api/plans', {
     method: 'POST',

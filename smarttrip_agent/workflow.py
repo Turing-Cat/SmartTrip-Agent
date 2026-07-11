@@ -3,7 +3,8 @@ from __future__ import annotations
 import logging
 from time import perf_counter
 from functools import lru_cache
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from datetime import timedelta
 from typing import Any, Literal, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -15,6 +16,8 @@ from smarttrip_agent.models import (
     DistanceEstimate,
     Activity,
     StructuredTravelPlan,
+    TimeBlock,
+    TravelDay,
     TravelDataBundle,
     TravelRequirement,
     WeatherSnapshot,
@@ -46,6 +49,7 @@ class PlanningWorkflowState(TypedDict, total=False):
     provider: PlanningProvider
     travel_data_provider: TravelDataProvider | None
     plan: StructuredTravelPlan
+    check_plan: StructuredTravelPlan
     checks: tuple[CheckResult, ...]
     travel_data: TravelDataBundle | None
     revision_attempts: int
@@ -143,7 +147,8 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     provider = state["provider"]
     requirement = state["requirement"]
     logger.info("agent.plan.generation_started destination=%s", requirement.destination)
-    plan = provider.create_plan(requirement)
+    check_plan = _date_plan(requirement, provider.create_plan(requirement))
+    plan = _constrain_boundary_days(requirement, check_plan)
     segment = plan.current_segment
     logger.info(
         "agent.state.plan destination=%s days=%s lodging_area=%s",
@@ -152,11 +157,11 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
         segment.lodging_base,
     )
     log_json(logger, "agent.state.plan_json", {"plan": asdict(plan)})
-    return {"plan": plan, "revision_attempts": 0}
+    return {"plan": plan, "check_plan": check_plan, "revision_attempts": 0}
 
 
 def _run_budget_checks_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
-    checks = _run_skeleton_checks(state["requirement"], state["plan"])
+    checks = _run_skeleton_checks(state["requirement"], state["check_plan"])
     logger.info("agent.checks.completed stage=core checks=%s", _check_summary(checks))
     log_json(
         logger,
@@ -176,12 +181,14 @@ def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowS
         type(travel_data_provider).__name__,
         state["requirement"].destination,
     )
-    travel_data = travel_data_provider.collect(state["requirement"], state["plan"])
+    travel_data = travel_data_provider.collect(
+        state["requirement"],
+        state["check_plan"],
+    )
     logger.info(
         "agent.travel_data.collected city=%s activity_pois=%s restaurant_pois=%s distances=%s",
         travel_data.city,
         len(travel_data.activity_pois),
-        len(travel_data.restaurant_pois),
         len(travel_data.distance_estimates),
     )
     return {"travel_data": travel_data}
@@ -191,8 +198,8 @@ def _run_travel_data_checks_node(
     state: PlanningWorkflowState,
 ) -> PlanningWorkflowState:
     checks = _append_travel_data_checks(
-        _run_skeleton_checks(state["requirement"], state["plan"]),
-        state["plan"],
+        _run_skeleton_checks(state["requirement"], state["check_plan"]),
+        state["check_plan"],
         state.get("travel_data"),
     )
     logger.info("agent.checks.completed stage=travel_data checks=%s", _check_summary(checks))
@@ -209,14 +216,18 @@ def _revise_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
         attempt,
         ",".join(check.name for check in state["checks"] if check.status == "failed"),
     )
-    plan = state["provider"].revise_plan(
-        requirement=state["requirement"],
-        plan=state["plan"],
-        check_messages=failed_messages,
-        attempt=attempt,
+    check_plan = _date_plan(
+        state["requirement"],
+        state["provider"].revise_plan(
+            requirement=state["requirement"],
+            plan=state["check_plan"],
+            check_messages=failed_messages,
+            attempt=attempt,
+        ),
     )
     return {
-        "plan": plan,
+        "plan": _constrain_boundary_days(state["requirement"], check_plan),
+        "check_plan": check_plan,
         "revision_attempts": attempt,
     }
 
@@ -281,7 +292,126 @@ def _run_skeleton_checks(
         _run_budget_check(requirement, plan.cost_estimate),
         _run_pace_check(requirement, plan),
         _run_preference_check(requirement, plan),
+        _run_boundary_time_check(requirement),
     )
+
+
+def _run_boundary_time_check(requirement: TravelRequirement) -> CheckResult:
+    missing: list[str] = []
+    if requirement.arrival_window is None:
+        missing.append("抵达时间段")
+    if requirement.departure_window is None:
+        missing.append("离开时间段")
+    if missing:
+        return CheckResult(
+            name="首尾日时间",
+            status="advisory",
+            message=(
+                f"未提供{'、'.join(missing)}；首尾日已按本地、低强度活动保守安排，"
+                "补充航班或车次时段后可获得更精确的首尾日计划。"
+            ),
+        )
+    return CheckResult(
+        name="首尾日时间",
+        status="passed",
+        message=(
+            f"已按抵达{requirement.arrival_window}、离开{requirement.departure_window}"
+            "约束首尾日活动。"
+        ),
+    )
+
+
+_TIME_BLOCK_ORDER = {
+    "上午": 0,
+    "中午": 1,
+    "下午": 1,
+    "傍晚": 2,
+    "傍晚加选": 2,
+    "晚上": 2,
+    "夜间": 2,
+}
+
+_WINDOW_ORDER = {"上午": 0, "下午": 1, "晚上": 2}
+
+
+def _date_plan(
+    requirement: TravelRequirement,
+    plan: StructuredTravelPlan,
+) -> StructuredTravelPlan:
+    """Attach visible dates before either checks or UI presentation use a plan."""
+    segment = plan.current_segment
+    dated_days = tuple(
+        replace(
+            day,
+            calendar_date=requirement.start_date + timedelta(days=index),
+        )
+        for index, day in enumerate(segment.days)
+    )
+    return replace(plan, stay_segments=(replace(segment, days=dated_days),))
+
+
+def _constrain_boundary_days(
+    requirement: TravelRequirement,
+    plan: StructuredTravelPlan,
+) -> StructuredTravelPlan:
+    """Reserve trustworthy logistics in the user-facing boundary-day itinerary."""
+    segment = plan.current_segment
+    dated_days = segment.days
+    if not dated_days:
+        return plan
+
+    first_day = _constrain_arrival_day(dated_days[0], requirement.arrival_window)
+    last_day = _constrain_departure_day(dated_days[-1], requirement.departure_window)
+    if len(dated_days) == 1:
+        dated_days = (_constrain_departure_day(first_day, requirement.departure_window),)
+    else:
+        dated_days = (first_day, *dated_days[1:-1], last_day)
+
+    return replace(plan, stay_segments=(replace(segment, days=dated_days),))
+
+
+def _constrain_arrival_day(
+    day: TravelDay,
+    arrival_window: str | None,
+) -> TravelDay:
+    window = arrival_window or "上午"
+    window_order = _WINDOW_ORDER[window]
+    later_blocks = tuple(
+        block
+        for block in day.time_blocks
+        if _TIME_BLOCK_ORDER.get(block.name, window_order + 1) > window_order
+    )
+    arrival_block = TimeBlock(
+        name=window,
+        main_activity=Activity(
+            name="抵达并入住酒店",
+            kind="交通住宿",
+            rationale="预留抵达、行李安置和入住时间，再开始当天的轻量活动。",
+        ),
+    )
+    return replace(day, time_blocks=(arrival_block, *later_blocks))
+
+
+def _constrain_departure_day(
+    day: TravelDay,
+    departure_window: str | None,
+) -> TravelDay:
+    window = departure_window or "晚上"
+    window_order = _WINDOW_ORDER[window]
+    earlier_blocks = tuple(
+        block
+        for block in day.time_blocks
+        if _TIME_BLOCK_ORDER.get(block.name, -1) < window_order
+    )
+    departure_block = TimeBlock(
+        name=window,
+        main_activity=Activity(
+            name="整理行李并返程准备",
+            kind="交通住宿",
+            rationale="为退房、取行李和前往车站或机场预留充足缓冲。",
+        ),
+    )
+    return replace(day, time_blocks=(*earlier_blocks, departure_block))
 
 
 def _run_pace_check(
@@ -679,6 +809,9 @@ def _normalize_requirement(
             preference_interpreter,
         ),
         pace=normalize_pace(requirement.pace),
+        start_date=requirement.start_date,
+        arrival_window=requirement.arrival_window,
+        departure_window=requirement.departure_window,
     )
 
 

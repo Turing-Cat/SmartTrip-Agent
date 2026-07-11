@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import unittest
+from datetime import date
 
 from smarttrip_agent.demo import chengdu_demo_requirement
 from smarttrip_agent.models import (
@@ -208,6 +209,7 @@ class AmapTravelDataTests(unittest.TestCase):
             budget=7000,
             preferences=("历史文化", "自然风景"),
             pace="标准",
+            start_date=date(2026, 7, 15),
         )
 
         data = provider.collect(requirement, plan)

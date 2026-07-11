@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -73,6 +74,9 @@ class PlanningRequest(BaseModel):
     budget: int = Field(ge=1)
     preferences_text: str = Field(min_length=1)
     pace: Literal["轻松", "标准", "紧凑"]
+    start_date: date
+    arrival_window: Literal["上午", "下午", "晚上"] | None = None
+    departure_window: Literal["上午", "下午", "晚上"] | None = None
 
     @field_validator("destination")
     @classmethod
@@ -103,6 +107,9 @@ class RequirementResponse(BaseModel):
     preferences_text: str
     preference_tags: list[str]
     pace: str
+    start_date: date
+    arrival_window: Literal["上午", "下午", "晚上"] | None
+    departure_window: Literal["上午", "下午", "晚上"] | None
 
 
 class ActivityResponse(BaseModel):
@@ -120,6 +127,7 @@ class TimeBlockResponse(BaseModel):
 class TravelDayResponse(BaseModel):
     number: int
     theme: str
+    calendar_date: date
     time_blocks: list[TimeBlockResponse]
 
 

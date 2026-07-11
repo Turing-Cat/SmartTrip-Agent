@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import unittest
+from datetime import date
 
 from smarttrip_agent.models import TravelRequirement
 from smarttrip_agent.requirements import collect_travel_requirement
@@ -13,15 +14,19 @@ class ClarificationWorkflowTests(unittest.TestCase):
             [
                 "成都",
                 "4",
+                "2026-07-15",
                 "2",
                 "6000",
                 "想吃地道小吃，也想看历史文化",
                 "轻松",
+                "",
+                "",
             ]
         )
         prompts: list[str] = []
 
         requirement = collect_travel_requirement(
+            today=date(2026, 7, 11),
             input_fn=lambda prompt: prompts.append(prompt) or next(answers),
         )
 
@@ -31,6 +36,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertEqual(requirement.budget, 6000)
         self.assertEqual(requirement.preferences, ("想吃地道小吃，也想看历史文化",))
         self.assertEqual(requirement.pace, "轻松")
+        self.assertEqual(requirement.start_date, date(2026, 7, 15))
         self.assertIn("目的地", "\n".join(prompts))
         self.assertIn("几天", "\n".join(prompts))
         self.assertIn("几个人", "\n".join(prompts))
@@ -43,14 +49,18 @@ class ClarificationWorkflowTests(unittest.TestCase):
             [
                 "武汉",
                 "3天",
+                "2026-07-15",
                 "2人",
                 "6000元",
                 "想吃热干面，也想看历史文化",
                 "标准",
+                "下午",
+                "晚上",
             ]
         )
 
         requirement = collect_travel_requirement(
+            today=date(2026, 7, 11),
             input_fn=lambda prompt: next(answers),
         )
 
@@ -58,6 +68,8 @@ class ClarificationWorkflowTests(unittest.TestCase):
         self.assertEqual(requirement.days, 3)
         self.assertEqual(requirement.travelers, 2)
         self.assertEqual(requirement.budget, 6000)
+        self.assertEqual(requirement.arrival_window, "下午")
+        self.assertEqual(requirement.departure_window, "晚上")
 
     def test_complete_requirement_does_not_prompt(self):
         prompts: list[str] = []
@@ -69,6 +81,9 @@ class ClarificationWorkflowTests(unittest.TestCase):
             budget=6000,
             preferences=("美食", "历史文化"),
             pace="standard",
+            start_date=date(2026, 7, 15),
+            arrival_window="上午",
+            departure_window="晚上",
             input_fn=lambda prompt: prompts.append(prompt) or "",
         )
 
@@ -82,10 +97,13 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "成都",
                     "4",
+                    "2026-07-15",
                     "2",
                     "6000",
                     "想吃地道小吃，也想看历史文化",
                     "轻松",
+                    "",
+                    "",
                     "y",
                 ]
             )
@@ -116,10 +134,13 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "成都",
                     "4天",
+                    "2026-07-15",
                     "2人",
                     "6000元",
                     "想吃地道小吃，也想看历史文化",
                     "轻松",
+                    "",
+                    "",
                     "yes",
                 ]
             )
@@ -141,10 +162,13 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "武汉",
                     "3天",
+                    "2026-07-15",
                     "2人",
                     "6000元",
                     "想吃热干面，也想看历史文化",
                     "标准",
+                    "",
+                    "",
                     "y",
                 ]
             )
@@ -173,10 +197,13 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "武汉",
                     "3天",
+                    "2026-07-15",
                     "2人",
                     "6000元",
                     "想吃热干面，也想看历史文化",
                     "标准",
+                    "",
+                    "",
                     "n",
                 ]
             )
@@ -197,12 +224,13 @@ class ClarificationWorkflowTests(unittest.TestCase):
             [sys.executable, "main.py", "--demo", "none"],
             input="\n".join(
                 [
-                    "成都",
-                    "4",
-                    "2",
+                "成都",
+                "4",
+                "2026-07-15",
+                "2",
                     "6000",
                     "想吃地道小吃，也想看历史文化",
-                    "轻松",
+                "轻松",
                 ]
             )
             + "\n",
@@ -237,6 +265,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 budget=6000,
                 preferences=("美食", "历史文化"),
                 pace="轻松",
+                start_date=date(2026, 7, 15),
             )
         )
         standard = run_planning_workflow(
@@ -247,6 +276,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 budget=6000,
                 preferences=("美食", "历史文化"),
                 pace="标准",
+                start_date=date(2026, 7, 15),
             )
         )
         compact = run_planning_workflow(
@@ -257,6 +287,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 budget=6000,
                 preferences=("美食", "历史文化"),
                 pace="紧凑",
+                start_date=date(2026, 7, 15),
             )
         )
 

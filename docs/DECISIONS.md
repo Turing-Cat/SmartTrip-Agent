@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-07-11: Treat Day 1 as a Required, Near-Term Activity Date
+
+Decision: `TravelRequirement` and the Web/CLI API contract require a `start_date` for the first activity day at the destination. The full inclusive range must be from today through the following 30 calendar days. Arrival and departure availability are optional and use the shared `上午` / `下午` / `晚上` vocabulary.
+
+Reasoning: A trip without its activity date cannot honestly connect itinerary, weather, seasonal suitability, or opening information. Limiting the initial version to a short rolling horizon keeps the product inside a period where later weather coverage can be handled credibly. The API validates the range with an injectable clock before constructing the real DeepSeek or Amap Providers, so an invalid form cannot consume quota.
+
+Lesson: A date field is not a display detail. Once it controls what external information can be trusted, it belongs in the core requirement contract and must be validated at the earliest boundary.
+
+## 2026-07-11: Separate Checked Candidate Content From Boundary-Day Presentation
+
+Decision: The workflow keeps a date-stamped candidate plan for preference, weather, distance, and opening-hours checks, while a separate presentation copy reserves first-day arrival and final-day departure logistics.
+
+Reasoning: The first implementation applied conservative boundary transformation before external checks. That made a one-day weather test stop seeing its outdoor activity because it had been replaced by arrival logistics. The user-facing itinerary should be conservative, but deterministic checks still need the full proposed activity set to make a meaningful decision.
+
+Lesson: Presentation transforms must not silently change the evidence used by validation. When the two purposes differ, represent both deliberately rather than relying on mutation order.
+
 ## 2026-07-11: Present Checked Itineraries on an Amap Itinerary Map
 
 Decision: Add an optional interactive Itinerary Map with Amap JavaScript API. The map will show day-filtered, numbered Resolved Places and provider-backed Route Overlays, while structured itinerary cards remain the authoritative plan. The Planning API returns a dedicated Map Presentation derived from the same evidence reviewed by the Agent; the browser renders it without repeating POI search or route planning. It appears as a stable full-width band below the result heading and any risk warning, and synchronizes day selection with itinerary cards. A separate operator-configured browser map key is used instead of exposing the server Web Service key or asking travelers for credentials. Missing map configuration, SDK failure, or an unresolved marker degrades only the visualization and never changes the Planning Result.

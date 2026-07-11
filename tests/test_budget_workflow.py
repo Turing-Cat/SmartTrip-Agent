@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 
 from smarttrip_agent.demo import chengdu_demo_requirement
 from smarttrip_agent.models import (
@@ -171,6 +172,7 @@ class BudgetWorkflowTests(unittest.TestCase):
             budget=0,
             preferences=("美食",),
             pace="轻松",
+            start_date=date(2026, 7, 15),
         )
         provider = FixedPlanProvider(
             _one_day_plan(

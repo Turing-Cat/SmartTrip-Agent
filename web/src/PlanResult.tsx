@@ -45,6 +45,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           <div className="meta-row">
             <span>{requirement.travelers} 人出行</span>
             <span>总预算 {requirement.budget} 元</span>
+            <span>从 {requirement.start_date} 出发</span>
             {requirement.preference_tags.map((tag) => (
               <span key={tag}>{tag}</span>
             ))}
@@ -75,7 +76,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
                   <h3>
                     第 {day.number} 天：{day.theme}
                   </h3>
-                  <p>基准住宿区域：{segment.lodging_base}</p>
+                  <p>{day.calendar_date} · 基准住宿区域：{segment.lodging_base}</p>
                 </div>
               </header>
               <div className="time-blocks">

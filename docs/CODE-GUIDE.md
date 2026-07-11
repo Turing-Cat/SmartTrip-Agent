@@ -20,11 +20,11 @@ Read the code in this order:
 
 5. `smarttrip_agent/requirements.py`
 
-   Collects missing travel requirements for the CLI clarification flow and normalizes pace aliases such as `relaxed`, `standard`, and `compact`.
+   Collects missing travel requirements for the CLI clarification flow, including the required Day 1 date and optional arrival/departure windows, normalizes pace aliases such as `relaxed`, `standard`, and `compact`, and owns the injectable rolling 30-day date-range guard.
 
 6. `smarttrip_agent/workflow.py`
 
-   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, ask a provider for a plan, run deterministic budget and preference checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. Weather checks now distinguish blocking weather from advisory light-rain or shower risk. Distance checks ignore non-POI endpoints such as arrival, return, hotel rest, and transit. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
+   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, ask a provider for a plan, attach calendar dates, run deterministic budget and preference checks, collect external travel data, run weather/distance/opening-hours checks, revise blocking failures up to three times, and return a `WorkflowResult`. It keeps a complete date-stamped candidate for checks and a separately constrained presentation plan for conservative arrival/return activities, so external checks retain the original POIs. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. Weather checks now distinguish blocking weather from advisory light-rain or shower risk. Distance checks ignore non-POI endpoints such as arrival, return, hotel rest, and transit. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
 
 7. `smarttrip_agent/travel_data.py`
 
@@ -36,7 +36,7 @@ Read the code in this order:
 
 9. `smarttrip_agent/api/schemas.py`
 
-   Defines the dedicated Web Contract. `PlanningRequest` validates required and positive values, allowed pace, nonblank text, and the first-phase Base-City destination boundary before the workflow can run. Region-level inputs such as `西藏` receive a correction asking for a city such as `拉萨`. `PlanningResponse` contains the requirement provenance, structured itinerary, cost estimate, checks, candidate status, adjustment guidance, and Markdown without exposing `WorkflowResult` directly.
+   Defines the dedicated Web Contract. `PlanningRequest` validates required and positive values, the Day 1 ISO date, optional arrival/departure windows, allowed pace, nonblank text, and the first-phase Base-City destination boundary before the workflow can run. `app.py` applies the rolling horizon check before it builds real Providers. Region-level inputs such as `西藏` receive a correction asking for a city such as `拉萨`. `PlanningResponse` contains the date provenance, calendar date for every travel day, structured itinerary, cost estimate, checks, candidate status, adjustment guidance, and Markdown without exposing `WorkflowResult` directly.
 
 10. `smarttrip_agent/api/presenters.py`
 
@@ -70,7 +70,8 @@ Read the code in this order:
 - `tests/test_planning_failure.py` verifies retry-limit failure, risky candidate marking, manual adjustment suggestions, and the intentionally difficult demo scenario.
 - `tests/test_preference_checks.py` verifies provider-backed preference interpretation, rule fallback, and full, partial, and missing preference coverage behavior.
 - `tests/test_langgraph_workflow.py` verifies the public LangGraph node structure and public workflow result behavior.
-- `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
+- `tests/test_date_aware_requirements.py` verifies inclusive date-range boundaries across a month transition, deterministic Demo dates, calendar dates on days, boundary windows, and conservative missing-window guidance.
+- `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, Date Range rejection before workflow/provider calls, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
 - `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, and manually retry a service error through the Web Client.
 
 Run tests with:

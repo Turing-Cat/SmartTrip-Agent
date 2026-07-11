@@ -10,6 +10,7 @@ def render_cli_output(result: WorkflowResult) -> str:
         f"预算: {result.requirement.budget} 元",
         f"偏好: {'、'.join(result.requirement.preferences)}",
         f"节奏: {result.requirement.pace}",
+        f"行程第 1 天: {result.requirement.start_date.isoformat()}",
     ]
     lines.extend(_render_failure_notice(result))
     lines.extend(["", "费用估算"])
@@ -35,6 +36,7 @@ def render_markdown(result: WorkflowResult) -> str:
         f"- 预算: {result.requirement.budget} 元",
         f"- 偏好: {'、'.join(result.requirement.preferences)}",
         f"- 节奏: {result.requirement.pace}",
+        f"- 行程第 1 天: {result.requirement.start_date.isoformat()}",
         f"- 住宿区域建议: {segment.lodging_base}",
         f"- 费用估算: {result.plan.budget_estimate}",
     ]
@@ -86,7 +88,8 @@ def _render_plan_lines(result: WorkflowResult) -> list[str]:
     lines: list[str] = []
     for day in result.plan.current_segment.days:
         lines.append("")
-        lines.append(f"第 {day.number} 天：{day.theme}")
+        date_text = f"（{day.calendar_date.isoformat()}）" if day.calendar_date else ""
+        lines.append(f"第 {day.number} 天{date_text}：{day.theme}")
         for block in day.time_blocks:
             lines.append(f"- {block.name}: {block.main_activity.name}")
             lines.append(f"  理由: {block.main_activity.rationale}")

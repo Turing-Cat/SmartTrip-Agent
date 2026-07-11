@@ -1,5 +1,6 @@
 from unittest import TestCase
 from unittest.mock import patch
+from datetime import date
 
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -21,6 +22,9 @@ class PlanningApiTest(TestCase):
         "budget": 6000,
         "preferences_text": "美食和历史文化",
         "pace": "轻松",
+        "start_date": "2026-07-15",
+        "arrival_window": None,
+        "departure_window": None,
     }
 
     def _create_plan(self, app, payload: dict[str, object]) -> PlanningResponse | JSONResponse:
@@ -32,13 +36,18 @@ class PlanningApiTest(TestCase):
         request = PlanningRequest.model_validate(payload)
         return route.endpoint(request)
 
+    def _app(self, **kwargs):
+        return create_app(today_provider=lambda: date(2026, 7, 11), **kwargs)
+
     def test_demo_request_returns_complete_web_planning_response(self) -> None:
-        response = self._create_plan(create_app(runtime_mode="demo"), self._valid_request)
+        response = self._create_plan(self._app(runtime_mode="demo"), self._valid_request)
 
         self.assertIsInstance(response, PlanningResponse)
         self.assertEqual(response.status, "success")
         self.assertEqual(response.requirement.destination, "成都")
         self.assertEqual(response.requirement.preference_tags, ["美食", "历史文化"])
+        self.assertEqual(response.requirement.start_date, date(2026, 7, 15))
+        self.assertEqual(response.plan.stay_segments[0].days[0].calendar_date, date(2026, 7, 15))
         self.assertEqual(len(response.plan.stay_segments), 1)
         self.assertEqual(response.plan.stay_segments[0].travel_anchor, "成都")
         self.assertEqual(response.plan.stay_segments[0].lodging_base, "春熙路/太古里或宽窄巷子周边")
@@ -51,7 +60,7 @@ class PlanningApiTest(TestCase):
 
     def test_difficult_demo_returns_a_risky_candidate_as_a_domain_response(self) -> None:
         response = self._create_plan(
-            create_app(runtime_mode="demo"),
+            self._app(runtime_mode="demo"),
             {**self._valid_request, "budget": 500},
         )
 
@@ -79,6 +88,7 @@ class PlanningApiTest(TestCase):
             ("budget", 0),
             ("preferences_text", " "),
             ("pace", "随意"),
+            ("start_date", "not-a-date"),
         )
         for field, value in invalid_values:
             with self.subTest(field=field):
@@ -107,7 +117,7 @@ class PlanningApiTest(TestCase):
                 return_value=amap_provider,
             ) as amap_factory,
         ):
-            response = self._create_plan(create_app(workflow_runner=fake_workflow), self._valid_request)
+            response = self._create_plan(self._app(workflow_runner=fake_workflow), self._valid_request)
 
         self.assertIsInstance(response, PlanningResponse)
         deepseek_factory.assert_called_once_with()
@@ -120,7 +130,7 @@ class PlanningApiTest(TestCase):
             "smarttrip_agent.api.app.DeepSeekPlanningProvider.from_env",
             side_effect=DeepSeekConfigurationError("Missing DEEPSEEK_API_KEY"),
         ):
-            response = self._create_plan(create_app(runtime_mode="real"), self._valid_request)
+            response = self._create_plan(self._app(runtime_mode="real"), self._valid_request)
 
         self.assertIsInstance(response, JSONResponse)
         self.assertEqual(response.status_code, 503)
@@ -145,13 +155,50 @@ class PlanningApiTest(TestCase):
                     raise error
 
                 response = self._create_plan(
-                    create_app(runtime_mode="demo", workflow_runner=failing_workflow),
+                    self._app(runtime_mode="demo", workflow_runner=failing_workflow),
                     self._valid_request,
                 )
 
                 self.assertIsInstance(response, JSONResponse)
                 self.assertEqual(response.status_code, status_code)
                 self.assertEqual(_json_body(response)["error"]["code"], code)
+
+    def test_over_horizon_date_is_rejected_before_provider_or_workflow(self) -> None:
+        workflow_calls = 0
+
+        def unexpected_workflow(*_args, **_kwargs):
+            nonlocal workflow_calls
+            workflow_calls += 1
+            raise AssertionError("workflow must not run for invalid date ranges")
+
+        response = self._create_plan(
+            create_app(
+                runtime_mode="demo",
+                workflow_runner=unexpected_workflow,
+                today_provider=lambda: date(2026, 1, 30),
+            ),
+            {**self._valid_request, "start_date": "2026-03-01", "days": 2},
+        )
+
+        self.assertIsInstance(response, JSONResponse)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(workflow_calls, 0)
+        self.assertIn("2026-03-01", _json_body(response)["error"]["message"])
+
+    def test_past_date_is_rejected_before_provider_or_workflow(self) -> None:
+        response = self._create_plan(
+            self._app(
+                runtime_mode="demo",
+                workflow_runner=lambda *_args, **_kwargs: (_ for _ in ()).throw(
+                    AssertionError("workflow must not run for past dates")
+                ),
+            ),
+            {**self._valid_request, "start_date": "2026-07-10"},
+        )
+
+        self.assertIsInstance(response, JSONResponse)
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("不能早于今天", _json_body(response)["error"]["message"])
 
 
 def _json_body(response: JSONResponse) -> dict[str, object]:

@@ -549,6 +549,11 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
                 f"请为{requirement.travelers}人生成{requirement.destination}"
                 f"{requirement.days}日旅行计划。预算{requirement.budget}元，"
                 f"偏好：{'、'.join(requirement.preferences)}，节奏：{requirement.pace}。"
+                f"第 1 天活动日期：{requirement.start_date.isoformat()}。"
+                f"抵达时间段：{requirement.arrival_window or '未提供'}；"
+                f"离开时间段：{requirement.departure_window or '未提供'}。"
+                "首日必须预留抵达、入住和行李安置；末日必须预留整理行李和返程。"
+                "未提供抵离时间时，首尾日只安排本地、低强度、易调整的活动。"
                 "只输出符合要求的 json。"
             ),
         },

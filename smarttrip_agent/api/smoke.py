@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+from datetime import date
 
 from smarttrip_agent.api.app import _providers_for_mode
 from smarttrip_agent.config import load_dotenv
@@ -21,6 +22,7 @@ def main() -> int:
     parser.add_argument("--budget", type=int, default=5000)
     parser.add_argument("--preferences", default="美食和历史文化")
     parser.add_argument("--pace", choices=("轻松", "标准", "紧凑"), default="轻松")
+    parser.add_argument("--start-date", type=date.fromisoformat, default=date.today())
     args = parser.parse_args()
 
     if os.environ.get("SMARTTRIP_SKIP_DOTENV") != "1":
@@ -37,6 +39,7 @@ def main() -> int:
                 budget=args.budget,
                 preferences=(args.preferences,),
                 pace=args.pace,
+                start_date=args.start_date,
             ),
             provider=provider,
             travel_data_provider=travel_data_provider,
