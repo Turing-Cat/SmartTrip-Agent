@@ -70,6 +70,62 @@ class RouteToolTests(unittest.TestCase):
         self.assertIn("歧义", evidence.data_gap)
         self.assertFalse(any("direction" in call for call in calls))
 
+    def test_prefers_one_exact_contextual_place_match(self) -> None:
+        def fake_http_get(url: str, params: dict[str, str]):
+            if url.endswith("/v3/place/text"):
+                if params["keywords"] == "成都宽窄巷子":
+                    return {
+                        "status": "1",
+                        "pois": [
+                            {"name": "宽窄巷子", "address": "青羊区", "location": "104.05,30.67", "adcode": "510105"},
+                            {"name": "宽窄巷子东广场", "address": "青羊区", "location": "104.06,30.67", "adcode": "510105"},
+                        ],
+                    }
+                return {
+                    "status": "1",
+                    "pois": [{"name": "锦里古街", "address": "武侯区", "location": "104.05,30.64", "adcode": "510107"}],
+                }
+            if url.endswith("/v3/direction/driving"):
+                return {
+                    "status": "1",
+                    "route": {"paths": [{"distance": "3600", "duration": "900"}]},
+                }
+            raise AssertionError(f"unexpected endpoint: {url}")
+
+        evidence = AmapRouteIntelligenceTool(_provider(fake_http_get)).route(
+            PlaceReference("成都宽窄巷子", "成都"),
+            PlaceReference("成都锦里古街", "成都"),
+            "driving",
+        )
+
+        self.assertTrue(evidence.available)
+        self.assertEqual(evidence.origin.name, "宽窄巷子")
+
+    def test_reuses_place_resolution_when_route_mode_changes(self) -> None:
+        place_calls: list[str] = []
+
+        def fake_http_get(url: str, params: dict[str, str]):
+            if url.endswith("/v3/place/text"):
+                place_calls.append(params["keywords"])
+                return {
+                    "status": "1",
+                    "pois": [{"name": params["keywords"], "address": "地址", "location": "1,1", "adcode": "1"}],
+                }
+            if url.endswith("/v3/direction/transit/integrated"):
+                return {"status": "1", "route": {"transits": []}}
+            if url.endswith("/v3/direction/driving"):
+                return {"status": "1", "route": {"paths": [{"distance": "1000", "duration": "600"}]}}
+            raise AssertionError(f"unexpected endpoint: {url}")
+
+        tool = AmapRouteIntelligenceTool(_provider(fake_http_get), max_route_queries=2)
+        origin = PlaceReference("景点甲", "成都")
+        destination = PlaceReference("景点乙", "成都")
+
+        tool.route(origin, destination, "transit")
+        tool.route(origin, destination, "driving")
+
+        self.assertEqual(place_calls, ["景点甲", "景点乙"])
+
     def test_no_route_and_budget_exhaustion_are_honest_gaps(self) -> None:
         def fake_http_get(url: str, params: dict[str, str]):
             if url.endswith("/v3/place/text"):

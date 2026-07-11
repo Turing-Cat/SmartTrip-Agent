@@ -23,6 +23,7 @@ class AmapRouteIntelligenceTool:
         self._max_route_queries = max_route_queries
         self._queries_used = 0
         self._cache: dict[tuple[PlaceReference, PlaceReference, RouteMode], RouteEvidence] = {}
+        self._place_cache: dict[PlaceReference, ResolvedPlace | str] = {}
 
     @property
     def queries_used(self) -> int:
@@ -104,6 +105,8 @@ class AmapRouteIntelligenceTool:
         )
 
     def _resolve(self, reference: PlaceReference) -> ResolvedPlace | str:
+        if reference in self._place_cache:
+            return self._place_cache[reference]
         response = self._amap_provider._get(
             "/v3/place/text",
             {
@@ -125,10 +128,22 @@ class AmapRouteIntelligenceTool:
                 if candidate is not None:
                     candidates.append(candidate)
         if not candidates:
-            return f"未能解析地点：{reference.name}（{reference.context}）。"
-        if len(candidates) > 1:
-            return f"地点匹配存在歧义：{reference.name}（{reference.context}）。"
-        return candidates[0]
+            result: ResolvedPlace | str = f"未能解析地点：{reference.name}（{reference.context}）。"
+        else:
+            exact_matches = tuple(
+                candidate
+                for candidate in candidates
+                if _normalized_place_name(candidate.name, reference.context)
+                == _normalized_place_name(reference.name, reference.context)
+            )
+            if len(exact_matches) == 1:
+                result = exact_matches[0]
+            elif len(candidates) > 1:
+                result = f"地点匹配存在歧义：{reference.name}（{reference.context}）。"
+            else:
+                result = candidates[0]
+        self._place_cache[reference] = result
+        return result
 
     def _remember(
         self,
@@ -149,6 +164,17 @@ def _resolved_place_from_poi(data: dict[object, object]) -> ResolvedPlace | None
         location=location,
         adcode=_string_field(data, "adcode"),
     )
+
+
+def _normalized_place_name(name: str, context: str) -> str:
+    normalized = "".join(name.split())
+    context_names = tuple(
+        dict.fromkeys(("".join(context.split()), "".join(context.split()).removesuffix("市")))
+    )
+    for context_name in context_names:
+        if context_name and normalized.startswith(context_name):
+            return normalized[len(context_name):]
+    return normalized
 
 
 def _route_path(mode: RouteMode) -> str:

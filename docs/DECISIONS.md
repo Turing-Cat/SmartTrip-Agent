@@ -1,18 +1,26 @@
 # Decisions
 
+## 2026-07-11: Repair One Structurally Invalid Model Plan Before Failing
+
+Decision: When DeepSeek returns content that is valid JSON but cannot be converted into the project's `StructuredTravelPlan`, `DeepSeekPlanningProvider` makes exactly one additional structure-repair request using that candidate as input. The repaired result must still parse into the same strict dataclasses and then pass the ordinary LangGraph checks. A second invalid result remains a 502 provider error; network, configuration, and timeout errors do not enter this repair path or fall back to Demo data.
+
+Reasoning: `response_format: json_object` ensures JSON syntax more reliably than it ensures the nested travel-plan contract. Real responses followed an earlier example by placing budget metadata inside the only Stay Segment, while the parser expected it at the top level; a repair response also used a single Stay Segment object instead of an array. Rejecting every equivalent shape immediately made the real product brittle; accepting it without normalization and revalidation would make later budget, weather, and route checks unreliable. The Provider now normalizes these unambiguous single-segment forms first, and keeps one bounded repair only for remaining structural drift.
+
+Lesson: JSON validity and domain-schema validity are different guarantees. Let the model correct a small external-format drift once, but let project-owned parsing and checks remain the final authority.
+
 ## 2026-07-11: Render Maps From Reviewed Server Evidence
 
-Decision: The Planning API returns a dedicated Map Presentation with display-safe, day-ordered resolved places and overlay type. The browser may load Amap JavaScript using a separate `VITE_AMAP_MAP_KEY`, but it never calls Amap place search or routing. Missing configuration or map failure degrades only the visualization.
+Decision: The Planning API returns a dedicated Map Presentation with display-safe, day-ordered resolved places and overlay type. The browser loads Amap JavaScript using a separately built public browser Key, configures a same-origin `serviceHost`, and lets FastAPI append `AMAP_JS_SECURITY_CODE` through a restricted `/_AMapService` proxy. It never calls Amap place search or route planning. Missing configuration or map failure degrades only the visualization.
 
-Reasoning: Repeating provider calls in the browser would spend duplicate quota and could render a route different from the one reviewed by the Agent. Separating the browser key from `AMAP_KEY` preserves the server credential boundary while allowing an operator-controlled interactive map.
+Reasoning: Repeating provider calls in the browser would spend duplicate quota and could render a route different from the one reviewed by the Agent. Separating the public browser Key from `AMAP_KEY`, while retaining the paired JS security code on the server, preserves both provider boundaries and supports current Amap JS API authentication.
 
 Lesson: Maps are persuasive, so their evidence boundary needs to be stricter than a decorative visualization. The textual itinerary remains authoritative when map data is incomplete.
 
 ## 2026-07-11: Review Route Burden With Time Evidence, Not Fixed Distance
 
-Decision: LangGraph now reviews selected consecutive core activities with the Route Intelligence Tool after candidate generation. More than two hours is a Route Burden Advisory; more than four hours or missing evidence for a critical leg enters the existing revision loop. Meals, arrivals, hotel/rest, luggage, and return activities are excluded. Natural-scenery legs ask transit first, then may use a clearly labeled driving-time assumption.
+Decision: LangGraph reviews at most two consecutive activity legs whose names or rationales contain explicit long-distance signals such as cross-region travel, one-way distance, kilometers, journey duration, or a same-day return. More than two hours is a Route Burden Advisory and verified travel over four hours enters the revision loop. Missing or ambiguous route evidence, including query-budget exhaustion, is advisory rather than failed. Meals, ordinary urban legs, arrivals, hotel/rest, luggage, and return activities are excluded. Natural-scenery legs ask transit first, then may use a clearly labeled driving-time assumption.
 
-Reasoning: Raw kilometers cannot distinguish a scenic experience from an accidental cross-region jump. Travel time is closer to the daily feasibility question, while a route fact still must not promise taxi supply, charter availability, or fares.
+Reasoning: Raw kilometers cannot distinguish a scenic experience from an accidental cross-region jump, but querying every adjacent city attraction makes ordinary POI ambiguity consume the whole route budget and incorrectly fail the plan. Travel time is closer to the daily feasibility question, while absent provider evidence is uncertainty rather than proof of an unreasonable route.
 
 Lesson: Replacing a simple rule does not mean removing guardrails. Keep an explicit evidence threshold and present long-but-feasible trade-offs as choices rather than automatic failures.
 
@@ -58,15 +66,15 @@ Lesson: A route visualization should share the coordinate system and provider id
 
 ## 2026-07-11: Collect Weather Deterministically Before Model Route Tools
 
-Decision: LangGraph will always collect available Amap forecast data after normalizing the Travel Anchor and Travel Date Range and before candidate generation. The model cannot skip weather collection. Route lookup remains model-initiated because the relevant place pairs emerge only after a candidate itinerary exists.
+Decision: LangGraph will always collect available Amap forecast data after normalizing the Travel Anchor and Travel Date Range and before candidate generation. The model cannot skip weather collection. Route lookup remains post-generation because the relevant place pairs and their long-distance signals emerge only after a candidate itinerary exists.
 
-Reasoning: Weather lookup inputs are already known from the requirement, so delegating whether to query them to the model would add cost and allow accidental omission. Route inputs are discovered during planning and need semantic selection. Keeping those triggers separate makes forecast coverage reliable while preserving Agent tool use where it adds judgment.
+Reasoning: Weather lookup inputs are already known from the requirement, so delegating whether to query them to the model would add cost and allow accidental omission. Route inputs are discovered during planning and need semantic selection. Keeping those triggers separate makes forecast coverage reliable while reserving route calls for explicit long-distance legs.
 
 Lesson: Tool ownership should follow when its inputs become knowable. Fixed facts belong in deterministic collection; emergent questions belong in the Agent loop.
 
 ## 2026-07-11: Use Amap Route Tools With Model Review and Structural Guardrails
 
-Decision: Replace the fixed 15-kilometer Distance Check with an Agent-callable Route Intelligence Tool backed by Amap route planning. The Tool returns structured route facts without judging them; the planning model uses those facts to revise routes and explain long but meaningful travel, while deterministic code retains only structural invariants and honest data-gap handling. Provider-wide failures remain service errors, critical route gaps use the revision and risky-candidate path, and non-critical gaps remain advisory. Tool calls, mode comparisons, POI identifiers, and raw routes stay internal; users see only material long-route guidance.
+Decision: Replace the fixed 15-kilometer Distance Check with a Route Intelligence Tool backed by Amap route planning. The Tool returns structured route facts without judging them; the workflow selects a bounded set of explicit long-distance legs and the planning model receives verified over-four-hour failures during revision. Provider-wide failures remain service errors, while missing or ambiguous route evidence remains advisory. Tool calls, mode comparisons, POI identifiers, and raw routes stay internal; users see only material long-route guidance.
 
 Reasoning: Fixed distance cannot distinguish a scenic loop from an accidental cross-city jump, while a model without real route evidence can invent travel feasibility. Letting the same model declare an unsupported route passed would also erase the project's generation/check boundary. The hybrid keeps semantic travel judgment flexible, grounds it in provider facts, and reserves hard failures for structural contradictions rather than arbitrary kilometer limits.
 

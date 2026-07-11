@@ -9,11 +9,10 @@ from typing import Any, Literal, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from smarttrip_agent.activity_filters import is_non_poi_activity_name, is_searchable_activity
+from smarttrip_agent.activity_filters import is_searchable_activity
 from smarttrip_agent.models import (
     CheckResult,
     CostEstimate,
-    DistanceEstimate,
     Activity,
     PlaceReference,
     RouteEvidence,
@@ -103,10 +102,11 @@ def run_planning_workflow(
         )
     except Exception as exc:
         logger.error(
-            "agent.run.failed destination=%s elapsed_ms=%d error_type=%s",
+            "agent.run.failed destination=%s elapsed_ms=%d error_type=%s reason=%s",
             requirement.destination,
             (perf_counter() - started_at) * 1000,
             type(exc).__name__,
+            exc,
         )
         raise
     return final_state["result"]
@@ -115,15 +115,15 @@ def run_planning_workflow(
 @lru_cache(maxsize=1)
 def build_planning_graph() -> Any:
     graph = StateGraph(PlanningWorkflowState)
-    graph.add_node("normalize_requirement", _normalize_requirement_node)
-    graph.add_node("collect_weather", _collect_weather_node)
-    graph.add_node("generate_plan", _generate_plan_node)
-    graph.add_node("run_budget_checks", _run_budget_checks_node)
-    graph.add_node("collect_travel_data", _collect_travel_data_node)
-    graph.add_node("run_travel_data_checks", _run_travel_data_checks_node)
-    graph.add_node("review_routes", _review_routes_node)
-    graph.add_node("revise_plan", _revise_plan_node)
-    graph.add_node("finalize", _finalize_node)
+    graph.add_node("normalize_requirement", _timed_node("normalize_requirement", _normalize_requirement_node))
+    graph.add_node("collect_weather", _timed_node("collect_weather", _collect_weather_node))
+    graph.add_node("generate_plan", _timed_node("generate_plan", _generate_plan_node))
+    graph.add_node("run_budget_checks", _timed_node("run_budget_checks", _run_budget_checks_node))
+    graph.add_node("collect_travel_data", _timed_node("collect_travel_data", _collect_travel_data_node))
+    graph.add_node("run_travel_data_checks", _timed_node("run_travel_data_checks", _run_travel_data_checks_node))
+    graph.add_node("review_routes", _timed_node("review_routes", _review_routes_node))
+    graph.add_node("revise_plan", _timed_node("revise_plan", _revise_plan_node))
+    graph.add_node("finalize", _timed_node("finalize", _finalize_node))
 
     graph.add_edge(START, "normalize_requirement")
     graph.add_edge("normalize_requirement", "collect_weather")
@@ -150,6 +150,20 @@ def build_planning_graph() -> Any:
     graph.add_edge("revise_plan", "run_budget_checks")
     graph.add_edge("finalize", END)
     return graph.compile()
+
+
+def _timed_node(name: str, node):
+    def wrapped(state: PlanningWorkflowState) -> PlanningWorkflowState:
+        started_at = perf_counter()
+        try:
+            return node(state)
+        finally:
+            logger.info(
+                "agent.stage.completed stage=%s elapsed_ms=%d",
+                name,
+                (perf_counter() - started_at) * 1000,
+            )
+    return wrapped
 
 
 def _normalize_requirement_node(
@@ -244,6 +258,7 @@ def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowS
         "agent.travel_data.collected city=%s activity_pois=%s restaurant_pois=%s distances=%s",
         travel_data.city,
         len(travel_data.activity_pois),
+        len(travel_data.restaurant_pois),
         len(travel_data.distance_estimates),
     )
     return {"travel_data": travel_data}
@@ -748,35 +763,6 @@ def _run_date_matched_weather_check(
     )
 
 
-def _run_distance_check(
-    estimates: tuple[DistanceEstimate, ...],
-) -> CheckResult:
-    estimates = tuple(
-        estimate
-        for estimate in estimates
-        if not _has_non_poi_distance_endpoint(estimate)
-    )
-    unreasonable = tuple(
-        estimate for estimate in estimates if estimate.meters > 15000
-    )
-    if unreasonable:
-        details = "；".join(
-            f"{estimate.origin} 到 {estimate.destination} 约 {estimate.meters // 1000} 公里"
-            for estimate in unreasonable
-        )
-        return CheckResult(
-            name="距离",
-            status="failed",
-            message=f"行程移动距离过大：{details}，需要减少跨城或跨区移动。",
-        )
-    longest = max((estimate.meters for estimate in estimates), default=0)
-    return CheckResult(
-        name="距离",
-        status="passed",
-        message=f"活动间最远约 {longest // 1000} 公里，未发现明显不合理移动。",
-    )
-
-
 def _run_route_review(
     plan: StructuredTravelPlan,
     requirement: TravelRequirement,
@@ -784,6 +770,57 @@ def _run_route_review(
 ) -> CheckResult | None:
     advisories: list[str] = []
     failures: list[str] = []
+    route_legs = _route_review_legs(plan)
+    logger.info("agent.routes.selected legs=%s", len(route_legs))
+    for origin, destination in route_legs:
+        mode = "transit" if "自然风景" in {origin.kind, destination.kind} else "driving"
+        evidence = route_tool.route(
+            PlaceReference(origin.name, requirement.destination),
+            PlaceReference(destination.name, requirement.destination),
+            mode,
+        )
+        if not evidence.available and mode == "transit":
+            evidence = route_tool.route(
+                PlaceReference(origin.name, requirement.destination),
+                PlaceReference(destination.name, requirement.destination),
+                "driving",
+            )
+        label = f"{origin.name}到{destination.name}"
+        if not evidence.available:
+            advisories.append(f"{label}缺少路线证据：{evidence.data_gap}")
+        elif evidence.duration_seconds is not None:
+            hours = evidence.duration_seconds / 3600
+            if hours > 4:
+                failures.append(f"{label}预计车程约{hours:.1f}小时")
+            elif hours > 2:
+                assumption = "（驾车时间假设）" if evidence.mode == "driving" else ""
+                advisories.append(f"{label}预计车程约{hours:.1f}小时{assumption}，可能压缩体验时间")
+    if failures:
+        return CheckResult("路线", "failed", "；".join(failures) + "，需要重排或预留更多时间。")
+    if advisories:
+        return CheckResult("路线", "advisory", "；".join(advisories) + "。")
+    return None
+
+
+_MAX_ROUTE_REVIEW_LEGS = 2
+_ROUTE_REVIEW_SIGNALS = (
+    "跨城",
+    "跨区",
+    "远郊",
+    "市外",
+    "当天往返",
+    "一日游",
+    "单程",
+    "公里",
+    "车程",
+    "长途",
+)
+
+
+def _route_review_legs(
+    plan: StructuredTravelPlan,
+) -> tuple[tuple[Activity, Activity], ...]:
+    legs: list[tuple[Activity, Activity]] = []
     for day in plan.current_segment.days:
         activities = tuple(
             block.main_activity
@@ -792,33 +829,18 @@ def _run_route_review(
             and block.main_activity.kind != "美食"
         )
         for origin, destination in zip(activities, activities[1:]):
-            mode = "transit" if "自然风景" in {origin.kind, destination.kind} else "driving"
-            evidence = route_tool.route(
-                PlaceReference(origin.name, requirement.destination),
-                PlaceReference(destination.name, requirement.destination),
-                mode,
-            )
-            if not evidence.available and mode == "transit":
-                evidence = route_tool.route(
-                    PlaceReference(origin.name, requirement.destination),
-                    PlaceReference(destination.name, requirement.destination),
-                    "driving",
-                )
-            label = f"{origin.name}到{destination.name}"
-            if not evidence.available:
-                failures.append(f"{label}缺少路线证据：{evidence.data_gap}")
-            elif evidence.duration_seconds is not None:
-                hours = evidence.duration_seconds / 3600
-                if hours > 4:
-                    failures.append(f"{label}预计车程约{hours:.1f}小时")
-                elif hours > 2:
-                    assumption = "（驾车时间假设）" if evidence.mode == "driving" else ""
-                    advisories.append(f"{label}预计车程约{hours:.1f}小时{assumption}，可能压缩体验时间")
-    if failures:
-        return CheckResult("路线", "failed", "；".join(failures) + "，需要重排或补充地点信息。")
-    if advisories:
-        return CheckResult("路线", "advisory", "；".join(advisories) + "。")
-    return None
+            if _is_route_review_leg(origin, destination):
+                legs.append((origin, destination))
+                if len(legs) >= _MAX_ROUTE_REVIEW_LEGS:
+                    return tuple(legs)
+    return tuple(legs)
+
+
+def _is_route_review_leg(origin: Activity, destination: Activity) -> bool:
+    text = " ".join(
+        (origin.name, origin.rationale, destination.name, destination.rationale)
+    )
+    return any(signal in text for signal in _ROUTE_REVIEW_SIGNALS)
 
 
 def _run_opening_hours_checks(travel_data: TravelDataBundle) -> tuple[CheckResult, ...]:
@@ -914,13 +936,6 @@ def _weather_coverage_message(forecasts: tuple[WeatherForecast, ...]) -> str:
     return f"高德天气已覆盖 {dates}，发布时间 {report_time}"
 
 
-def _has_non_poi_distance_endpoint(estimate: DistanceEstimate) -> bool:
-    return (
-        is_non_poi_activity_name(estimate.origin)
-        or is_non_poi_activity_name(estimate.destination)
-    )
-
-
 def _is_outdoor_activity(activity: Activity) -> bool:
     name = activity.name
     kind = activity.kind
@@ -984,8 +999,6 @@ def _manual_adjustment_suggestions(
         suggestions.append("预算: 提高预算、减少天数/人数、降低住宿档次或减少付费活动。")
     if "天气" in failure_names:
         suggestions.append("天气: 将户外活动替换为博物馆、商场、室内展馆等低暴露安排。")
-    if "距离" in failure_names:
-        suggestions.append("距离: 减少跨区移动，按同一区域重排每天活动。")
     if "路线" in failure_names:
         suggestions.append("路线: 减少同日跨区活动，补充明确地点后重新生成，或为远距离体验预留整天。")
     if "营业时间" in failure_names:

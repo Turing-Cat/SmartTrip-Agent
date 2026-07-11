@@ -19,7 +19,10 @@ type AmapApi = {
 }
 
 declare global {
-  interface Window { AMap?: AmapApi }
+  interface Window {
+    AMap?: AmapApi
+    _AMapSecurityConfig?: { serviceHost: string }
+  }
 }
 
 const mapKey = import.meta.env.VITE_AMAP_MAP_KEY as string | undefined
@@ -63,6 +66,9 @@ export function ItineraryMap({ presentation, selectedDay }: ItineraryMapProps) {
 
 function loadAmap(key: string): Promise<AmapApi> {
   if (window.AMap) return Promise.resolve(window.AMap)
+  window._AMapSecurityConfig = {
+    serviceHost: `${window.location.origin}/_AMapService`,
+  }
   return new Promise((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>('script[data-amap-sdk]')
     if (existing) { existing.addEventListener('load', () => window.AMap ? resolve(window.AMap) : reject()); existing.addEventListener('error', reject); return }

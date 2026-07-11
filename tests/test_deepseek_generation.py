@@ -210,6 +210,110 @@ class DeepSeekGenerationTests(unittest.TestCase):
             "抵达武汉，入住酒店",
         )
 
+    def test_deepseek_provider_accepts_single_object_stay_segment(self):
+        calls: list[dict[str, object]] = []
+        plan_json = {
+            "stay_segments": {
+                "travel_anchor": "成都",
+                "lodging_base": "春熙路周边",
+            },
+            "budget_estimate": "约 5200-5900 元",
+            "cost_estimate": {
+                "categories": [
+                    {"category": "住宿", "low": 2200, "high": 2500},
+                    {"category": "餐饮", "low": 1200, "high": 1400},
+                    {"category": "门票活动", "low": 600, "high": 700},
+                    {"category": "市内交通", "low": 400, "high": 500},
+                    {"category": "杂项缓冲", "low": 800, "high": 800},
+                ]
+            },
+            "days": [
+                {
+                    "number": 1,
+                    "theme": "美食与历史",
+                    "time_blocks": [
+                        {
+                            "name": "上午",
+                            "main_activity": {
+                                "name": "宽窄巷子",
+                                "kind": "历史文化",
+                                "rationale": "适合轻松了解老成都街区。",
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            calls.append(payload)
+            return {
+                "choices": [
+                    {"message": {"content": json.dumps(plan_json, ensure_ascii=False)}}
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(api_key="test-key", http_post=fake_http_post)
+
+        plan = provider.create_plan(chengdu_demo_requirement())
+
+        self.assertEqual(plan.current_segment.travel_anchor, "成都")
+        self.assertEqual(plan.current_segment.days[0].theme, "美食与历史")
+        self.assertEqual(len(calls), 1)
+
+    def test_deepseek_provider_accepts_segment_scoped_plan_metadata(self):
+        calls: list[dict[str, object]] = []
+        plan_json = {
+            "stay_segments": [
+                {
+                    "travel_anchor": "成都",
+                    "lodging_base": "春熙路周边",
+                    "budget_estimate": "约 5200-5900 元",
+                    "cost_estimate": {
+                        "categories": [
+                            {"category": "住宿", "low": 2200, "high": 2500},
+                            {"category": "餐饮", "low": 1200, "high": 1400},
+                            {"category": "门票活动", "low": 600, "high": 700},
+                            {"category": "市内交通", "low": 400, "high": 500},
+                            {"category": "杂项缓冲", "low": 800, "high": 800},
+                        ]
+                    },
+                    "days": [
+                        {
+                            "number": 1,
+                            "theme": "美食与历史",
+                            "time_blocks": [
+                                {
+                                    "name": "上午",
+                                    "main_activity": {
+                                        "name": "宽窄巷子",
+                                        "kind": "历史文化",
+                                        "rationale": "适合轻松了解老成都街区。",
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            calls.append(payload)
+            return {
+                "choices": [
+                    {"message": {"content": json.dumps(plan_json, ensure_ascii=False)}}
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(api_key="test-key", http_post=fake_http_post)
+
+        plan = provider.create_plan(chengdu_demo_requirement())
+
+        self.assertEqual(plan.budget_estimate, "约 5200-5900 元")
+        self.assertEqual(plan.cost_estimate.total_high, 5900)
+        self.assertEqual(len(calls), 1)
+
     def test_deepseek_provider_accepts_text_time_blocks(self):
         def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
             plan_json = {
@@ -269,6 +373,67 @@ class DeepSeekGenerationTests(unittest.TestCase):
             plan.current_segment.days[0].time_blocks[0].main_activity.kind,
             "本地体验",
         )
+
+    def test_deepseek_provider_repairs_a_structurally_invalid_plan_once(self):
+        calls: list[dict[str, object]] = []
+        invalid_plan = {
+            "destination": "成都",
+            "lodging_area": "春熙路周边",
+            "budget_estimate": "约 5200-5900 元",
+            "cost_estimate": {
+                "categories": [
+                    {"category": "住宿", "low": 2200, "high": 2500},
+                    {"category": "餐饮", "low": 1200, "high": 1400},
+                    {"category": "门票活动", "low": 600, "high": 700},
+                    {"category": "市内交通", "low": 400, "high": 500},
+                    {"category": "杂项缓冲", "low": 800, "high": 800},
+                ]
+            },
+            "days": [
+                {
+                    "number": 1,
+                    "theme": "美食与历史",
+                    "time_blocks": [
+                        [
+                            {
+                                "name": "上午",
+                                "main_activity": {
+                                    "name": "宽窄巷子",
+                                    "kind": "历史文化",
+                                    "rationale": "适合轻松了解老成都街区。",
+                                },
+                            }
+                        ]
+                    ],
+                }
+            ],
+        }
+        repaired_plan = {
+            **invalid_plan,
+            "days": [
+                {
+                    **invalid_plan["days"][0],
+                    "time_blocks": invalid_plan["days"][0]["time_blocks"][0],
+                }
+            ],
+        }
+
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            calls.append(payload)
+            content = invalid_plan if len(calls) == 1 else repaired_plan
+            return {
+                "choices": [
+                    {"message": {"content": json.dumps(content, ensure_ascii=False)}}
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(api_key="test-key", http_post=fake_http_post)
+
+        plan = provider.create_plan(chengdu_demo_requirement())
+
+        self.assertEqual(plan.current_segment.days[0].time_blocks[0].name, "上午")
+        self.assertEqual(len(calls), 2)
+        self.assertIn("修复", calls[1]["messages"][0]["content"])
 
     def test_cli_deepseek_provider_without_key_fails_without_traceback(self):
         env = os.environ.copy()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from time import perf_counter
 import os
 import urllib.error
 import urllib.request
@@ -498,13 +499,30 @@ class DeepSeekPlanningProvider:
     ) -> StructuredTravelPlan:
         content = self._post_chat_messages(messages, max_tokens=4000)
         try:
-            plan_data = json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise DeepSeekGenerationError(
-                "DeepSeek returned non-JSON plan content."
-            ) from exc
-
-        return _structured_plan_from_dict(plan_data)
+            return _plan_from_json_content(content)
+        except DeepSeekGenerationError as initial_error:
+            logger.warning(
+                "agent.provider.deepseek.plan_repair_started reason=%s shape=%s",
+                initial_error,
+                _plan_shape_summary(content),
+            )
+            repaired_content = self._post_chat_messages(
+                _build_plan_repair_messages(content),
+                max_tokens=4000,
+            )
+            try:
+                return _plan_from_json_content(repaired_content)
+            except DeepSeekGenerationError as repair_error:
+                logger.error(
+                    "agent.provider.deepseek.plan_repair_failed initial_reason=%s initial_shape=%s repair_reason=%s repair_shape=%s",
+                    initial_error,
+                    _plan_shape_summary(content),
+                    repair_error,
+                    _plan_shape_summary(repaired_content),
+                )
+                raise DeepSeekGenerationError(
+                    "DeepSeek returned a plan whose structure could not be verified."
+                ) from repair_error
 
     def _post_chat_messages(
         self,
@@ -529,6 +547,7 @@ class DeepSeekPlanningProvider:
             len(messages),
             max_tokens,
         )
+        started_at = perf_counter()
         response = self._http_post(
             f"{self._base_url}/chat/completions",
             headers,
@@ -536,8 +555,9 @@ class DeepSeekPlanningProvider:
         )
         content = _extract_message_content(response)
         logger.info(
-            "agent.provider.deepseek.response_received content_chars=%s",
+            "agent.provider.deepseek.response_received content_chars=%s elapsed_ms=%d",
             len(content),
+            (perf_counter() - started_at) * 1000,
         )
         return content
 
@@ -560,7 +580,6 @@ def _build_messages(
                 "time_blocks 必须包含上午、下午、晚上，每项包含 name、main_activity、可选 meal_suggestion。"
                 "main_activity 包含 name、kind、rationale。"
                 "示例 json: {"
-                '"stay_segments":[{"travel_anchor":"成都","lodging_base":"春熙路周边",'
                 '"budget_estimate":"约 5200-5900 元",'
                 '"cost_estimate":{"categories":['
                 '{"category":"住宿","low":2200,"high":2500},'
@@ -569,6 +588,7 @@ def _build_messages(
                 '{"category":"市内交通","low":400,"high":500},'
                 '{"category":"杂项缓冲","low":800,"high":800}'
                 "]},"
+                '"stay_segments":[{"travel_anchor":"成都","lodging_base":"春熙路周边",'
                 '"days":[{"number":1,"theme":"美食与历史",'
                 '"time_blocks":[{"name":"上午","main_activity":{'
                 '"name":"宽窄巷子","kind":"历史文化","rationale":"适合了解城市文化。"}}]}]}]}'
@@ -607,6 +627,27 @@ def _build_preference_messages(preferences: tuple[str, ...]) -> list[dict[str, s
         {
             "role": "user",
             "content": f"用户偏好原文：{'；'.join(preferences)}",
+        },
+    ]
+
+
+def _build_plan_repair_messages(content: str) -> list[dict[str, str]]:
+    return [
+        {
+            "role": "system",
+            "content": (
+                "你是旅行计划 JSON 结构修复器。必须只输出修复后的完整 json，"
+                "不要输出 Markdown、解释或代码围栏。保留原计划的目的地、预算、"
+                "费用分类和活动含义。JSON 必须包含 stay_segments、budget_estimate、"
+                "cost_estimate；stay_segments 必须是只包含一个对象的数组，例如 "
+                '[{"travel_anchor":"成都","lodging_base":"春熙路周边","days":[]}];days 中每项的 '
+                "time_blocks 必须是平铺数组，每个元素必须包含 name 和 main_activity。"
+                "main_activity 必须包含 name、kind、rationale。"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"请修复下面这个候选旅行计划的 JSON 结构：\n{content}",
         },
     ]
 
@@ -671,6 +712,35 @@ def _extract_message_content(response: object) -> str:
     return content
 
 
+def _plan_from_json_content(content: str) -> StructuredTravelPlan:
+    try:
+        plan_data = json.loads(content)
+    except json.JSONDecodeError as exc:
+        raise DeepSeekGenerationError(
+            "DeepSeek returned non-JSON plan content."
+        ) from exc
+    return _structured_plan_from_dict(plan_data)
+
+
+def _plan_shape_summary(content: str) -> str:
+    """Return structural diagnostics without logging model text or traveler data."""
+    try:
+        plan_data = json.loads(content)
+    except json.JSONDecodeError:
+        return "root=non_json"
+    if not isinstance(plan_data, dict):
+        return f"root={type(plan_data).__name__}"
+
+    keys = ",".join(sorted(str(key) for key in plan_data))
+    stay_segments = plan_data.get("stay_segments")
+    days = plan_data.get("days")
+    cost_estimate = plan_data.get("cost_estimate")
+    return (
+        f"keys={keys} stay_segments={type(stay_segments).__name__} "
+        f"days={type(days).__name__} cost_estimate={type(cost_estimate).__name__}"
+    )
+
+
 def _preference_tags_from_dict(
     data: object,
     fallback_preferences: tuple[str, ...],
@@ -691,13 +761,41 @@ def _structured_plan_from_dict(plan_data: object) -> StructuredTravelPlan:
         raise DeepSeekGenerationError("DeepSeek plan JSON must be an object.")
 
     try:
+        budget_estimate = _plan_metadata_value(plan_data, "budget_estimate")
+        if budget_estimate is _MISSING:
+            raise KeyError("budget_estimate")
         return StructuredTravelPlan(
             stay_segments=_stay_segments_from_dict(plan_data),
-            budget_estimate=str(plan_data["budget_estimate"]),
-            cost_estimate=_cost_estimate_from_dict(plan_data.get("cost_estimate")),
+            budget_estimate=str(budget_estimate),
+            cost_estimate=_cost_estimate_from_dict(
+                _plan_metadata_value(plan_data, "cost_estimate", default=None)
+            ),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise DeepSeekGenerationError("DeepSeek plan JSON is missing required fields.") from exc
+
+
+_MISSING = object()
+
+
+def _plan_metadata_value(
+    plan_data: dict[object, object],
+    field: str,
+    default: object = _MISSING,
+) -> object:
+    if field in plan_data:
+        return plan_data[field]
+
+    raw_segments = plan_data.get("stay_segments")
+    if isinstance(raw_segments, dict):
+        return raw_segments.get(field, default)
+    if (
+        isinstance(raw_segments, list)
+        and len(raw_segments) == 1
+        and isinstance(raw_segments[0], dict)
+    ):
+        return raw_segments[0].get(field, default)
+    return default
 
 
 def _stay_segments_from_dict(plan_data: dict[object, object]) -> tuple[StaySegment, ...]:
@@ -710,8 +808,14 @@ def _stay_segments_from_dict(plan_data: dict[object, object]) -> tuple[StaySegme
                 days=tuple(_travel_day_from_dict(day) for day in plan_data["days"]),
             ),
         )
+    if isinstance(raw_segments, dict):
+        segment_data = dict(raw_segments)
+        segment_data.setdefault("days", plan_data.get("days"))
+        return (_stay_segment_from_dict(segment_data),)
     if not isinstance(raw_segments, list):
-        raise DeepSeekGenerationError("stay_segments in DeepSeek plan JSON must be an array.")
+        raise DeepSeekGenerationError(
+            "stay_segments in DeepSeek plan JSON must be an array or object."
+        )
     return tuple(_stay_segment_from_dict(segment) for segment in raw_segments)
 
 

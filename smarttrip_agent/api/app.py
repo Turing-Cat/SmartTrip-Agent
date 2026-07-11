@@ -7,13 +7,18 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from smarttrip_agent.config import load_dotenv
+from smarttrip_agent.api.amap_proxy import (
+    AmapJsProxyError,
+    AmapJsProxyFetcher,
+    fetch_amap_js_resource,
+)
 from smarttrip_agent.logging_config import configure_uvicorn_logging, log_json
 from smarttrip_agent.api.presenters import planning_response_from_result
 from smarttrip_agent.api.schemas import (
@@ -56,6 +61,7 @@ def create_app(
     runtime_mode: RuntimeMode | None = None,
     workflow_runner: WorkflowRunner = run_planning_workflow,
     today_provider: Callable[[], date] = date.today,
+    amap_proxy_fetcher: AmapJsProxyFetcher = fetch_amap_js_resource,
 ) -> FastAPI:
     if os.environ.get("SMARTTRIP_SKIP_DOTENV") != "1":
         load_dotenv()
@@ -132,18 +138,33 @@ def create_app(
                 travel_data_provider=travel_data_provider,
             )
         except (DeepSeekConfigurationError, AmapConfigurationError) as exc:
+            logger.warning(
+                "api.request.failed code=configuration_error error_type=%s reason=%s",
+                type(exc).__name__,
+                exc,
+            )
             return _error_response(
                 status_code=503,
                 code="configuration_error",
                 message=_CONFIGURATION_MESSAGE,
             )
         except TimeoutError as exc:
+            logger.warning(
+                "api.request.failed code=timeout_error error_type=%s reason=%s",
+                type(exc).__name__,
+                exc,
+            )
             return _error_response(
                 status_code=504,
                 code="timeout_error",
                 message=_TIMEOUT_MESSAGE,
             )
         except (DeepSeekGenerationError, AmapDataError, DemoPlanningProviderError) as exc:
+            logger.warning(
+                "api.request.failed code=provider_error error_type=%s reason=%s",
+                type(exc).__name__,
+                exc,
+            )
             return _error_response(
                 status_code=502,
                 code="provider_error",
@@ -161,6 +182,26 @@ def create_app(
         )
         log_json(logger, "api.response.json", response.model_dump())
         return response
+
+    @app.get("/_AMapService/{proxy_path:path}", include_in_schema=False)
+    def amap_js_proxy(proxy_path: str, request: Request) -> Response:
+        security_code = os.environ.get("AMAP_JS_SECURITY_CODE", "").strip()
+        if not security_code:
+            logger.warning("api.amap_js_proxy.unavailable reason=configuration_missing")
+            return Response(status_code=503)
+        try:
+            return amap_proxy_fetcher(
+                proxy_path,
+                tuple(request.query_params.multi_items()),
+                security_code,
+            )
+        except AmapJsProxyError as exc:
+            logger.warning(
+                "api.amap_js_proxy.failed path=%s reason=%s",
+                proxy_path,
+                exc,
+            )
+            return Response(status_code=502)
 
     _mount_web_client(app)
     return app

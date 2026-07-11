@@ -147,6 +147,28 @@ def _travel_data(
 
 
 class TravelDataCheckTests(unittest.TestCase):
+    def test_travel_data_summary_log_includes_all_collection_counts(self):
+        provider = RevisingProvider(
+            first_plan=_plan(Activity("成都博物馆", "历史文化", "室内参观。")),
+            revised_plan=_plan(Activity("成都博物馆", "历史文化", "室内参观。")),
+        )
+        travel_data_provider = FixedTravelDataProvider(_travel_data())
+
+        with self.assertLogs("smarttrip_agent.workflow", level="INFO") as captured:
+            run_planning_workflow(
+                _requirement(),
+                provider=provider,
+                travel_data_provider=travel_data_provider,
+            )
+
+        self.assertTrue(
+            any(
+                "agent.travel_data.collected city=成都 activity_pois=0 restaurant_pois=0 distances=0"
+                in message
+                for message in captured.output
+            )
+        )
+
     def test_rainy_weather_revises_outdoor_activity_to_indoor_plan(self):
         provider = RevisingProvider(
             first_plan=_plan(

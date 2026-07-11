@@ -310,7 +310,15 @@ class AmapTravelDataProvider:
             logger.debug("agent.provider.amap.request path=%s attempt=%s", path, attempt + 1)
             if self._request_interval_seconds > 0:
                 self._sleeper(self._request_interval_seconds)
+            started_at = time.perf_counter()
             response = self._http_get(url, request_params)
+            elapsed_ms = (time.perf_counter() - started_at) * 1000
+            logger.info(
+                "agent.provider.amap.response path=%s attempt=%s elapsed_ms=%d",
+                path,
+                attempt + 1,
+                elapsed_ms,
+            )
             if response.get("status") == "1":
                 return response
 

@@ -16,7 +16,7 @@ That separation matters because the model should not certify its own work. The m
 The current runnable flow supports Chengdu, Shanghai, and intentionally difficult demo scenarios, plus two planning providers:
 
 - `DemoPlanningProvider` returns fixed structured plans for tests and local demos without credentials.
-- `DeepSeekPlanningProvider` calls DeepSeek through its OpenAI-compatible chat completions API and parses the model's JSON into the same structured plan objects.
+- `DeepSeekPlanningProvider` calls DeepSeek through its OpenAI-compatible chat completions API and parses the model's JSON into the same structured plan objects. If a response is valid JSON but does not fit the plan contract, it gets one structure-only repair attempt before the usual checks; it never switches to Demo data.
 
 Free-text preferences are normalized into project preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化". When the active planning provider can interpret preferences, such as `DeepSeekPlanningProvider`, the workflow asks the model to map the user's natural wording to the supported tag list. Code still validates those tags and falls back to keyword rules when model interpretation fails. The workflow then inspects planned activities to see whether those tags are actually represented; weak preference coverage is shown as advisory instead of pretending the match is perfect.
 
@@ -40,7 +40,7 @@ The orchestration is now modeled as a LangGraph state graph. Each major workflow
 
 The first Web Planning Console now defaults to Real API Mode. A React form sends a Planning Request to `POST /api/plans`; FastAPI reads server-side `.env` configuration, validates the request, creates the existing DeepSeek and Amap Providers, runs the same Planning Workflow used by the CLI, and maps the result into a dedicated Planning Response. The response preserves the original preference text and the interpreted tags, then returns structured days and time blocks, lodging area, cost ranges, check summary, and server-rendered Markdown. The browser reads structured data as the main interface and downloads the Markdown unchanged. Demo Mode is an explicit developer setting only; a missing key, provider failure, or timeout becomes a clear API error rather than a hidden fixed itinerary. While a synchronous run is waiting, the page shows explanatory planning stages, but these are not claimed to be exact live LangGraph events.
 
-The backend and Agent now emit lifecycle logs for debugging. A planning run records its input summary, requirement normalization, plan generation, checks, optional Amap collection, revisions, final status, and elapsed failure path. The API records request acceptance, validation rejection, configuration/provider/timeout errors, and completion. Set `SMARTTRIP_LOG_LEVEL=DEBUG` when investigating provider behavior. Logs deliberately exclude credentials, authorization headers, full preference text, prompts, and raw provider responses.
+The backend and Agent now emit lifecycle logs for debugging. A planning run records its input summary, requirement normalization, plan generation, checks, optional Amap collection, revisions, final status, Agent-stage durations, and elapsed failure path. The API records request acceptance, validation rejection, configuration/provider/timeout errors, and completion. Set `SMARTTRIP_LOG_LEVEL=DEBUG` when investigating provider behavior. Logs deliberately exclude credentials, authorization headers, full preference text, prompts, and raw provider responses.
 
 ## Planning Scope
 
@@ -64,7 +64,7 @@ The Arrival Window limits how much can be planned after arrival on Day 1. The De
 
 The 30-day Near-Term Planning Horizon is not a promise of 30 days of accurate weather. The workflow will use seasonal suitability to help generate date-appropriate activities, but a deterministic Weather Check may judge only dates for which the active provider returns date-matched forecasts. Other dates remain advisory and tell the traveler to rerun planning closer to departure instead of treating current weather or seasonal knowledge as an actual forecast.
 
-Weather collection is a mandatory workflow-owned step rather than an optional model tool call. Once the Travel Anchor and Travel Date Range are normalized, LangGraph requests the available Amap forecast before candidate generation and gives both date-matched forecasts and coverage gaps to the model. Route lookup remains model-initiated because Route-Critical Legs do not exist until the candidate itinerary identifies its places.
+Weather collection is a mandatory workflow-owned step rather than an optional model tool call. Once the Travel Anchor and Travel Date Range are normalized, LangGraph requests the available Amap forecast before candidate generation and gives both date-matched forecasts and coverage gaps to the model. Route lookup remains post-generation because Route-Critical Legs do not exist until the candidate itinerary identifies its places and long-distance intent.
 
 ## Agreed Next Slice: Experience-Anchored Planning
 
@@ -72,19 +72,19 @@ This capability is also agreed but not implemented yet. A valid Travel Anchor ma
 
 This expands the current Web API boundary, which still accepts only a concrete base city. It is needed because real trips may be organized around a lake, mountain, scenic road, or cultural site rather than an administrative city. Distance logic must therefore understand the anchor, lodging base, and meaningful route before judging whether movement is unreasonable.
 
-The current implementation still flattens found POIs into one chain and fails any checked pair over 15 kilometers. The agreed replacement is a Daily Route Feasibility Check. It distinguishes ordinary Transfer Legs from Experience Movement such as scenic cycling, hiking, or driving a landscape route, then reasons about travel time, activity duration, route continuity, daily load, and return to the Lodging Base. A long but intentional experience is not automatically an unreasonable transfer.
+The previous implementation flattened found POIs into one chain and failed checked pairs over 15 kilometers. The replacement is a Daily Route Feasibility Check. It distinguishes ordinary Transfer Legs from Experience Movement such as scenic cycling, hiking, or driving a landscape route, then reasons about travel time, activity duration, route continuity, daily load, and return to the Lodging Base. A long but intentional experience is not automatically an unreasonable transfer.
 
 The traveler will not be required to select allowed local transport modes as structured input. Choosing a workable route remains part of planning rather than a prerequisite the traveler must solve first. The route check must still judge whether the resulting arrangement is credible; any transport limitation the traveler voluntarily includes in natural-language preferences remains a real constraint.
 
 Travel-time estimates primarily support internal checking; the user-facing itinerary remains organized by morning, afternoon, and evening and does not assign a fabricated duration to every activity. A long but feasible route produces a visible Route Burden Advisory, while only a route that cannot credibly fit the day or return to its Lodging Base becomes a blocking failure. Key long transfers may show an approximate travel time so the traveler understands the trade-off and can choose to spend longer at the main experience.
 
-The agreed implementation direction replaces the fixed 15-kilometer rule with an Agent-callable Route Intelligence Tool backed by Amap route planning. The Tool returns route facts such as resolved endpoints, distance, estimated travel time, mode, and data availability; it does not judge the itinerary. The model uses those facts to understand meaningful routes, revise implausible combinations, and write long-route guidance. Deterministic code keeps only structural guardrails, such as one Lodging Base per current Stay Segment and no passed route check when required route evidence is unavailable.
+The current implementation replaces the fixed 15-kilometer rule with a Route Intelligence Tool backed by Amap route planning. The Tool returns route facts such as resolved endpoints, distance, estimated travel time, mode, and data availability; it does not judge the itinerary. LangGraph selects a bounded set of long-distance candidates, and verified over-four-hour evidence can ask the model to revise an implausible combination. Deterministic code keeps structural guardrails such as one Lodging Base per current Stay Segment, while missing route evidence is shown honestly as advisory rather than passed or failed.
 
-The model calls this Tool selectively for Route-Critical Legs: connections between a Lodging Base and a remote anchor, between primary activities in different areas, or back to the base after a remote final activity. Meals, hotel rest, luggage handling, and ordinary movement inside one scenic area do not each require a route call. The Tool layer caches repeated origin/destination queries and enforces a configurable call budget; exhausting that budget creates an explicit data gap rather than silently treating unchecked routes as feasible.
+The workflow calls this Tool selectively for Route-Critical Legs whose activity text contains explicit long-distance intent. Meals, hotel rest, luggage handling, ordinary urban movement, and movement inside one scenic area do not each require a route call. The Tool layer caches repeated origin/destination queries and place resolution, and enforces a configurable call budget; exhausting that budget creates an advisory data gap rather than silently treating unchecked routes as feasible.
 
 The model supplies human-readable Place References with the current Travel Anchor or regional context; it never invents coordinates. The Tool resolves those references through Amap and continues only when the POI identity, address, coordinates, and administrative area form an unambiguous Resolved Place. Ambiguous or missing matches return a data gap that the model may refine with more context, but the Tool never silently trusts the first search result.
 
-Route failures use existing product states. A provider-wide outage, invalid key, or timeout remains a clear service error. A Route Evidence Gap on a Route-Critical Leg drives the normal revision loop and may finish as a strongly marked Risky Candidate Plan after the allowed attempts. Missing evidence for a non-critical connection remains advisory. No missing route result may be converted into a passed route check.
+Route failures use existing product states. A provider-wide outage, invalid key, or timeout remains a clear service error. A verified Route-Critical Leg over four hours drives the normal revision loop and may finish as a strongly marked Risky Candidate Plan after the allowed attempts. Missing or ambiguous evidence remains advisory. No missing route result may be converted into a passed route check.
 
 Route mode selection, POI identity, coordinates, provider calls, caching, retries, call budgets, and raw route alternatives remain Agent-internal. The Web Client shows no route detail for ordinary local movement. It exposes only a concise Route Burden Advisory when movement materially affects experience time, budget, or feasibility, including the approximate time assumption and any action the traveler should take.
 
@@ -114,21 +114,21 @@ In the Web Client, the Itinerary Map is a stable full-width result band below th
 
 ### 路线事实工具
 
-路线工具的工作是向高德询问事实：两个有上下文的地点能否被唯一解析、驾车或公交大约多远和多久、是否有可安全展示的路线几何。它不会自行说“这个行程合理”或“应该打车”，因为这些判断还需要结合当天活动、景观体验和回到住宿地的代价。
+路线工具的工作是向高德询问事实：两个有上下文的地点能否被唯一解析、驾车或公交大约多远和多久、是否有可安全展示的路线几何。它不会自行说“这个行程合理”或“应该打车”，因为这些判断还需要结合当天活动、景观体验和回到住宿地的代价。地点解析会优先使用唯一的上下文精确名称，并跨公交/驾车模式缓存结果，避免重复搜索同一地点。
 
-地点名不唯一、没有结果、没有路线或调用额度耗尽时，工具返回数据缺口，而不是选择第一个搜索结果。这样后续 Agent 可以修订地点描述或把风险诚实展示给用户，而不会拿错误地点生成看似精确的路线结论。
+地点名不唯一、没有结果、没有路线或调用额度耗尽时，工具返回数据缺口，而不是随意选择搜索结果。数据缺口只表示“没有足够证据”，默认展示为 advisory，不能反过来证明路线不合理。
 
 ### 路线审查
 
-LangGraph 在候选行程和外部地点数据出现后，才进行路线审查。它只关注连续的核心景点，不把餐饮、入住、行李、返程当作需要查询的路线。城市景点先使用驾车时间估计；自然景区优先检查公交可达性，缺失时才以驾车时间作为明确假设。
+LangGraph 在候选行程和外部地点数据出现后，才进行路线审查。它不查询每一对城市景点，只从活动名称与理由中选择最多两个带有“跨区、单程、公里、车程、当天往返”等明确长途信号的关键段。餐饮、入住、行李、返程和普通市区相邻活动不会消耗路线工具额度。城市关键段先使用驾车时间估计；自然景区优先检查公交可达性，缺失时才以驾车时间作为明确假设。
 
-路线时间较长但仍可接受时，结果是“路线负担提示”，让用户决定是否把更多时间留给这段体验；预计超过四小时或关键路线没有可靠证据时，才触发既有的修订循环。这样替代了过去“超过 15 公里就失败”的僵硬规则。
+路线时间较长但仍可接受时，结果是“路线负担提示”，让用户决定是否把更多时间留给这段体验；只有已取得路线证据且预计超过四小时，才触发既有的修订循环。地点歧义、无路线结果或工具额度耗尽保持 advisory。这样既替代了过去“超过 15 公里就失败”的僵硬规则，也避免把供应商数据缺口误判成行程失败。
 
 ### 行程地图
 
 地图是行程卡片的增强视图，不是第二个规划系统。后端把 Agent 已解析的地点按天和顺序整理成 Map Presentation，浏览器只渲染这些地点与安全的路线覆盖，不再次搜索 POI 或调用路线服务，因此不会产生与检查结果不一致的地图。
 
-服务器使用 `AMAP_KEY` 调用高德 Web Service；浏览器使用独立的 `VITE_AMAP_MAP_KEY` 加载高德 JavaScript API。浏览器 Key 可以受到域名限制，但仍不应替代服务器密钥。没有浏览器 Key、SDK 加载失败或部分地点无法解析时，地图只降级为地点清单和提示，永远不影响已生成的行程卡片。
+服务器使用 `AMAP_KEY` 调用高德 Web Service；浏览器使用独立的 `VITE_AMAP_MAP_KEY` 加载高德 JavaScript API。浏览器 Key 可以受到域名限制，但仍不应替代服务器密钥。与浏览器 Key 配对的 `AMAP_JS_SECURITY_CODE` 只保存在后端环境中，前端在加载 SDK 前把 `serviceHost` 指向 FastAPI 的同源 `/_AMapService` 代理。没有浏览器 Key、安全码、SDK 或已解析地点时，地图只降级为地点清单和提示，永远不影响已生成的行程卡片。
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 

@@ -8,7 +8,7 @@ Read the code in this order:
 
 2. `smarttrip_agent/providers.py`
 
-   Owns plan generation. `DemoPlanningProvider` is the fake provider for deterministic local runs. `DeepSeekPlanningProvider` is the real API-backed provider and converts model JSON into a one-segment `StructuredTravelPlan`; it continues to accept the older single-city JSON shape during the migration. It can also interpret free-text preferences into supported project tags before generation. This is also where common LLM JSON shape drift is normalized, such as `time_blocks` arriving as a named object or text list instead of the preferred object array.
+   Owns plan generation. `DemoPlanningProvider` is the fake provider for deterministic local runs. `DeepSeekPlanningProvider` is the real API-backed provider and converts model JSON into a one-segment `StructuredTravelPlan`; it continues to accept the older single-city JSON shape during the migration. It can also interpret free-text preferences into supported project tags before generation. This is also where common LLM JSON shape drift is normalized: a single `stay_segments` object, segment-scoped budget metadata, and named or text time blocks all become the project-owned structure. A response that is JSON but still fails the plan contract gets exactly one structure-repair call; a second invalid response remains a real provider error rather than an unchecked plan.
 
 3. `smarttrip_agent/preferences.py`
 
@@ -24,7 +24,7 @@ Read the code in this order:
 
 6. `smarttrip_agent/workflow.py`
 
-   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, collect available dated weather coverage, ask a provider for a plan, attach calendar dates, run deterministic budget and preference checks, collect plan-dependent external data, run weather/opening-hours checks, review route-critical legs, revise blocking failures up to three times, and return a `WorkflowResult`. It keeps a complete date-stamped candidate for checks and a separately constrained presentation plan for conservative arrival/return activities, so external checks retain the original POIs. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. The Weather node runs before generation when the active provider supports it; later checks match each Travel Day only to its own forecast date and treat forecast gaps as advisory. The Route Review node replaces the fixed-distance failure rule with Route Tool duration evidence, advisory route burden, and critical evidence gaps. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
+   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, collect available dated weather coverage, ask a provider for a plan, attach calendar dates, run deterministic budget and preference checks, collect plan-dependent external data, run weather/opening-hours checks, review route-critical legs, revise blocking failures up to three times, and return a `WorkflowResult`. It keeps a complete date-stamped candidate for checks and a separately constrained presentation plan for conservative arrival/return activities, so external checks retain the original POIs. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. The Weather node runs before generation when the active provider supports it; later checks match each Travel Day only to its own forecast date and treat forecast gaps as advisory. The Route Review node selects at most two explicitly long-distance legs, treats missing route evidence as advisory, and revises only verified routes over four hours. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
 
 7. `smarttrip_agent/travel_data.py`
 
@@ -32,7 +32,7 @@ Read the code in this order:
 
 8. `smarttrip_agent/route_tool.py`
 
-   Defines the standalone Amap Route Intelligence Tool. It resolves a `PlaceReference` only when Amap returns one usable contextual match, then returns driving or public-transit route facts, cached results, or an explicit data gap. It intentionally does not judge route feasibility; that is the next workflow slice.
+   Defines the standalone Amap Route Intelligence Tool. It prefers one exact contextual name among multiple Amap POIs, caches resolved places independently from route mode, then returns driving or public-transit route facts, cached results, or an explicit data gap. It intentionally does not judge route feasibility; that is the next workflow slice.
 
 8. `smarttrip_agent/rendering.py`
 
@@ -46,9 +46,9 @@ Read the code in this order:
 
    Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. This is the Web boundary that prevents raw Provider data, POIs, prompts, and LangGraph state from leaking into the browser.
 
-11. `smarttrip_agent/logging_config.py`, `smarttrip_agent/config.py`, and `smarttrip_agent/api/app.py`
+11. `smarttrip_agent/logging_config.py`, `smarttrip_agent/config.py`, `smarttrip_agent/api/amap_proxy.py`, and `smarttrip_agent/api/app.py`
 
-   `logging_config.py` configures concise console logs through `SMARTTRIP_LOG_LEVEL`; `config.py` loads project-local `.env` values without overwriting explicit shell variables. `app.py` defines the FastAPI application factory and `POST /api/plans`: Real Mode is the default and constructs DeepSeek plus Amap Providers; Demo Mode is explicit. API, workflow, and provider logs record safe lifecycle summaries without credentials, prompts, raw preferences, or provider payloads. Request validation and configuration/provider/timeout/unexpected failures use one `{ "error": { "code", "message" } }` response shape.
+   `logging_config.py` configures concise console logs through `SMARTTRIP_LOG_LEVEL`; `config.py` loads project-local `.env` values without overwriting explicit shell variables. `amap_proxy.py` is the restricted same-origin proxy that appends the server-only JS security code for allowed Amap paths. `app.py` defines the FastAPI application factory, `POST /api/plans`, and `/_AMapService`: Real Mode is the default and constructs DeepSeek plus Amap Providers; Demo Mode is explicit. Normal API, workflow, and provider logs provide lifecycle summaries plus Agent-stage and provider-call elapsed time without credentials or raw upstream payloads; `SMARTTRIP_LOG_PAYLOADS=1` is an opt-in local JSON snapshot of application request, state, and response. Request validation and configuration/provider/timeout/unexpected failures use one `{ "error": { "code", "message" } }` response shape.
 
 12. `web/src/planning.ts` and `web/src/PlanResult.tsx`
 
@@ -70,7 +70,7 @@ Read the code in this order:
 
 - `tests/test_stay_segment_contract.py` verifies the exactly-one Stay Segment domain invariant.
 - `tests/test_cli_planning_workflow.py` verifies the visible CLI and structured workflow skeleton.
-- `tests/test_deepseek_generation.py` verifies the DeepSeek request shape, clear configuration failures, DeepSeek-backed preference interpretation, and preference normalization through the workflow.
+- `tests/test_deepseek_generation.py` verifies the DeepSeek request shape, one-shot structure repair, clear configuration failures, DeepSeek-backed preference interpretation, and preference normalization through the workflow.
 - `tests/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, structured travel data collection, and non-POI activity filtering before Amap distance estimation.
 - `tests/test_budget_workflow.py` verifies budget ranges, over-budget revision, retry limits, missing budget, missing estimates, and range-crossing advisory behavior.
 - `tests/test_travel_data_checks.py` verifies weather risk grading, distance filtering, confirmed-closure, and opening-hours advisory behavior through the public workflow.
@@ -80,67 +80,17 @@ Read the code in this order:
 - `tests/test_langgraph_workflow.py` verifies the public LangGraph node structure and public workflow result behavior.
 - `tests/test_date_aware_requirements.py` verifies inclusive date-range boundaries across a month transition, deterministic Demo dates, calendar dates on days, boundary windows, and conservative missing-window guidance.
 - `tests/test_weather_coverage.py` verifies Amap multi-day cast parsing, weather-before-generation ordering, DeepSeek weather context, full/partial/empty forecast coverage, and date-specific hazardous weather checks.
+- `tests/test_route_review.py` verifies that ordinary urban legs do not call the Route Tool, missing critical-route evidence stays advisory, and verified long routes retain advisory/failure thresholds.
+- `tests/test_route_tool.py` verifies exact contextual POI selection, place caching across route modes, route parsing, ambiguity, and query-budget gaps.
+- `tests/test_amap_js_proxy.py` verifies the server-only Amap JS security code boundary and same-origin proxy route.
 - `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, Date Range rejection before workflow/provider calls, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
+- `web/src/ItineraryMap.test.tsx` verifies that the browser configures the same-origin Amap security proxy before loading the SDK.
 - `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, and manually retry a service error through the Web Client.
 
-Run tests with:
+## Running and Verification
 
-```bash
-uv run python -m unittest
-```
-
-Run the Web Client checks with:
-
-```bash
-cd web
-npm test
-npm run build
-npm run lint
-npm run test:e2e
-```
+All commands for local startup, real and Demo modes, Docker build/run, testing, smoke checks, and diagnostic logs live in [RUNBOOK.md](RUNBOOK.md). Keep that guide as the single source of truth when commands change.
 
 `npm run test:e2e` starts an explicit Demo API and Vite server, then uses Playwright Chromium to verify a desktop success plan and a mobile risky candidate. Screenshot baselines live under `web/e2e/planning-workbench.spec.ts-snapshots/`.
-
-Run the Web Client locally in two terminals. The API defaults to Real Mode and reads `.env`:
-
-```bash
-uv run uvicorn smarttrip_agent.api.app:create_app --factory
-```
-
-```bash
-cd web
-npm run dev
-```
-
-For deterministic offline walkthroughs, select Demo Mode explicitly:
-
-```bash
-SMARTTRIP_MODE=demo uv run uvicorn smarttrip_agent.api.app:create_app --factory
-```
-
-For an opt-in real integration check, outside the default test suite:
-
-```bash
-uv run python -m smarttrip_agent.api.smoke --destination 成都 --days 3
-```
-
-Use debug-level lifecycle logs while diagnosing a real run:
-
-```bash
-SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn smarttrip_agent.api.app:create_app --factory
-```
-
-To additionally print server-side request, Agent state, and response JSON during local debugging:
-
-```bash
-SMARTTRIP_LOG_PAYLOADS=1 uv run uvicorn smarttrip_agent.api.app:create_app --factory
-```
-
-For a single-service production-like check:
-
-```bash
-docker build -t smarttrip-agent:local .
-docker run --rm -p 8000:8000 -e SMARTTRIP_MODE=demo smarttrip-agent:local
-```
 
 The `Dockerfile` is a two-stage build: Node produces `web/dist`; the final Python image copies it to `web/dist`, and `smarttrip_agent/api/app.py` mounts its assets and SPA fallback only after `/api` routes are registered.
