@@ -94,6 +94,25 @@ class WeatherSnapshot:
 
 
 @dataclass(frozen=True)
+class WeatherForecast:
+    forecast_date: date
+    day_weather: str
+    night_weather: str
+    day_temperature: str
+    night_temperature: str
+    report_time: str
+
+
+@dataclass(frozen=True)
+class WeatherCoverage:
+    city: str
+    adcode: str
+    report_time: str
+    forecasts: tuple[WeatherForecast, ...]
+    snapshot: WeatherSnapshot | None = None
+
+
+@dataclass(frozen=True)
 class PoiReference:
     name: str
     address: str
@@ -124,6 +143,8 @@ class TravelDataBundle:
     restaurant_pois: tuple[PoiReference, ...]
     hotel_candidates: tuple[PoiReference, ...]
     distance_estimates: tuple[DistanceEstimate, ...]
+    weather_forecasts: tuple[WeatherForecast, ...] = ()
+    weather_forecast_report_time: str | None = None
     opening_hours_findings: tuple[OpeningHoursFinding, ...] = ()
     opening_hours_gap: str | None = None
 

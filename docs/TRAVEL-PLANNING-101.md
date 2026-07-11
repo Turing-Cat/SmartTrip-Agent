@@ -106,6 +106,12 @@ In the Web Client, the Itinerary Map is a stable full-width result band below th
 
 代码把“用于核验的候选计划”和“用户看到的保守首尾日计划”分开。天气、距离等检查仍查看完整候选中的真实景点；最后呈现才写入抵达和返程活动。这避免了首尾日展示逻辑意外抹掉待检查景点的常见工程错误。
 
+### 逐日天气覆盖
+
+高德的天气接口会返回一组按日期排列的预报，而不是“这座城市永远只有一种天气”。因此系统先在生成候选行程前收集这些日期：模型能依据已覆盖日期避开明显恶劣天气，但对未覆盖日期只能保守安排，不能把季节经验写成已核验预报。
+
+生成后，工作流再把每个 `TravelDay.calendar_date` 与同日期预报配对。只有每一天都有对应预报且没有冲突时，天气检查才是 `passed`；部分或没有覆盖是 `advisory`，暴雨等风险只会影响同一天的户外活动。这就是“事实覆盖范围”和“旅行计划范围”不能混为一谈的原因。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

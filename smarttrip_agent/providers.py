@@ -17,6 +17,7 @@ from smarttrip_agent.models import (
     TimeBlock,
     TravelDay,
     TravelRequirement,
+    WeatherCoverage,
 )
 from smarttrip_agent.preferences import (
     supported_preference_tags_text,
@@ -440,6 +441,15 @@ class DeepSeekPlanningProvider:
     def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
         return self._create_plan_from_messages(_build_messages(requirement))
 
+    def create_plan_with_weather(
+        self,
+        requirement: TravelRequirement,
+        weather_coverage: WeatherCoverage | None,
+    ) -> StructuredTravelPlan:
+        return self._create_plan_from_messages(
+            _build_messages(requirement, weather_coverage)
+        )
+
     def interpret_preferences(self, preferences: tuple[str, ...]) -> tuple[str, ...]:
         content = self._post_chat_messages(
             _build_preference_messages(preferences),
@@ -462,6 +472,24 @@ class DeepSeekPlanningProvider:
     ) -> StructuredTravelPlan:
         return self._create_plan_from_messages(
             _build_revision_messages(requirement, plan, check_messages, attempt)
+        )
+
+    def revise_plan_with_weather(
+        self,
+        requirement: TravelRequirement,
+        plan: StructuredTravelPlan,
+        check_messages: tuple[str, ...],
+        attempt: int,
+        weather_coverage: WeatherCoverage | None,
+    ) -> StructuredTravelPlan:
+        return self._create_plan_from_messages(
+            _build_revision_messages(
+                requirement,
+                plan,
+                check_messages,
+                attempt,
+                weather_coverage,
+            )
         )
 
     def _create_plan_from_messages(
@@ -514,7 +542,10 @@ class DeepSeekPlanningProvider:
         return content
 
 
-def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
+def _build_messages(
+    requirement: TravelRequirement,
+    weather_coverage: WeatherCoverage | None = None,
+) -> list[dict[str, str]]:
     return [
         {
             "role": "system",
@@ -554,6 +585,7 @@ def _build_messages(requirement: TravelRequirement) -> list[dict[str, str]]:
                 f"离开时间段：{requirement.departure_window or '未提供'}。"
                 "首日必须预留抵达、入住和行李安置；末日必须预留整理行李和返程。"
                 "未提供抵离时间时，首尾日只安排本地、低强度、易调整的活动。"
+                f"{_weather_context_text(weather_coverage)}"
                 "只输出符合要求的 json。"
             ),
         },
@@ -584,8 +616,9 @@ def _build_revision_messages(
     plan: StructuredTravelPlan,
     check_messages: tuple[str, ...],
     attempt: int,
+    weather_coverage: WeatherCoverage | None = None,
 ) -> list[dict[str, str]]:
-    messages = _build_messages(requirement)
+    messages = _build_messages(requirement, weather_coverage)
     messages.append(
         {
             "role": "assistant",
@@ -605,6 +638,25 @@ def _build_revision_messages(
         }
     )
     return messages
+
+
+def _weather_context_text(weather_coverage: WeatherCoverage | None) -> str:
+    if weather_coverage is None:
+        return "暂未获得可用天气预报；不要把季节经验描述为已核验天气。"
+    if not weather_coverage.forecasts:
+        return "高德暂未返回可匹配行程日期的天气预报；不要声称天气已核验。"
+    details = "；".join(
+        (
+            f"{forecast.forecast_date.isoformat()} 白天{forecast.day_weather}"
+            f" {forecast.day_temperature}℃，夜间{forecast.night_weather}"
+            f" {forecast.night_temperature}℃"
+        )
+        for forecast in weather_coverage.forecasts
+    )
+    return (
+        f"高德已返回以下逐日天气事实：{details}。"
+        "仅对这些日期安排天气敏感活动；未覆盖日期保持可调整并说明预报缺口。"
+    )
 
 
 def _extract_message_content(response: object) -> str:

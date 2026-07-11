@@ -4,7 +4,7 @@ import logging
 from time import perf_counter
 from functools import lru_cache
 from dataclasses import asdict, replace
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any, Literal, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -20,6 +20,8 @@ from smarttrip_agent.models import (
     TravelDay,
     TravelDataBundle,
     TravelRequirement,
+    WeatherCoverage,
+    WeatherForecast,
     WeatherSnapshot,
     WorkflowResult,
 )
@@ -50,6 +52,7 @@ class PlanningWorkflowState(TypedDict, total=False):
     travel_data_provider: TravelDataProvider | None
     plan: StructuredTravelPlan
     check_plan: StructuredTravelPlan
+    weather_coverage: WeatherCoverage | None
     checks: tuple[CheckResult, ...]
     travel_data: TravelDataBundle | None
     revision_attempts: int
@@ -97,6 +100,7 @@ def run_planning_workflow(
 def build_planning_graph() -> Any:
     graph = StateGraph(PlanningWorkflowState)
     graph.add_node("normalize_requirement", _normalize_requirement_node)
+    graph.add_node("collect_weather", _collect_weather_node)
     graph.add_node("generate_plan", _generate_plan_node)
     graph.add_node("run_budget_checks", _run_budget_checks_node)
     graph.add_node("collect_travel_data", _collect_travel_data_node)
@@ -105,7 +109,8 @@ def build_planning_graph() -> Any:
     graph.add_node("finalize", _finalize_node)
 
     graph.add_edge(START, "normalize_requirement")
-    graph.add_edge("normalize_requirement", "generate_plan")
+    graph.add_edge("normalize_requirement", "collect_weather")
+    graph.add_edge("collect_weather", "generate_plan")
     graph.add_edge("generate_plan", "run_budget_checks")
     graph.add_conditional_edges(
         "run_budget_checks",
@@ -147,7 +152,14 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     provider = state["provider"]
     requirement = state["requirement"]
     logger.info("agent.plan.generation_started destination=%s", requirement.destination)
-    check_plan = _date_plan(requirement, provider.create_plan(requirement))
+    check_plan = _date_plan(
+        requirement,
+        _create_plan_with_weather(
+            provider,
+            requirement,
+            state.get("weather_coverage"),
+        ),
+    )
     plan = _constrain_boundary_days(requirement, check_plan)
     segment = plan.current_segment
     logger.info(
@@ -158,6 +170,23 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     )
     log_json(logger, "agent.state.plan_json", {"plan": asdict(plan)})
     return {"plan": plan, "check_plan": check_plan, "revision_attempts": 0}
+
+
+def _collect_weather_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    travel_data_provider = state.get("travel_data_provider")
+    collect_weather = getattr(travel_data_provider, "collect_weather", None)
+    if not callable(collect_weather):
+        logger.info("agent.weather.collection_skipped reason=no_weather_capability")
+        return {"weather_coverage": None}
+
+    coverage = collect_weather(state["requirement"])
+    logger.info(
+        "agent.weather.collected city=%s forecast_days=%s",
+        coverage.city,
+        len(coverage.forecasts),
+    )
+    log_json(logger, "agent.state.weather_json", {"weather": asdict(coverage)})
+    return {"weather_coverage": coverage}
 
 
 def _run_budget_checks_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
@@ -181,10 +210,18 @@ def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowS
         type(travel_data_provider).__name__,
         state["requirement"].destination,
     )
-    travel_data = travel_data_provider.collect(
-        state["requirement"],
-        state["check_plan"],
-    )
+    collect_with_weather = getattr(travel_data_provider, "collect_with_weather", None)
+    if callable(collect_with_weather) and state.get("weather_coverage"):
+        travel_data = collect_with_weather(
+            state["requirement"],
+            state["check_plan"],
+            state["weather_coverage"],
+        )
+    else:
+        travel_data = travel_data_provider.collect(
+            state["requirement"],
+            state["check_plan"],
+        )
     logger.info(
         "agent.travel_data.collected city=%s activity_pois=%s restaurant_pois=%s distances=%s",
         travel_data.city,
@@ -218,11 +255,13 @@ def _revise_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     )
     check_plan = _date_plan(
         state["requirement"],
-        state["provider"].revise_plan(
-            requirement=state["requirement"],
-            plan=state["check_plan"],
-            check_messages=failed_messages,
-            attempt=attempt,
+        _revise_plan_with_weather(
+            state["provider"],
+            state["requirement"],
+            state["check_plan"],
+            failed_messages,
+            attempt,
+            state.get("weather_coverage"),
         ),
     )
     return {
@@ -575,7 +614,9 @@ def _run_travel_data_checks(
     travel_data: TravelDataBundle,
 ) -> tuple[CheckResult, ...]:
     checks: list[CheckResult] = []
-    if travel_data.weather:
+    if travel_data.weather_forecast_report_time is not None:
+        checks.append(_run_date_matched_weather_check(plan, travel_data.weather_forecasts))
+    elif travel_data.weather:
         checks.append(_run_weather_check(plan, travel_data.weather))
     if travel_data.distance_estimates:
         checks.append(_run_distance_check(travel_data.distance_estimates))
@@ -617,6 +658,68 @@ def _run_weather_check(
         name="天气",
         status="passed",
         message=f"{weather_message}，当前计划未发现明确天气冲突。",
+    )
+
+
+def _run_date_matched_weather_check(
+    plan: StructuredTravelPlan,
+    forecasts: tuple[WeatherForecast, ...],
+) -> CheckResult:
+    forecasts_by_date = {forecast.forecast_date: forecast for forecast in forecasts}
+    missing_dates: list[date] = []
+    blocking: list[str] = []
+    advisory: list[str] = []
+
+    for day in plan.current_segment.days:
+        if day.calendar_date is None:
+            continue
+        forecast = forecasts_by_date.get(day.calendar_date)
+        if forecast is None:
+            missing_dates.append(day.calendar_date)
+            continue
+        outdoor_activities = tuple(
+            block.main_activity.name
+            for block in day.time_blocks
+            if _is_outdoor_activity(block.main_activity)
+        )
+        weather_risk = _forecast_risk(forecast)
+        if weather_risk == "blocking" and outdoor_activities:
+            blocking.append(
+                f"{day.calendar_date.isoformat()} {forecast.day_weather}：{'、'.join(outdoor_activities)}"
+            )
+        elif weather_risk == "advisory" and outdoor_activities:
+            advisory.append(
+                f"{day.calendar_date.isoformat()} {forecast.day_weather}：{'、'.join(outdoor_activities)}"
+            )
+
+    coverage_message = _weather_coverage_message(forecasts)
+    if blocking:
+        return CheckResult(
+            name="天气",
+            status="failed",
+            message=(
+                f"{coverage_message}；以下日期不适合户外活动：{'；'.join(blocking)}，"
+                "需要改为室内或低暴露安排。"
+            ),
+        )
+    if advisory or missing_dates:
+        details = list(advisory)
+        if missing_dates:
+            details.append(
+                "暂无预报覆盖：" + "、".join(item.isoformat() for item in missing_dates)
+            )
+        return CheckResult(
+            name="天气",
+            status="advisory",
+            message=(
+                f"{coverage_message}；{'；'.join(details)}。"
+                "建议临近出发时重新生成，以获得更完整的天气核验。"
+            ),
+        )
+    return CheckResult(
+        name="天气",
+        status="passed",
+        message=f"{coverage_message}，已按每个行程日完成天气核验。",
     )
 
 
@@ -723,6 +826,25 @@ def _weather_risk(weather: WeatherSnapshot) -> Literal["blocking", "advisory", "
     return "clear"
 
 
+def _forecast_risk(forecast: WeatherForecast) -> Literal["blocking", "advisory", "clear"]:
+    return _weather_risk(
+        WeatherSnapshot(
+            city="",
+            weather=forecast.day_weather,
+            temperature=forecast.day_temperature,
+            report_time=forecast.report_time,
+        )
+    )
+
+
+def _weather_coverage_message(forecasts: tuple[WeatherForecast, ...]) -> str:
+    if not forecasts:
+        return "高德天气未返回可匹配行程日期的逐日预报"
+    dates = "、".join(forecast.forecast_date.isoformat() for forecast in forecasts)
+    report_time = forecasts[0].report_time if forecasts else "未知"
+    return f"高德天气已覆盖 {dates}，发布时间 {report_time}"
+
+
 def _has_non_poi_distance_endpoint(estimate: DistanceEstimate) -> bool:
     return (
         is_non_poi_activity_name(estimate.origin)
@@ -746,6 +868,37 @@ def _weather_message(weather: WeatherSnapshot) -> str:
         f"{weather.temperature}℃，"
         f"发布时间 {weather.report_time}"
     )
+
+
+def _create_plan_with_weather(
+    provider: PlanningProvider,
+    requirement: TravelRequirement,
+    weather_coverage: WeatherCoverage | None,
+) -> StructuredTravelPlan:
+    create_with_weather = getattr(provider, "create_plan_with_weather", None)
+    if callable(create_with_weather):
+        return create_with_weather(requirement, weather_coverage)
+    return provider.create_plan(requirement)
+
+
+def _revise_plan_with_weather(
+    provider: PlanningProvider,
+    requirement: TravelRequirement,
+    plan: StructuredTravelPlan,
+    check_messages: tuple[str, ...],
+    attempt: int,
+    weather_coverage: WeatherCoverage | None,
+) -> StructuredTravelPlan:
+    revise_with_weather = getattr(provider, "revise_plan_with_weather", None)
+    if callable(revise_with_weather):
+        return revise_with_weather(
+            requirement,
+            plan,
+            check_messages,
+            attempt,
+            weather_coverage,
+        )
+    return provider.revise_plan(requirement, plan, check_messages, attempt)
 
 
 def _blocking_failures(checks: tuple[CheckResult, ...]) -> tuple[CheckResult, ...]:

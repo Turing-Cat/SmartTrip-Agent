@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-11: Match Weather Facts to Travel Dates
+
+Decision: Amap weather is collected as a dated coverage set before real plan generation. The planning model receives only those dated facts and explicit gaps. After generation, the workflow matches every calendar-dated Travel Day to its own forecast; absent coverage is advisory, never passed.
+
+Reasoning: The earlier implementation took the first forecast cast and used it for the entire itinerary. That could label a future multi-day plan as weather-safe using a forecast for a different date. Separating early weather coverage from later POI/distance collection preserves the model context without duplicating Amap weather calls.
+
+Lesson: A Provider response is not automatically evidence for every question in a plan. Evidence has a scope, and code must retain that scope all the way to the user-facing check.
+
 ## 2026-07-11: Treat Day 1 as a Required, Near-Term Activity Date
 
 Decision: `TravelRequirement` and the Web/CLI API contract require a `start_date` for the first activity day at the destination. The full inclusive range must be from today through the following 30 calendar days. Arrival and departure availability are optional and use the shared `上午` / `下午` / `晚上` vocabulary.

@@ -8,6 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from datetime import date
 
 from smarttrip_agent.activity_filters import is_searchable_activity
 from smarttrip_agent.models import (
@@ -16,6 +17,8 @@ from smarttrip_agent.models import (
     StructuredTravelPlan,
     TravelDataBundle,
     TravelRequirement,
+    WeatherCoverage,
+    WeatherForecast,
     WeatherSnapshot,
 )
 
@@ -78,10 +81,25 @@ class AmapTravelDataProvider:
         requirement: TravelRequirement,
         plan: StructuredTravelPlan,
     ) -> TravelDataBundle:
-        logger.info("agent.provider.amap.collection_started destination=%s", requirement.destination)
+        weather_coverage = self.collect_weather(requirement)
+        return self.collect_with_weather(requirement, plan, weather_coverage)
+
+    def collect_weather(self, requirement: TravelRequirement) -> WeatherCoverage:
         city_data = self._geocode_city(requirement.destination)
-        city = city_data["city"]
-        adcode = city_data["adcode"]
+        return self._fetch_weather(
+            city=city_data["city"],
+            adcode=city_data["adcode"],
+        )
+
+    def collect_with_weather(
+        self,
+        requirement: TravelRequirement,
+        plan: StructuredTravelPlan,
+        weather_coverage: WeatherCoverage,
+    ) -> TravelDataBundle:
+        logger.info("agent.provider.amap.collection_started destination=%s", requirement.destination)
+        city = weather_coverage.city
+        adcode = weather_coverage.adcode
 
         activity_pois = self._collect_activity_pois(plan, city)
         restaurant_pois = self._collect_restaurant_pois(plan, city)
@@ -95,11 +113,13 @@ class AmapTravelDataProvider:
         bundle = TravelDataBundle(
             city=city,
             adcode=adcode,
-            weather=self._fetch_weather(adcode),
+            weather=_snapshot_from_coverage(weather_coverage),
             activity_pois=activity_pois,
             restaurant_pois=restaurant_pois,
             hotel_candidates=hotel_candidates,
             distance_estimates=self._estimate_distances(activity_pois),
+            weather_forecasts=weather_coverage.forecasts,
+            weather_forecast_report_time=weather_coverage.report_time,
             opening_hours_gap=(
                 "营业时间数据缺口: 高德 POI 搜索未稳定返回可用于硬性判断的营业时间，"
                 "当前仅作为 advisory 展示。"
@@ -135,7 +155,7 @@ class AmapTravelDataProvider:
             raise AmapDataError("Amap geocode result did not include adcode.")
         return {"city": city, "adcode": adcode}
 
-    def _fetch_weather(self, adcode: str) -> WeatherSnapshot | None:
+    def _fetch_weather(self, city: str, adcode: str) -> WeatherCoverage:
         response = self._get(
             "/v3/weather/weatherInfo",
             {
@@ -151,24 +171,27 @@ class AmapTravelDataProvider:
                 casts = forecast.get("casts")
                 first_cast = casts[0] if isinstance(casts, list) and casts else {}
                 if isinstance(first_cast, dict):
-                    return WeatherSnapshot(
-                        city=_string_field(forecast, "city"),
-                        weather=_string_field(first_cast, "dayweather"),
-                        temperature=_string_field(first_cast, "daytemp"),
-                        report_time=_string_field(forecast, "reporttime"),
+                    report_time = _string_field(forecast, "reporttime")
+                    return WeatherCoverage(
+                        city=_string_field(forecast, "city") or city,
+                        adcode=adcode,
+                        report_time=report_time,
+                        forecasts=tuple(
+                            weather_forecast
+                            for cast in casts
+                            if isinstance(cast, dict)
+                            if (weather_forecast := _forecast_from_cast(cast, report_time))
+                            is not None
+                        ),
+                        snapshot=WeatherSnapshot(
+                            city=_string_field(forecast, "city") or city,
+                            weather=_string_field(first_cast, "dayweather"),
+                            temperature=_string_field(first_cast, "daytemp"),
+                            report_time=report_time,
+                        ),
                     )
 
-        lives = response.get("lives")
-        if isinstance(lives, list) and lives:
-            live = lives[0]
-            if isinstance(live, dict):
-                return WeatherSnapshot(
-                    city=_string_field(live, "city"),
-                    weather=_string_field(live, "weather"),
-                    temperature=_string_field(live, "temperature"),
-                    report_time=_string_field(live, "reporttime"),
-                )
-        return None
+        return WeatherCoverage(city=city, adcode=adcode, report_time="", forecasts=())
 
     def _collect_activity_pois(
         self,
@@ -321,6 +344,39 @@ def _string_field(data: dict[object, object], key: str) -> str:
     if isinstance(value, list):
         return ""
     return str(value) if value is not None else ""
+
+
+def _forecast_from_cast(
+    cast: dict[object, object],
+    report_time: str,
+) -> WeatherForecast | None:
+    raw_date = _string_field(cast, "date")
+    try:
+        forecast_date = date.fromisoformat(raw_date)
+    except ValueError:
+        return None
+    return WeatherForecast(
+        forecast_date=forecast_date,
+        day_weather=_string_field(cast, "dayweather"),
+        night_weather=_string_field(cast, "nightweather"),
+        day_temperature=_string_field(cast, "daytemp"),
+        night_temperature=_string_field(cast, "nighttemp"),
+        report_time=report_time,
+    )
+
+
+def _snapshot_from_coverage(coverage: WeatherCoverage) -> WeatherSnapshot | None:
+    if coverage.snapshot:
+        return coverage.snapshot
+    if not coverage.forecasts:
+        return None
+    first = coverage.forecasts[0]
+    return WeatherSnapshot(
+        city=coverage.city,
+        weather=first.day_weather,
+        temperature=first.day_temperature,
+        report_time=first.report_time,
+    )
 
 
 def _urllib_json_get(url: str, params: dict[str, str]) -> dict[str, object]:
