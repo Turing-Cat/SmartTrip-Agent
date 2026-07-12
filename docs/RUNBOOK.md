@@ -11,7 +11,7 @@ uv sync
 cd web && npm ci
 ```
 
-根目录的 `.env` 只由后端读取，不能提交真实密钥。第一次可以从示例创建：
+根目录的 `.env` 是后端运行配置，也是一键 Docker 脚本的配置来源，不能提交真实密钥。第一次可以从示例创建：
 
 ```bash
 cp .env.example .env
@@ -25,11 +25,13 @@ DEEPSEEK_API_KEY=你的_DeepSeek_密钥
 AMAP_KEY=你的_高德_Web_Service_密钥
 ```
 
-地图是可选展示能力。若需要浏览器中的高德地图，在 `web/.env.local` 设置独立的浏览器 Key：
+地图是可选展示能力。开发模式下，在 `web/.env.local` 设置独立的浏览器 Key：
 
 ```dotenv
 VITE_AMAP_MAP_KEY=你的_高德_JS_API_密钥
 ```
+
+若使用 `scripts/docker-build-run.sh`，也把同一个 `VITE_AMAP_MAP_KEY` 写入根目录 `.env`；脚本读取它并只作为公开的前端构建参数使用。
 
 同时在根目录 `.env` 设置与该浏览器 Key 配对的安全码：
 
@@ -83,6 +85,20 @@ uv run python main.py --demo difficult
 ```
 
 ## 4. 构建与运行 Docker
+
+日常本地使用可以在项目根目录执行一键脚本。它会读取根目录 `.env`，校验 DeepSeek、高德 Web Service、高德 JS API Key 和 JS 安全密钥，构建镜像，替换同名旧容器并在后台启动：
+
+```bash
+./scripts/docker-build-run.sh
+```
+
+启动后打开 `http://127.0.0.1:8000`，查看运行日志使用 `docker logs -f smarttrip-agent`。可以通过 `SMARTTRIP_HOST_PORT`、`SMARTTRIP_IMAGE_NAME`、`SMARTTRIP_CONTAINER_NAME` 和 `SMARTTRIP_ENV_FILE` 覆盖默认端口、镜像名、容器名和环境文件，例如：
+
+```bash
+SMARTTRIP_HOST_PORT=8080 ./scripts/docker-build-run.sh
+```
+
+下面的手动命令用于理解或排查脚本背后的两个阶段。
 
 Docker 镜像会构建前端，并由同一个 FastAPI 进程提供页面和 `/api`。需要地图时，把高德 JavaScript API 浏览器 Key 作为公开构建参数传入：
 

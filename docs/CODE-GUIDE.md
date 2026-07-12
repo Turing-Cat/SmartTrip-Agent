@@ -86,10 +86,11 @@ Read the code in this order:
 - `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, Date Range rejection before workflow/provider calls, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
 - `web/src/ItineraryMap.test.tsx` verifies that the browser configures the same-origin Amap security proxy before loading the SDK, then renders every overview marker and its cross-day relationship line.
 - `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, and manually retry a service error through the Web Client.
+- `tests/test_docker_build_run_script.py` verifies that the one-command Docker workflow rejects missing keys before invoking Docker, builds and replaces the named container with complete configuration, and reads `.env` as data without executing it as a shell script.
 
 ## Running and Verification
 
-All commands for local startup, real and Demo modes, Docker build/run, testing, smoke checks, and diagnostic logs live in [RUNBOOK.md](RUNBOOK.md). Keep that guide as the single source of truth when commands change.
+All commands for local startup, real and Demo modes, Docker build/run, testing, smoke checks, and diagnostic logs live in [RUNBOOK.md](RUNBOOK.md). `scripts/docker-build-run.sh` is the safe one-command local Docker path: it validates required configuration before building and replaces only the named SmartTrip container. Keep the runbook as the single source of truth when commands change.
 
 `npm run test:e2e` starts an explicit Demo API and Vite server, then uses Playwright Chromium to verify a desktop success plan and a mobile risky candidate. Screenshot baselines live under `web/e2e/planning-workbench.spec.ts-snapshots/`.
 
