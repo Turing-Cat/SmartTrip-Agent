@@ -77,16 +77,20 @@ The primary web presentation unit for a checked travel plan. It displays one day
 _Avoid_: Raw Markdown as primary UI, unstructured chat answer
 
 **Itinerary Map**:
-An optional interactive Amap view of Resolved Places and available route geometry, grouped by Travel Day and connected to the itinerary cards. It explains spatial relationships and checked route assumptions but is not turn-by-turn navigation, and its absence never changes the Planning Result.
+An optional interactive Amap overview of the trip's Major Places and available route geometry. It explains whole-trip spatial relationships but is not turn-by-turn navigation, and its absence never changes the Planning Result.
 _Avoid_: Canvas sketch presented as a real map, booking map, navigation guarantee
 
 **Route Overlay**:
-A day-specific line drawn on the Itinerary Map from provider-backed route geometry. When only endpoint coordinates are available, any simpler connection must be labeled as a location relationship rather than a verified road route.
+A line drawn on the Itinerary Map from provider-backed route geometry. When only endpoint coordinates are available, any simpler connection must be labeled as a location relationship rather than a verified road route.
 _Avoid_: Unlabeled straight-line route, raw provider polyline, navigation instruction
 
 **Map Presentation**:
-The deliberate Planning Response subset used to render an Itinerary Map, containing day-ordered places and safe route overlays derived from the same evidence reviewed by the Agent. The Web Client renders it without repeating place resolution or route planning.
+The deliberate Planning Response subset used to render an Itinerary Map, containing globally ordered Major Places and safe route overlays derived from the same evidence reviewed by the Agent. The Web Client renders it without repeating place resolution or route planning.
 _Avoid_: Raw Amap response, browser-side route recomputation, internal Travel Data Bundle
+
+**Major Place**:
+An attraction, cultural landmark, or natural destination selected for the whole-trip spatial overview. Food, shopping, nightlife, generic family activities, lodging, and itinerary logistics are itinerary details rather than Major Places.
+_Avoid_: Every activity, every Resolved Place, map stop
 
 **Plan Export**:
 A Markdown version of the final travel plan and check summary. For the Web Planning Console, it is returned as part of the Planning Response and downloaded by the Web Client.

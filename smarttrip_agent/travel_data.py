@@ -8,9 +8,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 
-from smarttrip_agent.activity_filters import is_searchable_activity
+from smarttrip_agent.activity_filters import is_map_overview_activity
 from smarttrip_agent.models import (
     DistanceEstimate,
     PoiReference,
@@ -202,22 +203,21 @@ class AmapTravelDataProvider:
         for day in plan.current_segment.days:
             for block in day.time_blocks:
                 activity = block.main_activity
-                if not is_searchable_activity(activity):
+                if not is_map_overview_activity(activity):
                     continue
                 name = activity.name
                 if name not in names:
                     names.append(name)
 
         pois: list[PoiReference] = []
-        for name in names[:4]:
-            pois.extend(
-                self._search_pois(
-                    keywords=name,
-                    city=city,
-                    kind="活动",
-                    limit=1,
-                )
+        for name in names[:6]:
+            matches = self._search_pois(
+                keywords=name,
+                city=city,
+                kind="活动",
+                limit=1,
             )
+            pois.extend(replace(match, name=name) for match in matches)
         return tuple(pois)
 
     def _collect_restaurant_pois(

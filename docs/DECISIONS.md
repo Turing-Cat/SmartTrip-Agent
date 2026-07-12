@@ -439,3 +439,11 @@ Decision: Weather checks now distinguish blocking weather from advisory weather.
 Reasoning: A travel product should not invalidate a whole itinerary just because of showers, especially for low-exposure stops, short viewpoints, or drive-by scenery. But clearly dangerous or highly disruptive weather should still block plans with outdoor activities.
 
 Lesson: Checks should encode confidence and severity. Some signals should stop the plan; others should warn the user and ask for backup options.
+
+## 2026-07-11: Make the Map a Major-Place Trip Overview
+
+Decision: The Web result shows one full-trip map containing up to six major attractions, cultural landmarks, and natural destinations. Map order is global across days; food streets, shopping districts, restaurants, nightlife, generic family activities, lodging, and itinerary logistics remain in the detailed cards but are omitted from the map. This supersedes ADR-0010's day filtering and day-specific overlay presentation while retaining its Amap integration, evidence boundary, and graceful fallback decisions.
+
+Reasoning: A travel overview should answer "where are the important places relative to each other?" Plotting every small stop consumes POI queries, crowds the map, and makes the visual less useful. Day filters also fragment the spatial story when the intended view is the whole trip.
+
+Lesson: A map is a projection of the itinerary, not a duplicate of it. Choose information according to the question the view answers, and keep a stable plan-name key when an external POI provider returns a different display name.

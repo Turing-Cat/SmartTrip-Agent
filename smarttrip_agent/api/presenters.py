@@ -15,6 +15,7 @@ from smarttrip_agent.api.schemas import (
     TimeBlockResponse,
     TravelDayResponse,
 )
+from smarttrip_agent.activity_filters import is_map_overview_activity
 from smarttrip_agent.models import MapOverlay, MapPlace, MapPresentation, WorkflowResult
 from smarttrip_agent.rendering import render_markdown
 
@@ -108,21 +109,24 @@ def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResp
     places: list[MapPlace] = []
     omitted: list[str] = []
     for day in result.plan.current_segment.days:
-        order = 0
         for block in day.time_blocks:
-            location = locations.get(block.main_activity.name)
-            if location is None:
-                omitted.append(block.main_activity.name)
+            activity = block.main_activity
+            if not is_map_overview_activity(activity):
                 continue
-            order += 1
-            places.append(MapPlace(day.number, order, block.main_activity.name, location))
+            location = locations.get(activity.name)
+            if location is None:
+                omitted.append(activity.name)
+                continue
+            places.append(MapPlace(day.number, len(places) + 1, activity.name, location))
     overlays = tuple(
-        MapOverlay(day_number=day, origin_name=origin.name, destination_name=destination.name, geometry=None, kind="position_relation")
-        for day in {place.day_number for place in places}
-        for origin, destination in zip(
-            tuple(place for place in places if place.day_number == day),
-            tuple(place for place in places if place.day_number == day)[1:],
+        MapOverlay(
+            day_number=destination.day_number,
+            origin_name=origin.name,
+            destination_name=destination.name,
+            geometry=None,
+            kind="position_relation",
         )
+        for origin, destination in zip(places, places[1:])
     )
     presentation = MapPresentation(tuple(places), overlays, tuple(dict.fromkeys(omitted)))
     return MapPresentationResponse(

@@ -221,6 +221,108 @@ class AmapTravelDataTests(unittest.TestCase):
         self.assertNotIn("抵达拉萨", place_keywords)
         self.assertNotIn("酒店休息", place_keywords)
 
+    def test_amap_provider_prioritizes_major_overview_places_and_keeps_plan_names(self):
+        activity_names = (
+            "锦里小吃街",
+            "春熙路商圈",
+            "成都博物馆",
+            "成都大熊猫繁育研究基地",
+            "杜甫草堂博物馆",
+            "人民公园",
+            "儿童陶艺体验馆",
+            "奎星楼夜市",
+        )
+        activity_kinds = (
+            "美食",
+            "购物",
+            "历史文化",
+            "自然风景",
+            "历史文化",
+            "本地体验",
+            "亲子友好",
+            "夜生活",
+        )
+        place_keywords: list[str] = []
+
+        def fake_http_get(url: str, params: dict[str, str]):
+            if url.endswith("/v3/geocode/geo"):
+                return {"status": "1", "geocodes": [{"city": "成都市", "adcode": "510100"}]}
+            if url.endswith("/v3/weather/weatherInfo"):
+                return {
+                    "status": "1",
+                    "forecasts": [{"city": "成都市", "reporttime": "2026-07-11", "casts": []}],
+                }
+            if url.endswith("/v3/place/text"):
+                keyword = params["keywords"]
+                place_keywords.append(keyword)
+                return {
+                    "status": "1",
+                    "pois": [{
+                        "name": keyword.removeprefix("成都") + "（高德名称）",
+                        "address": "地址",
+                        "location": "104.08,30.66",
+                        "type": "风景名胜",
+                    }],
+                }
+            if url.endswith("/v3/distance"):
+                return {"status": "1", "results": [{"distance": "1800"}]}
+            raise AssertionError(f"unexpected URL: {url}")
+
+        plan = StructuredTravelPlan(
+            stay_segments=(
+                StaySegment(
+                    travel_anchor="成都",
+                    lodging_base="春熙路周边",
+                    days=(
+                        TravelDay(
+                            number=1,
+                            theme="总览地点测试",
+                            time_blocks=tuple(
+                                TimeBlock(
+                                    name=f"时段 {index}",
+                                    main_activity=Activity(name, kind, "测试活动。"),
+                                )
+                                for index, (name, kind) in enumerate(
+                                    zip(activity_names, activity_kinds), start=1
+                                )
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            budget_estimate="约 3000 元",
+        )
+        provider = AmapTravelDataProvider(
+            api_key="test-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+        )
+        requirement = TravelRequirement(
+            destination="成都",
+            days=1,
+            travelers=2,
+            budget=3000,
+            preferences=("历史文化", "自然风景"),
+            pace="轻松",
+            start_date=date(2026, 7, 15),
+        )
+
+        data = provider.collect(requirement, plan)
+
+        self.assertEqual(
+            tuple(poi.name for poi in data.activity_pois),
+            (
+                "成都博物馆",
+                "成都大熊猫繁育研究基地",
+                "杜甫草堂博物馆",
+                "人民公园",
+            ),
+        )
+        self.assertNotIn("锦里小吃街", place_keywords)
+        self.assertNotIn("春熙路商圈", place_keywords)
+        self.assertNotIn("奎星楼夜市", place_keywords)
+        self.assertNotIn("儿童陶艺体验馆", place_keywords)
+
     def test_missing_amap_key_has_clear_configuration_error(self):
         with self.assertRaisesRegex(AmapConfigurationError, "AMAP_KEY"):
             AmapTravelDataProvider.from_env(env={})

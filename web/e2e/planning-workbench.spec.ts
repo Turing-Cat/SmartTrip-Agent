@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 test('desktop: a successful demo plan is readable and exportable', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop')
   await page.goto('/')
+  await page.getByLabel('行程第 1 天').fill('2026-07-15')
   await page.getByRole('button', { name: '生成并核验计划' }).click()
 
   await expect(page.getByRole('heading', { name: '成都 4 日计划' })).toBeVisible()
@@ -15,6 +16,7 @@ test('desktop: a successful demo plan is readable and exportable', async ({ page
 test('mobile: a risky candidate is unmistakable and remains usable', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile')
   await page.goto('/')
+  await page.getByLabel('行程第 1 天').fill('2026-07-15')
   const budget = page.getByLabel('总预算（元）')
   await budget.fill('500')
   await page.getByRole('button', { name: '生成并核验计划' }).click()

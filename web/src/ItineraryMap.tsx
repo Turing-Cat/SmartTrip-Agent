@@ -3,7 +3,6 @@ import type { PlanningResponse } from './planning'
 
 type ItineraryMapProps = {
   presentation: NonNullable<PlanningResponse['map_presentation']>
-  selectedDay: number | null
 }
 
 type AmapMap = {
@@ -27,11 +26,11 @@ declare global {
 
 const mapKey = import.meta.env.VITE_AMAP_MAP_KEY as string | undefined
 
-export function ItineraryMap({ presentation, selectedDay }: ItineraryMapProps) {
+export function ItineraryMap({ presentation }: ItineraryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<AmapMap | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
-  const places = presentation.places.filter((place) => selectedDay === null || place.day_number === selectedDay)
+  const places = presentation.places
 
   useEffect(() => {
     if (!mapKey || !containerRef.current || places.length === 0) {
@@ -42,21 +41,32 @@ export function ItineraryMap({ presentation, selectedDay }: ItineraryMapProps) {
     loadAmap(mapKey).then((amap) => {
       if (cancelled || !containerRef.current) return
       const map = new amap.Map(containerRef.current, { resizeEnable: true, zoom: 11, viewMode: '2D' })
+      const locations = new Map(places.map((place) => [place.name, place.location]))
+      const markers = places.map((place) => new amap.Marker({
+        position: place.location.split(','),
+        title: `${place.order}. ${place.name}`,
+        label: { content: String(place.order), direction: 'top' },
+      }))
+      const overlays = presentation.overlays.flatMap((overlay) => {
+        const geometry = overlay.geometry
+          ?? [locations.get(overlay.origin_name), locations.get(overlay.destination_name)]
+            .filter((location): location is string => Boolean(location))
+            .join(';')
+        if (!geometry.includes(';')) return []
+        return [new amap.Polyline({
+          path: geometry.split(';').map((point) => point.split(',')),
+          strokeColor: overlay.kind === 'route_geometry' ? '#177d70' : '#6a9ba1',
+          strokeStyle: overlay.kind === 'route_geometry' ? 'solid' : 'dashed',
+          strokeWeight: 4,
+        })]
+      })
+      map.add([...markers, ...overlays])
+      map.setFitView(markers, false, [56, 56, 56, 56])
       mapRef.current = map
       setState('ready')
     }).catch(() => setState('unavailable'))
     return () => { cancelled = true; mapRef.current?.destroy(); mapRef.current = null }
-  }, [presentation, selectedDay, places.length])
-
-  useEffect(() => {
-    const map = mapRef.current
-    const amap = window.AMap
-    if (!map || !amap || places.length === 0) return
-    const markers = places.map((place) => new amap.Marker({ position: place.location.split(','), title: `${place.order}. ${place.name}`, label: { content: String(place.order), direction: 'top' } }))
-    const overlays = presentation.overlays.filter((overlay) => selectedDay === null || overlay.day_number === selectedDay).map((overlay) => new amap.Polyline({ path: overlay.geometry ? overlay.geometry.split(';').map((point) => point.split(',')) : [], strokeColor: overlay.kind === 'route_geometry' ? '#177d70' : '#6a9ba1', strokeStyle: overlay.kind === 'route_geometry' ? 'solid' : 'dashed', strokeWeight: 4 }))
-    map.add([...markers, ...overlays])
-    map.setFitView(markers, false, [48, 48, 48, 48])
-  }, [presentation, places, selectedDay])
+  }, [places, presentation.overlays])
 
   return <div className="amap-canvas" ref={containerRef} aria-label="高德行程地图">
     {state === 'loading' ? <span>正在加载地图</span> : null}

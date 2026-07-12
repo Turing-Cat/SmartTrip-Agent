@@ -44,7 +44,7 @@ Read the code in this order:
 
 10. `smarttrip_agent/api/presenters.py`
 
-   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. This is the Web boundary that prevents raw Provider data, POIs, prompts, and LangGraph state from leaking into the browser.
+   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. It also builds one trip-level map overview from major landmarks only, with global order numbers across travel days. This is the Web boundary that prevents raw Provider data, POIs, prompts, and LangGraph state from leaking into the browser.
 
 11. `smarttrip_agent/logging_config.py`, `smarttrip_agent/config.py`, `smarttrip_agent/api/amap_proxy.py`, and `smarttrip_agent/api/app.py`
 
@@ -56,7 +56,7 @@ Read the code in this order:
 
 13. `web/src/ItineraryMap.tsx`
 
-   Loads the optional Amap JavaScript API only when `VITE_AMAP_MAP_KEY` is configured. It renders the API's Map Presentation without recomputing routes, draws verified geometry differently from endpoint relationships, and falls back to a readable unavailable state when the key or SDK is unavailable.
+   Loads the optional Amap JavaScript API only when `VITE_AMAP_MAP_KEY` is configured. It renders all major places on one overview map, draws verified geometry differently from simple endpoint relationships, fits the viewport to every marker, and falls back to a readable unavailable state when the key or SDK is unavailable.
 
 13. `web/src/App.tsx`
 
@@ -84,7 +84,7 @@ Read the code in this order:
 - `tests/test_route_tool.py` verifies exact contextual POI selection, place caching across route modes, route parsing, ambiguity, and query-budget gaps.
 - `tests/test_amap_js_proxy.py` verifies the server-only Amap JS security code boundary and same-origin proxy route.
 - `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, Date Range rejection before workflow/provider calls, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
-- `web/src/ItineraryMap.test.tsx` verifies that the browser configures the same-origin Amap security proxy before loading the SDK.
+- `web/src/ItineraryMap.test.tsx` verifies that the browser configures the same-origin Amap security proxy before loading the SDK, then renders every overview marker and its cross-day relationship line.
 - `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, and manually retry a service error through the Web Client.
 
 ## Running and Verification

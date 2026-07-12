@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { downloadMarkdown, type PlanningResponse } from './planning'
 import { ItineraryMap } from './ItineraryMap'
 
@@ -18,7 +17,6 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
   const segment = plan.stay_segments[0]
   const estimate = plan.cost_estimate
   const isRiskyCandidate = result.status === 'planning_failure' || result.risky_candidate
-  const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const summary = [
     `${segment.travel_anchor} ${plan.day_count} 日${isRiskyCandidate ? '风险候选计划' : '旅行计划'}`,
     `${requirement.travelers} 人，预算 ${requirement.budget} 元`,
@@ -64,13 +62,13 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
         </div>
       </header>
 
-      <section className="itinerary-map" aria-label="行程地图">
+      <section className="itinerary-map" aria-label="主要地点总览">
         <div className="map-heading">
-          <div><p className="result-kicker">行程地图</p><h3>地点与日序</h3></div>
-          {result.map_presentation ? <div className="map-days"><button type="button" onClick={() => setSelectedDay(null)} className={selectedDay === null ? 'map-day-active' : ''}>全部</button>{segment.days.map((day) => <button type="button" key={day.number} onClick={() => setSelectedDay(day.number)} className={selectedDay === day.number ? 'map-day-active' : ''}>第 {day.number} 天</button>)}</div> : null}
+          <div><p className="result-kicker">行程总览</p><h3>主要地点总览</h3></div>
+          <p className="map-caption">按全程顺序展示主要景区与文化地标</p>
         </div>
-        {result.map_presentation ? <ol className="map-place-list">{result.map_presentation.places.filter((place) => selectedDay === null || place.day_number === selectedDay).map((place) => <li key={`${place.day_number}-${place.order}`}><span>{place.order}</span><strong>{place.name}</strong><small>第 {place.day_number} 天</small></li>)}</ol> : <p className="map-unavailable">当前计划没有可展示的已解析地点；行程卡片仍是完整、可信的阅读依据。</p>}
-        {result.map_presentation ? <ItineraryMap presentation={result.map_presentation} selectedDay={selectedDay} /> : null}
+        {result.map_presentation ? <ol className="map-place-list">{result.map_presentation.places.map((place) => <li key={`${place.day_number}-${place.order}`}><span>{place.order}</span><strong>{place.name}</strong><small>第 {place.day_number} 天</small></li>)}</ol> : <p className="map-unavailable">当前计划没有可展示的主要地点；行程卡片仍保留完整安排。</p>}
+        {result.map_presentation ? <ItineraryMap presentation={result.map_presentation} /> : null}
       </section>
 
       <div className="result-layout">
