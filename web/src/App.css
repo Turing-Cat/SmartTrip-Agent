@@ -284,7 +284,10 @@ button:focus-visible {
 .map-unavailable { margin: 14px 0 0; font-size: 13px; }
 .spatial-diagram-frame { margin-top: 16px; }
 .spatial-diagram { display: block; width: 100%; height: auto; overflow: visible; font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
-.spatial-mobile-key { display: none; }
+.spatial-mobile-key { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 9px 0 0; padding: 0; list-style: none; }
+.spatial-mobile-key li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; align-items: center; min-width: 0; color: #28464d; font-size: 11px; }
+.spatial-mobile-key span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #e8752e; color: #fff; font-size: 10px; font-weight: 900; }
+.spatial-mobile-key strong { overflow-wrap: anywhere; }
 .spatial-diagram-background { fill: #f7edd9; stroke: #d9c69f; stroke-width: 1.5; }
 .spatial-paper-flecks { color: #907e5f; opacity: .09; }
 .spatial-atmosphere { fill: none; stroke: #9caf9f; stroke-linecap: round; stroke-width: 1.4; opacity: .34; }
@@ -313,7 +316,7 @@ button:focus-visible {
 .spatial-evidence-note { margin: 10px 0 0; padding: 9px 12px; border-left: 3px solid #dc8a58; background: #fff8ef; color: #76513f; font-size: 12px; line-height: 1.6; }
 .spatial-diagram-caption { margin: 10px 0 0; color: #587179; font-size: 12px; line-height: 1.6; }
 @media (max-width: 680px) { .map-heading { align-items: start; flex-direction: column; } .map-place-list { grid-template-columns: 1fr; } .map-place-list li { border-right: 0; border-bottom: 1px solid #d6e7e3; } .map-place-list li:last-child { border-bottom: 0; } .spatial-place-fallback { grid-template-columns: 1fr; padding: 16px; } .spatial-place-fallback ol { grid-template-columns: 1fr; } }
-@media screen and (max-width: 680px) { .spatial-mobile-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 9px 0 0; padding: 0; list-style: none; } .spatial-mobile-key li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; align-items: center; min-width: 0; color: #28464d; font-size: 11px; } .spatial-mobile-key span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #e8752e; color: #fff; font-size: 10px; font-weight: 900; } .spatial-mobile-key strong { overflow-wrap: anywhere; } }
+@media screen and (max-width: 680px) { .spatial-mobile-key { display: grid; } }
 
 .meta-row {
   display: flex;
@@ -420,8 +423,23 @@ button:focus-visible {
 }
 
 .day-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin-bottom: 4px;
   font-size: 17px;
+}
+
+.day-number {
+  display: inline-grid;
+  min-width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8752e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
 }
 
 .day-card header p,
@@ -609,8 +627,8 @@ button:focus-visible {
 
 @media print {
   :root {
-    color: #17313a;
-    background: #fff;
+    color: #173f35;
+    background: #fbf4e5;
   }
 
   * {
@@ -620,7 +638,7 @@ button:focus-visible {
 
   body {
     min-width: 0;
-    background: #fff;
+    background: #fbf4e5;
   }
 
   .workbench {
@@ -645,11 +663,15 @@ button:focus-visible {
     overflow: visible;
     border: 0;
     border-radius: 0;
+    background: #fbf4e5;
     box-shadow: none;
   }
 
   .plan-result {
-    padding: 12mm;
+    padding: 9mm 10mm 8mm;
+    background:
+      radial-gradient(circle at 6% 3%, rgba(209, 144, 59, 0.09) 0 18mm, transparent 18.3mm),
+      linear-gradient(180deg, #fffaf0 0, #fbf4e5 82mm, #f8efdd 100%);
     font-family: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
@@ -657,70 +679,108 @@ button:focus-visible {
 
   .plan-heading {
     position: relative;
-    min-height: 68mm;
-    align-items: end;
-    padding: 14mm 12mm 11mm;
+    min-height: 47mm;
+    align-items: center;
+    padding: 8mm 10mm 7mm;
     overflow: hidden;
-    border: 0;
+    border: 1px solid #dbc69e;
     border-radius: 5mm;
     background:
-      radial-gradient(circle at 80% 18%, rgba(255, 255, 255, 0.28) 0 2mm, transparent 2.2mm),
-      radial-gradient(circle at 90% 34%, rgba(255, 255, 255, 0.2) 0 1.2mm, transparent 1.4mm),
-      linear-gradient(132deg, #123b43 0 52%, #177d70 52% 100%);
-    color: #fff;
+      radial-gradient(circle at 89% 24%, #df8b36 0 4mm, transparent 4.2mm),
+      linear-gradient(138deg, transparent 0 69%, rgba(31, 100, 83, 0.06) 69.2% 76%, transparent 76.2%),
+      #fff7e7;
+    color: #173f35;
   }
 
   .plan-heading::after {
     position: absolute;
-    top: 13mm;
-    right: -8mm;
-    width: 78mm;
-    height: 34mm;
-    border-top: 1.2mm dotted rgba(255, 255, 255, 0.48);
-    border-radius: 50%;
+    right: 10mm;
+    bottom: -7mm;
+    width: 52mm;
+    height: 25mm;
+    border: solid rgba(23, 63, 53, 0.15);
+    border-width: 1px 0 0 1px;
+    border-radius: 70% 0 0;
     content: "";
-    transform: rotate(-13deg);
+    transform: skewX(-25deg) rotate(-6deg);
   }
 
   .print-edition {
     display: block;
-    margin: 0 0 16mm;
-    color: #bfe7dc;
-    font-size: 9pt;
+    margin: 0 0 3mm;
+    color: #7b6b4e;
+    font-size: 7.5pt;
     font-weight: 800;
     letter-spacing: 0.14em;
   }
 
   .plan-heading .result-kicker {
-    color: #bfe7dc;
+    color: #27816d;
   }
 
   .plan-heading h2 {
-    color: #fff;
-    font-size: 27pt;
-    letter-spacing: -0.04em;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 2.2mm;
+    margin: 0 0 3mm;
+    color: #173f35;
+    font-family: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", serif;
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+  }
+
+  .trip-destination {
+    font-size: 30pt;
+  }
+
+  .trip-day-count {
+    color: #e26814;
+    font-size: 43pt;
+    font-weight: 800;
+  }
+
+  .trip-title-suffix {
+    font-size: 22pt;
   }
 
   .meta-row span {
-    border-color: rgba(255, 255, 255, 0.42);
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
+    border-color: #dcc99f;
+    background: rgba(255, 251, 239, 0.78);
+    color: #4d5e50;
   }
 
   .risk-banner {
-    margin-bottom: 5mm;
+    margin-bottom: 4mm;
     border: 1px solid #d98169;
     border-radius: 3mm;
+    background: #fff3eb;
     break-inside: avoid;
   }
 
   .itinerary-map {
-    margin-top: 7mm;
-    padding: 6mm;
-    border: 1px solid #b9ded4;
-    border-radius: 4mm;
-    background: #f5fbf9;
+    margin-top: 4mm;
+    padding: 4.5mm;
+    border: 1px solid #d8c39a;
+    border-radius: 5mm;
+    background: rgba(255, 250, 239, 0.82);
     break-inside: avoid;
+  }
+
+  .map-heading {
+    margin-bottom: 2mm;
+  }
+
+  .map-heading h3 {
+    color: #173f35;
+    font-family: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", serif;
+    font-size: 17pt;
+  }
+
+  .map-caption,
+  .spatial-diagram-caption,
+  .spatial-evidence-note {
+    color: #6b715f;
   }
 
   .map-place-list {
@@ -732,15 +792,17 @@ button:focus-visible {
   }
 
   .spatial-diagram {
-    max-height: 92mm;
+    width: 100%;
+    height: auto;
+    max-height: none;
     break-inside: avoid;
   }
 
   .result-layout {
     display: flex;
     flex-direction: column;
-    gap: 5mm;
-    margin-top: 7mm;
+    gap: 4mm;
+    margin-top: 5mm;
   }
 
   .itinerary-list,
@@ -764,21 +826,41 @@ button:focus-visible {
     display: none !important;
   }
 
-  .spatial-place-fallback { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 5mm; padding: 5mm; border-radius: 3mm; break-inside: avoid; }
+  .spatial-place-fallback { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 5mm; padding: 5mm; border-color: #d8c39a; border-radius: 3mm; background: #fffaf0; break-inside: avoid; }
   .spatial-place-fallback ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spatial-evidence-note { break-inside: avoid; }
 
   .plan-note,
   .summary-section,
   .day-card {
-    border-color: #b9ded4;
+    border-color: #d8c39a;
     border-radius: 3mm;
+    background: #fffaf0;
     box-shadow: none;
     break-inside: avoid;
   }
 
   .day-card header {
-    background: #e3f5ef;
+    border-bottom-color: #dbcba9;
+    background: linear-gradient(100deg, #e7f1df, #fff5dd);
+  }
+
+  .day-card h3 {
+    color: #173f35;
+  }
+
+  .day-number {
+    flex: 0 0 auto;
+    width: 9mm;
+    height: 9mm;
+    background: #df731f;
+    color: #fffaf0;
+    font-size: 8.5pt;
+  }
+
+  .summary-section h3,
+  .plan-note .result-kicker {
+    color: #1d6b5b;
   }
 
   .time-block {
@@ -787,7 +869,17 @@ button:focus-visible {
 
   .activity-rationale,
   .check-list span {
-    color: #3f5960;
+    color: #56655b;
+  }
+
+  .time-name,
+  .activity-kind,
+  .meal-suggestion {
+    color: #996229;
+  }
+
+  .cost-total {
+    color: #df731f;
   }
 
   .print-footer {
@@ -796,28 +888,28 @@ button:focus-visible {
     gap: 8mm;
     margin-top: 8mm;
     padding-top: 3mm;
-    border-top: 1px solid #b9ded4;
-    color: #587179;
+    border-top: 1px solid #d8c39a;
+    color: #6b715f;
     font-size: 8pt;
   }
 }
 
 @media print and (max-width: 560px) {
   .plan-heading {
-    min-height: 52mm;
-    padding: 9mm 8mm 8mm;
+    min-height: 41mm;
+    padding: 6mm 7mm;
   }
 
   .print-edition {
-    margin-bottom: 10mm;
+    margin-bottom: 2mm;
   }
 
-  .plan-heading h2 {
-    font-size: 23pt;
-  }
+  .trip-destination { font-size: 23pt; }
+  .trip-day-count { font-size: 33pt; }
+  .trip-title-suffix { font-size: 17pt; }
 
   .plan-result {
-    padding: 8mm;
+    padding: 6mm;
   }
 
   .map-heading {
@@ -835,7 +927,7 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .spatial-diagram {
-    max-height: 70mm;
+  .spatial-mobile-key {
+    display: grid;
   }
 }

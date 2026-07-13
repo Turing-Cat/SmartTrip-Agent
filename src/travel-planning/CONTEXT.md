@@ -110,7 +110,7 @@ A portable presentation of the final travel plan and check summary. The Web Plan
 _Avoid_: Long-term session history, account history
 
 **Visual Itinerary PDF**:
-A fixed-layout, mobile-readable travel booklet built from the same checked Planning Response as the Web Client, with a trip cover, ordered places, daily cards, cost estimate, and check status. It excludes workbench controls and remains clearly marked when it contains a Risky Candidate Plan.
+A fixed-layout, mobile-readable travel booklet built from the same checked Planning Response as the Web Client. A short warm-paper cover leads into a dominant whole-trip Itinerary Spatial Diagram, followed by coordinated cost/check summaries and complete daily cards. It excludes workbench controls and attraction-specific imagery, and remains clearly marked when it contains a Risky Candidate Plan.
 _Avoid_: Screenshot of the workbench, raw Markdown converted to PDF, booking document
 
 **Demo Scenario**:

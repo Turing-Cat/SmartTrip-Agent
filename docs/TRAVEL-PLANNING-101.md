@@ -93,7 +93,9 @@ The traveler-facing geographic overview is now an Itinerary Spatial Diagram rath
 
 The illustrated renderer now turns the same ordinary SVG DOM into a travel-booklet-style whole-trip overview for both the Web Client and Visual Itinerary PDF. Each Major Place uses one of six reusable category stamps rather than a unique attraction drawing. Coordinates pass through a monotonic nonlinear compression: north stays north and east stays east, but one distant place no longer squeezes nearby places into the same pixel. Labels try a fixed sequence of candidate positions, score overlaps against earlier labels and every node, and use a thin leader line back to the projected node. Because the algorithm has no randomness, the same Map Presentation always produces the same SVG.
 
-Long names use at most two visible lines and may end in an ellipsis, while the full name remains in the SVG title, mobile number index, and daily itinerary card. A single resolved place is centered and has no connector. When no Major Place has reliable coordinates, the empty SVG becomes a designed Key Place List; missing place names are called out below the visual. The final full-page booklet treatment remains a later ticket.
+Long names use at most two visible lines and may end in an ellipsis, while the full name remains in the SVG title, mobile number index, and daily itinerary card. A single resolved place is centered and has no connector. When no Major Place has reliable coordinates, the empty SVG becomes a designed Key Place List; missing place names are called out below the visual.
+
+The finished Visual Itinerary PDF uses a short warm-paper cover followed immediately by the dominant whole-trip spatial diagram. Ink green carries headings, SmartTrip teal carries spatial/category cues, and restrained orange highlights the trip length and day numbers; this same language continues through cost/check summaries and daily cards. The export adds no attraction photos or one-off generated artwork, so every visual claim still comes from the checked Planning Response. The browser print dialog creates the PDF from this dedicated print layout, not from Markdown and not from a screenshot of the workbench.
 
 The Planning API still derives a dedicated Map Presentation from Provider-backed POI evidence, but Map Presentation now expands to include controlled Place Motifs and enforces the nine-place capacity. Food, shopping, nightlife, lodging, and itinerary logistics remain in daily cards rather than becoming Major Places. The browser does not repeat POI search, classify names, or plan routes; raw Amap responses remain server-internal.
 
@@ -132,6 +134,12 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 地图是行程卡片的增强视图，不是第二个规划系统。后端只选取全程中的主要景区、博物馆与自然地标，按整趟旅行的顺序整理成一份 Map Presentation。小吃街、商圈、餐厅和酒店休息等细节仍保留在行程卡片中，但不占用地图坐标额度。浏览器只渲染这份总览数据，不再次搜索 POI 或调用路线服务。
 
 服务器继续使用 `AMAP_KEY` 调用高德 Web Service 来取得地点事实，但旅行者看到的主视图已经不再依赖浏览器地图瓦片。后端只把格式有效、范围合理的 Provider 经纬度交给前端；缺少可靠坐标的地点会显示在遗漏说明中，绝不补造坐标。只有一个已解析地点时仍显示其编号、名称与类别，但不画连线；零个已解析地点时改为关键地点清单。无论哪种状态，完整活动都保留在每日行程卡片中。旧浏览器 Key、SDK 与安全代理仍暂存于仓库，等待迁移最后一张清理票统一删除。
+
+### 可视化行程册
+
+网页工作台适合“填写、生成、修改需求”，PDF 行程册适合“出发前保存、旅途中翻看、转发给同行者”，所以两者共享同一份已核验数据，但不共享同一种排版。打印时表单和按钮会隐藏，短封面只负责说明目的地、天数、日期、人数和偏好；全程空间图紧随其后并成为首要视觉，费用、核验、偏好和每日早中晚安排继续完整保留。
+
+这不是把网页随手截成一张长图，也不是把 Markdown 换一个文件后缀。`@media print` 明确控制 A4 和窄屏打印排版，SVG 会保持矢量清晰度，移动版还会显示“编号—完整地点名”索引。视觉测试覆盖正常、风险候选、遗漏坐标、零地点、单地点和九地点压力数据，防止长行程只在普通样例里看起来正常。
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 

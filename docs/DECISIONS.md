@@ -479,3 +479,11 @@ Decision: The Web Client projects Provider coordinates with monotonic nonlinear 
 Reasoning: Linear projection makes a city cluster unreadable whenever one place is far away, while random or browser-measured placement would make screenshots and PDFs unstable. Separating node position, label position, and reading-order connection preserves approximate compass truth without pretending to know roads or exact scale. Reusable category symbols add character without falsely illustrating a named attraction.
 
 Lesson: A useful spatial overview does not need cartographic completeness. It needs stable evidence boundaries, an explicit visual grammar, and deterministic compromises that remain legible across screen and print.
+
+## 2026-07-13: Make the Spatial Diagram Dominant in a Warm Travel Booklet
+
+Decision: The Visual Itinerary PDF uses a compact warm-paper cover, then gives the full-width Itinerary Spatial Diagram the largest first-page region. Ink green, SmartTrip teal, and restrained orange continue through summaries and daily cards, with one orange day-number badge per card. The print layout preserves cost, checks, preference interpretation, adjustment guidance, and all daily time blocks, but adds no photographs or attraction-specific generated images. Mobile print adds a numbered full-name key, while the SVG itself remains the same deterministic component used on screen.
+
+Reasoning: The earlier dark 68 mm cover looked like a corporate report and forced the diagram into a 92 mm height cap, creating a small map and excessive whitespace—the opposite of the traveler's requested visual overview. A shorter cover and uncapped aspect-ratio SVG give the spatial story priority without inventing richer geographic evidence. Reusing palette and card grammar across the remaining information makes the long PDF feel like one booklet rather than a map followed by unrelated text.
+
+Lesson: Visual hierarchy should express the document's main question. Here that question is “where are the important places across the whole trip?”, so decoration supports the spatial overview while checked planning details remain complete and readable below it.

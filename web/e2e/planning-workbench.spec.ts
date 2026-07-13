@@ -193,3 +193,32 @@ test('mobile: nine clustered and outlying places do not overflow', async ({ page
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
   await expect(page.locator('body')).toHaveScreenshot('mobile-spatial-stress.png', { fullPage: true })
 })
+
+test('desktop print: nine clustered and outlying places stay legible in the booklet', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop')
+  await useSpatialStressFixture(page)
+  await page.goto('/')
+  await page.getByLabel('行程第 1 天').fill('2026-07-15')
+  await page.getByRole('button', { name: '生成并核验计划' }).click()
+
+  await page.emulateMedia({ media: 'print' })
+
+  await expect(page.getByLabel('第 9 站：远方地理参照点')).toBeVisible()
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
+  await expect(page.locator('body')).toHaveScreenshot('desktop-print-spatial-stress.png', { fullPage: true })
+})
+
+test('mobile print: nine clustered and outlying places keep their numbered key', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile')
+  await useSpatialStressFixture(page)
+  await page.goto('/')
+  await page.getByLabel('行程第 1 天').fill('2026-07-15')
+  await page.getByRole('button', { name: '生成并核验计划' }).click()
+
+  await page.emulateMedia({ media: 'print' })
+
+  await expect(page.getByLabel('第 9 站：远方地理参照点')).toBeVisible()
+  await expect(page.locator('.spatial-mobile-key')).toBeVisible()
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
+  await expect(page.locator('body')).toHaveScreenshot('mobile-print-spatial-stress.png', { fullPage: true })
+})

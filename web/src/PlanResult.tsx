@@ -45,14 +45,16 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           <span>请根据失败检查调整左侧需求后重新生成。</span>
         </section>
       ) : null}
-      <header className="plan-heading">
+      <header className="plan-heading" aria-label="可视化行程册封面">
         <div>
           <p className="print-edition" aria-hidden="true">SMARTTRIP · 可视化行程册</p>
           <p className="result-kicker">
             {isRiskyCandidate ? '未通过必需检查' : '已完成核验'}
           </p>
           <h2>
-            {segment.travel_anchor} {plan.day_count} 日{isRiskyCandidate ? '风险候选计划' : '计划'}
+            <span className="trip-destination">{segment.travel_anchor}</span>{' '}
+            <span className="trip-day-count">{plan.day_count}</span>{' '}
+            <span className="trip-title-suffix">日{isRiskyCandidate ? '风险候选计划' : '计划'}</span>
           </h2>
           <div className="meta-row">
             <span>{requirement.travelers} 人出行</span>
@@ -114,11 +116,12 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           </section>
 
           {segment.days.map((day) => (
-            <article className="day-card" key={day.number}>
+            <article className="day-card" key={day.number} aria-label={`第 ${day.number} 天行程`}>
               <header>
                 <div>
                   <h3>
-                    第 {day.number} 天：{day.theme}
+                    <span className="day-number" aria-hidden="true">D{day.number}</span>
+                    <span className="day-title">第 {day.number} 天：{day.theme}</span>
                   </h3>
                   <p>{day.calendar_date} · 基准住宿区域：{segment.lodging_base}</p>
                 </div>
