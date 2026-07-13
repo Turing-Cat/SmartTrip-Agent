@@ -1,6 +1,6 @@
 # Honest Spatial Evidence Fallbacks
 
-Status: ready-for-agent
+Status: resolved
 
 ## Parent
 
@@ -12,16 +12,16 @@ Make the Itinerary Spatial Diagram useful and honest when Provider-backed locati
 
 ## Acceptance criteria
 
-- [ ] A Major Place without reliable coordinates never receives invented or model-imputed coordinates.
-- [ ] Omitted place names are returned by Map Presentation and shown below the traveler-facing diagram.
-- [ ] Omitted places remain present in their daily itinerary cards.
-- [ ] One resolved place renders its number, label, and Place Motif without a Sequence Connector.
-- [ ] Zero resolved places render a designed key-place list rather than an empty SVG or fake spatial relationship.
-- [ ] Omitted-name, one-place, and zero-place states remain readable in the Web Client, mobile print, and A4 print.
-- [ ] Risky Candidate Plan warnings remain before the diagram or fallback content.
-- [ ] Tests assert the public API response and rendered traveler-visible behavior rather than private fallback helpers.
-- [ ] Default automation uses deterministic fake data and makes no real Provider calls.
-- [ ] Relevant domain and learning documentation stays consistent with the delivered slice.
+- [x] A Major Place without reliable coordinates never receives invented or model-imputed coordinates.
+- [x] Omitted place names are returned by Map Presentation and shown below the traveler-facing diagram.
+- [x] Omitted places remain present in their daily itinerary cards.
+- [x] One resolved place renders its number, label, and Place Motif without a Sequence Connector.
+- [x] Zero resolved places render a designed key-place list rather than an empty SVG or fake spatial relationship.
+- [x] Omitted-name, one-place, and zero-place states remain readable in the Web Client, mobile print, and A4 print.
+- [x] Risky Candidate Plan warnings remain before the diagram or fallback content.
+- [x] Tests assert the public API response and rendered traveler-visible behavior rather than private fallback helpers.
+- [x] Default automation uses deterministic fake data and makes no real Provider calls.
+- [x] Relevant domain and learning documentation stays consistent with the delivered slice.
 
 ## Blocked by
 
