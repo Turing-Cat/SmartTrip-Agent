@@ -4,87 +4,306 @@ type ItinerarySpatialDiagramProps = {
   presentation: NonNullable<PlanningResponse['map_presentation']>
 }
 
-type DiagramPlace = NonNullable<PlanningResponse['map_presentation']>['places'][number] & {
+type MapPlace = NonNullable<PlanningResponse['map_presentation']>['places'][number]
+
+type DiagramPlace = MapPlace & {
   x: number
   y: number
+  longitude: number
+  latitude: number
 }
 
-const width = 800
-const height = 360
-const padding = 72
-const motifLabels = {
+type LabelBox = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+type LaidOutPlace = DiagramPlace & {
+  label: LabelBox
+  labelLines: string[]
+  leaderX: number
+  leaderY: number
+}
+
+const width = 900
+const height = 500
+const nodePadding = 72
+const labelWidth = 178
+const labelHeight = 72
+const labelMargin = 18
+
+const motifLabels: Record<MapPlace['motif'], string> = {
   culture: '文化地点',
   urban_landmark: '城市地标',
   mountain: '山岳地点',
   water: '水域地点',
   nature: '自然地点',
-  generic: '关键地点',
-} as const
+  generic: '通用地点',
+}
+
+const motifNames: Record<MapPlace['motif'], string> = {
+  culture: '文化',
+  urban_landmark: '城市地标',
+  mountain: '山岳',
+  water: '水域',
+  nature: '自然',
+  generic: '通用',
+}
 
 export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagramProps) {
-  const places = projectPlaces(presentation.places)
-  const connectorPoints = places.map((place) => `${place.x},${place.y}`).join(' ')
+  const projectedPlaces = projectPlaces(presentation.places)
+  const places = layoutLabels(projectedPlaces)
+  const connectorPath = sequencePath(projectedPlaces)
 
   return (
-    <svg
+    <div className="spatial-diagram-frame">
+      <svg
       className="spatial-diagram"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label="全程关键地点空间示意图"
     >
       <title>全程关键地点空间示意图</title>
-      <rect className="spatial-diagram-background" width={width} height={height} rx="22" />
-      {places.length > 1 ? (
-        <polyline aria-label="地点顺序连线" className="spatial-sequence-connector" points={connectorPoints} />
+      <defs>
+        <PlaceMotifSymbols />
+        <pattern id="paper-fleck" width="34" height="34" patternUnits="userSpaceOnUse">
+          <circle cx="5" cy="8" r="1" />
+          <circle cx="26" cy="23" r=".8" />
+        </pattern>
+      </defs>
+
+      <rect className="spatial-diagram-background" width={width} height={height} rx="28" />
+      <rect className="spatial-paper-flecks" width={width} height={height} rx="28" fill="url(#paper-fleck)" aria-hidden="true" />
+      <g className="spatial-atmosphere" aria-hidden="true">
+        <path d="M-20 105 C105 38 178 142 300 76 S520 24 630 92 S810 148 930 62" />
+        <path d="M-30 132 C92 66 190 164 312 104 S520 54 646 118 S826 176 942 94" />
+        <path d="M38 438 C150 372 226 426 326 390 S526 332 648 396 S798 438 904 384" />
+        <path className="spatial-atmosphere-water" d="M48 413 C118 389 172 441 244 417 S374 392 452 422" />
+        <path className="spatial-atmosphere-mountain" d="M655 96 L710 38 L748 82 L783 50 L846 112" />
+      </g>
+      <g className="spatial-north-mark" aria-hidden="true">
+        <text x="846" y="42">北</text>
+        <path d="M850 51 L842 73 L850 67 L858 73 Z" />
+      </g>
+
+      {projectedPlaces.length > 1 ? (
+        <path aria-label="地点顺序连线" className="spatial-sequence-connector" d={connectorPath} />
       ) : null}
-      {places.map((place, index) => {
-        const labelAbove = index % 2 === 0
-        const labelY = place.y + (labelAbove ? -26 : 38)
-        return (
-          <g className="spatial-place" data-motif={place.motif} key={`${place.order}-${place.name}`}>
-            <title>{place.name}</title>
-            <circle className="spatial-place-node" cx={place.x} cy={place.y} r="15" />
-            <text className="spatial-place-order" x={place.x} y={place.y + 4} textAnchor="middle">
-              {place.order}
-            </text>
-            <text className="spatial-place-label" x={place.x} y={labelY} textAnchor="middle">
-              {place.name}
-            </text>
-            {places.length === 1 ? (
-              <text className="spatial-place-motif-label" x={place.x} y={place.y + 50} textAnchor="middle">
-                {motifLabels[place.motif]}
-              </text>
-            ) : null}
-          </g>
-        )
-      })}
-    </svg>
+
+      <g className="spatial-leader-lines" aria-hidden="true">
+        {places.map((place) => (
+          <line
+            key={`${place.order}-${place.name}`}
+            x1={round(place.x)}
+            y1={round(place.y)}
+            x2={place.leaderX}
+            y2={place.leaderY}
+          />
+        ))}
+      </g>
+
+      {places.map((place) => (
+        <g
+          aria-label={`第 ${place.order} 站：${place.name}`}
+          className="spatial-label-card"
+          data-spatial-label="true"
+          key={`label-${place.order}-${place.name}`}
+          transform={`translate(${place.label.x} ${place.label.y})`}
+        >
+          <title>{place.name}</title>
+          <rect width={place.label.width} height={place.label.height} rx="12" />
+          <use
+            aria-label={`${motifNames[place.motif]}地点图章`}
+            className="spatial-place-motif"
+            href={`#motif-${place.motif}`}
+            x="12"
+            y="15"
+            width="34"
+            height="34"
+          />
+          <text className="spatial-place-label" x="54" y="27">
+            {place.labelLines.map((line, index) => (
+              <tspan className="spatial-label-line" x="54" dy={index === 0 ? 0 : 17} key={line}>{line}</tspan>
+            ))}
+          </text>
+          <text className="spatial-place-motif-label" x="14" y="62">{motifLabels[place.motif]}</text>
+        </g>
+      ))}
+
+      {places.map((place) => (
+        <g className="spatial-place-node-group" key={`node-${place.order}-${place.name}`}>
+          <circle
+            aria-label={`${place.name}的空间位置`}
+            className="spatial-place-node-halo"
+            cx={round(place.x)}
+            cy={round(place.y)}
+            r="18"
+          />
+          <circle className="spatial-place-node" cx={round(place.x)} cy={round(place.y)} r="14" />
+          <text className="spatial-place-order" x={round(place.x)} y={round(place.y + 4)} textAnchor="middle">
+            {place.order}
+          </text>
+        </g>
+      ))}
+      </svg>
+      <ol className="spatial-mobile-key" aria-label="关键地点编号索引">
+        {places.map((place) => (
+          <li key={`mobile-key-${place.order}-${place.name}`}>
+            <span>{place.order}</span>
+            <strong>{place.name}</strong>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
-function projectPlaces(
-  places: NonNullable<PlanningResponse['map_presentation']>['places'],
-): DiagramPlace[] {
+function PlaceMotifSymbols() {
+  return (
+    <>
+      <symbol id="motif-culture" viewBox="0 0 32 32">
+        <path d="M4 13 L16 5 L28 13 M7 14 H25 M9 15 V25 M15 15 V25 M21 15 V25 M6 26 H26" />
+      </symbol>
+      <symbol id="motif-urban_landmark" viewBox="0 0 32 32">
+        <path d="M5 27 V12 H14 V27 M14 27 V6 H26 V27 M8 16 H11 M8 20 H11 M18 10 H22 M18 15 H22 M18 20 H22 M3 27 H29" />
+      </symbol>
+      <symbol id="motif-mountain" viewBox="0 0 32 32">
+        <path d="M3 26 L12 9 L17 17 L21 11 L29 26 Z M9 15 L12 18 L15 14" />
+      </symbol>
+      <symbol id="motif-water" viewBox="0 0 32 32">
+        <path d="M3 11 C7 7 11 15 16 11 S25 7 29 11 M3 17 C7 13 11 21 16 17 S25 13 29 17 M3 23 C7 19 11 27 16 23 S25 19 29 23" />
+      </symbol>
+      <symbol id="motif-nature" viewBox="0 0 32 32">
+        <path d="M7 25 C6 13 13 6 26 6 C26 19 19 26 7 25 Z M8 24 C13 18 17 14 23 10 M15 17 C13 14 11 12 9 11" />
+      </symbol>
+      <symbol id="motif-generic" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="10" />
+        <path d="M16 8 L19 14 L24 16 L19 18 L16 24 L13 18 L8 16 L13 14 Z" />
+      </symbol>
+    </>
+  )
+}
+
+function projectPlaces(places: MapPlace[]): DiagramPlace[] {
   const parsed = places.map((place) => {
     const [longitude, latitude] = place.location.split(',').map(Number)
     return { ...place, longitude, latitude }
   })
-  const longitudes = parsed.map((place) => place.longitude)
-  const latitudes = parsed.map((place) => place.latitude)
-  const minLongitude = Math.min(...longitudes)
-  const maxLongitude = Math.max(...longitudes)
-  const minLatitude = Math.min(...latitudes)
-  const maxLatitude = Math.max(...latitudes)
-  const longitudeSpan = maxLongitude - minLongitude || 1
-  const latitudeSpan = maxLatitude - minLatitude || 1
-
   if (parsed.length === 1) {
     return [{ ...parsed[0], x: width / 2, y: height / 2 }]
   }
 
-  return parsed.map((place) => ({
+  const xValues = compressAxis(parsed.map((place) => place.longitude), nodePadding, width - nodePadding)
+  const yValues = compressAxis(parsed.map((place) => place.latitude), height - nodePadding, nodePadding)
+  return parsed.map((place, index) => ({
     ...place,
-    x: padding + ((place.longitude - minLongitude) / longitudeSpan) * (width - padding * 2),
-    y: padding + ((maxLatitude - place.latitude) / latitudeSpan) * (height - padding * 2),
+    x: xValues[index],
+    y: yValues[index],
   }))
+}
+
+function compressAxis(values: number[], outputStart: number, outputEnd: number): number[] {
+  if (values.length === 0) return []
+  const sorted = [...values].sort((a, b) => a - b)
+  const center = median(sorted)
+  const deviations = values.map((value) => Math.abs(value - center)).sort((a, b) => a - b)
+  const smallestPositive = deviations.find((value) => value > 1e-9)
+  const scale = median(deviations) || smallestPositive || 1
+  const transformed = values.map((value) => Math.asinh((value - center) / scale))
+  const minimum = Math.min(...transformed)
+  const maximum = Math.max(...transformed)
+  const span = maximum - minimum
+  if (span < 1e-9) return values.map(() => (outputStart + outputEnd) / 2)
+  return transformed.map((value) => outputStart + ((value - minimum) / span) * (outputEnd - outputStart))
+}
+
+function median(sortedValues: number[]): number {
+  const middle = Math.floor(sortedValues.length / 2)
+  if (sortedValues.length % 2 === 1) return sortedValues[middle]
+  return (sortedValues[middle - 1] + sortedValues[middle]) / 2
+}
+
+function layoutLabels(places: DiagramPlace[]): LaidOutPlace[] {
+  const occupied: LabelBox[] = []
+  const nodeBoxes = places.map((place) => ({ x: place.x - 19, y: place.y - 19, width: 38, height: 38 }))
+
+  return places.map((place) => {
+    const candidates = labelCandidates(place.x, place.y)
+    const label = candidates.reduce((best, candidate, index) => {
+      const score = labelScore(candidate, occupied, nodeBoxes) + index * 8
+      return score < best.score ? { box: candidate, score } : best
+    }, { box: candidates[0], score: Number.POSITIVE_INFINITY }).box
+    occupied.push(label)
+    return {
+      ...place,
+      label,
+      labelLines: splitLabel(place.name),
+      leaderX: round(clamp(place.x, label.x, label.x + label.width)),
+      leaderY: round(clamp(place.y, label.y, label.y + label.height)),
+    }
+  })
+}
+
+function labelCandidates(x: number, y: number): LabelBox[] {
+  const raw = [
+    { x: x - labelWidth / 2, y: y - 104 },
+    { x: x - labelWidth / 2, y: y + 32 },
+    { x: x + 30, y: y - labelHeight / 2 },
+    { x: x - labelWidth - 30, y: y - labelHeight / 2 },
+    { x: x + 26, y: y - labelHeight - 26 },
+    { x: x - labelWidth - 26, y: y - labelHeight - 26 },
+    { x: x + 26, y: y + 26 },
+    { x: x - labelWidth - 26, y: y + 26 },
+  ]
+  return raw.map((candidate) => ({
+    x: round(clamp(candidate.x, labelMargin, width - labelMargin - labelWidth)),
+    y: round(clamp(candidate.y, labelMargin, height - labelMargin - labelHeight)),
+    width: labelWidth,
+    height: labelHeight,
+  }))
+}
+
+function labelScore(candidate: LabelBox, occupied: LabelBox[], nodes: LabelBox[]): number {
+  const labelOverlap = occupied.reduce((total, box) => total + overlapArea(candidate, box), 0)
+  const nodeOverlap = nodes.reduce((total, box) => total + overlapArea(candidate, box), 0)
+  return labelOverlap * 20 + nodeOverlap * 5
+}
+
+function overlapArea(first: LabelBox, second: LabelBox): number {
+  const overlapWidth = Math.max(0, Math.min(first.x + first.width, second.x + second.width) - Math.max(first.x, second.x))
+  const overlapHeight = Math.max(0, Math.min(first.y + first.height, second.y + second.height) - Math.max(first.y, second.y))
+  return overlapWidth * overlapHeight
+}
+
+function splitLabel(name: string): string[] {
+  const characters = Array.from(name)
+  const firstLine = characters.slice(0, 8).join('')
+  const remainder = characters.slice(8)
+  if (remainder.length === 0) return [firstLine]
+  const secondLine = remainder.length > 8
+    ? `${remainder.slice(0, 7).join('')}…`
+    : remainder.join('')
+  return [firstLine, secondLine]
+}
+
+function sequencePath(places: DiagramPlace[]): string {
+  if (places.length < 2) return ''
+  const [first, ...rest] = places
+  let previous = first
+  return rest.reduce((path, place) => {
+    const horizontalBend = (place.x - previous.x) * 0.38
+    const next = `${path} C ${round(previous.x + horizontalBend)} ${round(previous.y)}, ${round(place.x - horizontalBend)} ${round(place.y)}, ${round(place.x)} ${round(place.y)}`
+    previous = place
+    return next
+  }, `M ${round(first.x)} ${round(first.y)}`)
+}
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.min(maximum, Math.max(minimum, value))
+}
+
+function round(value: number): number {
+  return Math.round(value * 10) / 10
 }

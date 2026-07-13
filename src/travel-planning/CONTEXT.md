@@ -78,7 +78,7 @@ _Avoid_: Raw Markdown as primary UI, unstructured chat answer
 
 **Itinerary Spatial Diagram**:
 A single static, responsive whole-trip SVG that places only Major Places from provider-backed coordinates without splitting or grouping them by Travel Day or Stay Segment. It uses reusable Place Motifs and decorative terrain-like atmosphere, preserves approximate compass direction, and may compress distance or displace labels for legibility; it has no pan, zoom, hover dependency, or navigation interaction.
-It is titled "全程关键地点" and always states that positions are illustrative, distances are not to scale, and Sequence Connectors are neither roads nor navigation routes.
+It is titled "全程关键地点" and always states that positions are illustrative, distances are not to scale, and Sequence Connectors are neither roads nor navigation routes. Its deterministic layout uses the same input to produce the same projection and label placement; a compact number-to-name index supports small-screen reading without introducing Travel Day groups.
 _Avoid_: Itinerary Map, route map, 环线, real road route, navigation diagram
 
 **Place Motif**:

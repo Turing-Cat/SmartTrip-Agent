@@ -282,13 +282,26 @@ button:focus-visible {
 .map-place-list strong { color: #173b42; }
 .map-place-list small, .map-unavailable { color: #587179; }
 .map-unavailable { margin: 14px 0 0; font-size: 13px; }
-.spatial-diagram { display: block; width: 100%; height: auto; margin-top: 16px; overflow: visible; }
-.spatial-diagram-background { fill: #edf8f3; stroke: #b9d9d3; }
-.spatial-sequence-connector { fill: none; stroke: #6a9ba1; stroke-linecap: round; stroke-linejoin: round; stroke-width: 5; }
-.spatial-place-node { fill: #177d70; stroke: #fff; stroke-width: 3; }
-.spatial-place-order { fill: #fff; font-size: 12px; font-weight: 800; }
-.spatial-place-label { fill: #173b42; font-size: 14px; font-weight: 800; paint-order: stroke; stroke: #edf8f3; stroke-linejoin: round; stroke-width: 5px; }
-.spatial-place-motif-label { fill: #177d70; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+.spatial-diagram-frame { margin-top: 16px; }
+.spatial-diagram { display: block; width: 100%; height: auto; overflow: visible; font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.spatial-mobile-key { display: none; }
+.spatial-diagram-background { fill: #f7edd9; stroke: #d9c69f; stroke-width: 1.5; }
+.spatial-paper-flecks { color: #907e5f; opacity: .09; }
+.spatial-atmosphere { fill: none; stroke: #9caf9f; stroke-linecap: round; stroke-width: 1.4; opacity: .34; }
+.spatial-atmosphere-water { stroke: #72aeb4; stroke-dasharray: 3 8; }
+.spatial-atmosphere-mountain { fill: #dce2d3; stroke: #8da096; stroke-width: 2; }
+.spatial-north-mark { fill: #214a3e; opacity: .78; }
+.spatial-north-mark text { font-family: "Noto Serif SC", "Songti SC", serif; font-size: 13px; font-weight: 800; }
+.spatial-north-mark path { fill: #214a3e; }
+.spatial-sequence-connector { fill: none; stroke: #287f74; stroke-dasharray: 2 11; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; opacity: .72; }
+.spatial-leader-lines { stroke: #8a7659; stroke-width: 1.2; opacity: .65; }
+.spatial-label-card > rect { fill: #fffbf1; fill-opacity: .94; stroke: #cfbc95; stroke-width: 1; }
+.spatial-place-motif { fill: none; stroke: #1f7569; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.spatial-place-node-halo { fill: #fff8e8; stroke: #e8752e; stroke-width: 1.5; }
+.spatial-place-node { fill: #e8752e; stroke: #fff8e8; stroke-width: 2; }
+.spatial-place-order { fill: #fff; font-size: 12px; font-weight: 900; }
+.spatial-place-label { fill: #173f35; font-size: 13px; font-weight: 800; }
+.spatial-place-motif-label { fill: #8c6e4b; font-size: 9px; font-weight: 700; letter-spacing: .1em; }
 .spatial-place-fallback { display: grid; grid-template-columns: minmax(0, .8fr) minmax(260px, 1.2fr); gap: 22px; margin-top: 16px; padding: 22px; border: 1px dashed #8dbab0; border-radius: 16px; background: linear-gradient(135deg, #edf8f3, #f8fcfa); }
 .spatial-place-fallback h4 { margin: 2px 0 8px; color: #17313a; font-size: 20px; }
 .spatial-place-fallback p { margin: 0; color: #587179; font-size: 13px; line-height: 1.7; }
@@ -300,6 +313,7 @@ button:focus-visible {
 .spatial-evidence-note { margin: 10px 0 0; padding: 9px 12px; border-left: 3px solid #dc8a58; background: #fff8ef; color: #76513f; font-size: 12px; line-height: 1.6; }
 .spatial-diagram-caption { margin: 10px 0 0; color: #587179; font-size: 12px; line-height: 1.6; }
 @media (max-width: 680px) { .map-heading { align-items: start; flex-direction: column; } .map-place-list { grid-template-columns: 1fr; } .map-place-list li { border-right: 0; border-bottom: 1px solid #d6e7e3; } .map-place-list li:last-child { border-bottom: 0; } .spatial-place-fallback { grid-template-columns: 1fr; padding: 16px; } .spatial-place-fallback ol { grid-template-columns: 1fr; } }
+@media screen and (max-width: 680px) { .spatial-mobile-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 9px 0 0; padding: 0; list-style: none; } .spatial-mobile-key li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; align-items: center; min-width: 0; color: #28464d; font-size: 11px; } .spatial-mobile-key span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #e8752e; color: #fff; font-size: 10px; font-weight: 900; } .spatial-mobile-key strong { overflow-wrap: anywhere; } }
 
 .meta-row {
   display: flex;

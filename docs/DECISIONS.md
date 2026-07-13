@@ -471,3 +471,11 @@ Decision: Map Presentation accepts only parseable, finite, in-range Provider lon
 Reasoning: Missing coordinates are an evidence limitation, not permission to estimate a location and not a reason to erase an otherwise useful activity. The fallback must distinguish “we know this place belongs in the itinerary” from “we know where to draw it.” A list preserves the first fact without falsely claiming the second.
 
 Lesson: Honest visualization includes honest non-visual states. When the evidence needed for a spatial relationship is absent, changing the representation is safer than filling the gap with plausible-looking geometry.
+
+## 2026-07-13: Use Deterministic Illustrated Layout Instead of Map Geometry
+
+Decision: The Web Client projects Provider coordinates with monotonic nonlinear compression, keeps numbered nodes at those projected positions, and places label cards through a deterministic candidate-and-overlap scoring pass. Six reusable SVG Place Motifs communicate broad category. One dotted, no-arrow Sequence Connector reads only global itinerary order; thinner solid leader lines connect displaced labels to nodes. Abstract contour, mountain, water, and paper marks are decorative, and narrow screens add a number-to-full-name index rather than requiring travelers to zoom.
+
+Reasoning: Linear projection makes a city cluster unreadable whenever one place is far away, while random or browser-measured placement would make screenshots and PDFs unstable. Separating node position, label position, and reading-order connection preserves approximate compass truth without pretending to know roads or exact scale. Reusable category symbols add character without falsely illustrating a named attraction.
+
+Lesson: A useful spatial overview does not need cartographic completeness. It needs stable evidence boundaries, an explicit visual grammar, and deterministic compromises that remain legible across screen and print.

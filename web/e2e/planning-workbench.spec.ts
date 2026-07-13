@@ -20,6 +20,34 @@ async function useSpatialFallback(
   })
 }
 
+async function useSpatialStressFixture(page: Page) {
+  await page.route('**/api/plans', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.map_presentation.places = [
+      { day_number: 1, order: 1, name: '成都大熊猫繁育研究基地月亮产房区域', location: '104.145,30.734', motif: 'nature' },
+      { day_number: 1, order: 2, name: '金沙遗址博物馆', location: '104.013,30.681', motif: 'culture' },
+      { day_number: 2, order: 3, name: '四川博物院', location: '104.034,30.660', motif: 'culture' },
+      { day_number: 2, order: 4, name: '天府国际金融中心双塔城市观景区域', location: '104.064,30.657', motif: 'urban_landmark' },
+      { day_number: 3, order: 5, name: '青城山', location: '103.570,30.905', motif: 'mountain' },
+      { day_number: 3, order: 6, name: '都江堰水利工程景区', location: '103.619,31.002', motif: 'water' },
+      { day_number: 4, order: 7, name: '人民公园', location: '104.055,30.657', motif: 'nature' },
+      { day_number: 4, order: 8, name: '东郊记忆艺术区', location: '104.124,30.673', motif: 'generic' },
+      { day_number: 4, order: 9, name: '远方地理参照点', location: '116.397,39.908', motif: 'urban_landmark' },
+    ]
+    body.map_presentation.overlays = [{
+      day_number: 1,
+      origin_name: '不使用的真实路线起点',
+      destination_name: '不使用的真实路线终点',
+      geometry: '999,999;888,888',
+      kind: 'route_geometry',
+    }]
+    body.map_presentation.omitted_activity_names = []
+    body.plan.stay_segments[0].days[0].time_blocks[1].activity.name = '成都大熊猫繁育研究基地月亮产房区域'
+    await route.fulfill({ response, json: body })
+  })
+}
+
 test('desktop: a successful demo plan is readable and exportable', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop')
   await page.goto('/')
@@ -138,4 +166,30 @@ test('mobile print: risky zero-place fallback stays after the warning', async ({
   await expect(page.getByRole('heading', { name: '关键地点列表' })).toBeVisible()
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
   await expect(page.locator('body')).toHaveScreenshot('mobile-print-risky-zero-place-fallback.png', { fullPage: true })
+})
+
+test('desktop: nine clustered and outlying places form a readable deterministic diagram', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop')
+  await useSpatialStressFixture(page)
+  await page.goto('/')
+  await page.getByLabel('行程第 1 天').fill('2026-07-15')
+  await page.getByRole('button', { name: '生成并核验计划' }).click()
+
+  await expect(page.getByLabel('第 9 站：远方地理参照点')).toBeVisible()
+  await expect(page.getByLabel('第 1 站：成都大熊猫繁育研究基地月亮产房区域')).toBeVisible()
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
+  await expect(page.locator('body')).toHaveScreenshot('desktop-spatial-stress.png', { fullPage: true })
+})
+
+test('mobile: nine clustered and outlying places do not overflow', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile')
+  await useSpatialStressFixture(page)
+  await page.goto('/')
+  await page.getByLabel('行程第 1 天').fill('2026-07-15')
+  await page.getByRole('button', { name: '生成并核验计划' }).click()
+
+  await expect(page.getByLabel('第 9 站：远方地理参照点')).toBeVisible()
+  await expect(page.getByLabel('第 1 站：成都大熊猫繁育研究基地月亮产房区域')).toBeVisible()
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
+  await expect(page.locator('body')).toHaveScreenshot('mobile-spatial-stress.png', { fullPage: true })
 })

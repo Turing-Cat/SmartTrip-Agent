@@ -11,6 +11,30 @@ from smarttrip_agent.models import Activity, PoiReference, StaySegment, Structur
 
 
 class MapPresentationTests(unittest.TestCase):
+    def test_api_assigns_the_complete_controlled_motif_vocabulary_from_structured_kinds(self) -> None:
+        activities = (
+            Activity("文化地标", "历史文化", "文化体验。"),
+            Activity("城市观景台", "城市地标", "城市体验。"),
+            Activity("山地景区", "山地", "山岳体验。"),
+            Activity("湖泊景区", "湖泊", "水域体验。"),
+            Activity("自然公园", "自然风景", "自然体验。"),
+            Activity("中央艺术公园", "艺术体验", "未归入受控类别。"),
+        )
+        result = WorkflowResult(
+            requirement=TravelRequirement("成都", 1, 2, 3000, ("历史文化",), "轻松", date(2026, 7, 15)),
+            plan=StructuredTravelPlan((StaySegment("成都", "春熙路", (TravelDay(1, "六类地点", tuple(TimeBlock(f"时段 {index}", activity) for index, activity in enumerate(activities, start=1)), date(2026, 7, 15)),)),), "约 3000 元"),
+            check_summary=(),
+            status="success",
+            travel_data=TravelDataBundle("成都", "510100", None, tuple(PoiReference(activity.name, "地址", f"104.{index},30.6", "景点") for index, activity in enumerate(activities, start=1)), (), (), ()),
+        )
+
+        response = planning_response_from_result(result, "文化")
+
+        self.assertEqual(
+            [place.motif for place in response.map_presentation.places],
+            ["culture", "urban_landmark", "mountain", "water", "nature", "generic"],
+        )
+
     def test_map_presentation_caps_major_places_and_assigns_controlled_motifs(self) -> None:
         activities = tuple(
             Activity(
