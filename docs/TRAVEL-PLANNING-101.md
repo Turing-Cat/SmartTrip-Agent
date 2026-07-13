@@ -91,7 +91,7 @@ Route mode selection, POI identity, coordinates, provider calls, caching, retrie
 
 The traveler-facing geographic overview is now an Itinerary Spatial Diagram rather than an interactive browser map. The Planning API selects at most nine Major Places, preserves their full names, Provider-backed coordinates, and global appearance order, and assigns each one a controlled Place Motif. The Web Client projects those facts into a static SVG titled “全程关键地点”; it never receives viewport-specific drawing coordinates from the backend.
 
-The first migration slice renders numbered nodes and a simple Sequence Connector from the same ordinary SVG DOM in both the Web Client and Visual Itinerary PDF. It always explains that positions are illustrative, distances are not to scale, and the connector is neither a real road nor a navigation route. Detailed Place Motifs, nonlinear distance compression, collision handling, and the finished illustrated-booklet treatment remain later tickets; structured itinerary cards remain authoritative throughout.
+The first migration slice renders numbered nodes and a simple Sequence Connector from the same ordinary SVG DOM in both the Web Client and Visual Itinerary PDF. It always explains that positions are illustrative, distances are not to scale, and the connector is neither a real road nor a navigation route. A single resolved place is centered and has no connector. When no Major Place has reliable coordinates, the empty SVG becomes a designed Key Place List; missing place names are called out below the visual while the complete activities remain in daily cards. Detailed illustrated Place Motifs, nonlinear distance compression, collision handling, and the finished booklet treatment remain later tickets.
 
 The Planning API still derives a dedicated Map Presentation from Provider-backed POI evidence, but Map Presentation now expands to include controlled Place Motifs and enforces the nine-place capacity. Food, shopping, nightlife, lodging, and itinerary logistics remain in daily cards rather than becoming Major Places. The browser does not repeat POI search, classify names, or plan routes; raw Amap responses remain server-internal.
 
@@ -129,7 +129,7 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 
 地图是行程卡片的增强视图，不是第二个规划系统。后端只选取全程中的主要景区、博物馆与自然地标，按整趟旅行的顺序整理成一份 Map Presentation。小吃街、商圈、餐厅和酒店休息等细节仍保留在行程卡片中，但不占用地图坐标额度。浏览器只渲染这份总览数据，不再次搜索 POI 或调用路线服务。
 
-服务器使用 `AMAP_KEY` 调用高德 Web Service；浏览器使用独立的 `VITE_AMAP_MAP_KEY` 加载高德 JavaScript API。浏览器 Key 可以受到域名限制，但仍不应替代服务器密钥。与浏览器 Key 配对的 `AMAP_JS_SECURITY_CODE` 只保存在后端环境中，前端在加载 SDK 前把 `serviceHost` 指向 FastAPI 的同源 `/_AMapService` 代理。没有浏览器 Key、安全码、SDK 或已解析地点时，地图只降级为地点清单和提示，永远不影响已生成的行程卡片。
+服务器继续使用 `AMAP_KEY` 调用高德 Web Service 来取得地点事实，但旅行者看到的主视图已经不再依赖浏览器地图瓦片。后端只把格式有效、范围合理的 Provider 经纬度交给前端；缺少可靠坐标的地点会显示在遗漏说明中，绝不补造坐标。只有一个已解析地点时仍显示其编号、名称与类别，但不画连线；零个已解析地点时改为关键地点清单。无论哪种状态，完整活动都保留在每日行程卡片中。旧浏览器 Key、SDK 与安全代理仍暂存于仓库，等待迁移最后一张清理票统一删除。
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 

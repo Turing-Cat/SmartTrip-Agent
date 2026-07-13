@@ -21,6 +21,12 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
     const firstActivity = day.time_blocks[0]?.activity
     return firstActivity ? [{ dayNumber: day.number, name: firstActivity.name }] : []
   })
+  const mapPresentation = result.map_presentation
+  const omittedPlaceNames = mapPresentation?.omitted_activity_names ?? []
+  const fallbackPlaceNames = omittedPlaceNames.length > 0
+    ? omittedPlaceNames
+    : firstScheduledActivities.map((place) => place.name)
+  const hasResolvedPlaces = Boolean(mapPresentation?.places.length)
   const summary = [
     `${segment.travel_anchor} ${plan.day_count} 日${isRiskyCandidate ? '风险候选计划' : '旅行计划'}`,
     `${requirement.travelers} 人，预算 ${requirement.budget} 元`,
@@ -75,7 +81,27 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           <div><p className="result-kicker">行程总览</p><h3>全程关键地点</h3></div>
           <p className="map-caption">按全程顺序展示主要景区与文化地标</p>
         </div>
-        {result.map_presentation ? <ItinerarySpatialDiagram presentation={result.map_presentation} /> : <><p className="map-unavailable screen-only">当前计划没有可展示的主要地点；行程卡片仍保留完整安排。</p><ol className="print-place-list">{firstScheduledActivities.map((place) => <li key={place.dayNumber}><span>{place.dayNumber}</span><strong>{place.name}</strong><small>第 {place.dayNumber} 天首项安排</small></li>)}</ol></>}
+        {hasResolvedPlaces && mapPresentation ? (
+          <ItinerarySpatialDiagram presentation={mapPresentation} />
+        ) : (
+          <section className="spatial-place-fallback" aria-labelledby="key-place-list-title">
+            <div>
+              <p className="fallback-kicker">空间证据暂缺</p>
+              <h4 id="key-place-list-title">关键地点列表</h4>
+              <p>可靠坐标暂不可用，因此不绘制地点方位或连线；详细安排仍以每日行程卡片为准。</p>
+            </div>
+            <ol>
+              {fallbackPlaceNames.map((name, index) => (
+                <li key={`${index}-${name}`}><span>{index + 1}</span><strong>{name}</strong></li>
+              ))}
+            </ol>
+          </section>
+        )}
+        {omittedPlaceNames.length > 0 ? (
+          <p className="spatial-evidence-note" aria-label="地点坐标说明">
+            以下地点因缺少可靠坐标，未绘入空间示意图：{omittedPlaceNames.join('、')}。
+          </p>
+        ) : null}
         <p className="spatial-diagram-caption">地点方位为视觉示意，不按距离比例；编号表示行程中的出现顺序，连线不代表真实道路或导航路线。</p>
       </section>
 

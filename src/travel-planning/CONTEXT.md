@@ -97,6 +97,10 @@ _Avoid_: Route Overlay, road line, daily route, navigation path
 The deliberate Planning Response subset used to render an Itinerary Spatial Diagram, containing globally ordered Major Places with provider-backed coordinates, backend-assigned Place Motifs, and the names omitted for missing evidence. It carries geographic and presentation facts but no viewport-specific drawing coordinates; projection, distance compression, collision handling, and SVG layout belong to the Web Client.
 _Avoid_: Raw Amap response, browser-side route planning, internal Travel Data Bundle
 
+**Spatial Evidence Fallback**:
+The traveler-facing presentation used when some or all Major Places lack reliable Provider coordinates. Resolved places remain in the diagram, omitted names appear in an evidence note, one resolved place has no Sequence Connector, and zero resolved places become a Key Place List instead of an empty SVG or invented spatial relationship. Daily itinerary cards remain authoritative and unchanged.
+_Avoid_: Fake map, imputed coordinate, silent omission, planning failure
+
 **Major Place**:
 One of at most nine attractions, cultural landmarks, or natural destinations selected to represent the whole trip spatially. Food, shopping, nightlife, generic family activities, lodging, and itinerary logistics are itinerary details rather than Major Places; the limit is a capacity, not a target.
 _Avoid_: Every activity, every Resolved Place, map stop

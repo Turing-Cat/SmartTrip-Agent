@@ -12,6 +12,14 @@ type DiagramPlace = NonNullable<PlanningResponse['map_presentation']>['places'][
 const width = 800
 const height = 360
 const padding = 72
+const motifLabels = {
+  culture: '文化地点',
+  urban_landmark: '城市地标',
+  mountain: '山岳地点',
+  water: '水域地点',
+  nature: '自然地点',
+  generic: '关键地点',
+} as const
 
 export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagramProps) {
   const places = projectPlaces(presentation.places)
@@ -27,7 +35,7 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
       <title>全程关键地点空间示意图</title>
       <rect className="spatial-diagram-background" width={width} height={height} rx="22" />
       {places.length > 1 ? (
-        <polyline className="spatial-sequence-connector" points={connectorPoints} />
+        <polyline aria-label="地点顺序连线" className="spatial-sequence-connector" points={connectorPoints} />
       ) : null}
       {places.map((place, index) => {
         const labelAbove = index % 2 === 0
@@ -42,6 +50,11 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
             <text className="spatial-place-label" x={place.x} y={labelY} textAnchor="middle">
               {place.name}
             </text>
+            {places.length === 1 ? (
+              <text className="spatial-place-motif-label" x={place.x} y={place.y + 50} textAnchor="middle">
+                {motifLabels[place.motif]}
+              </text>
+            ) : null}
           </g>
         )
       })}
@@ -64,6 +77,10 @@ function projectPlaces(
   const maxLatitude = Math.max(...latitudes)
   const longitudeSpan = maxLongitude - minLongitude || 1
   const latitudeSpan = maxLatitude - minLatitude || 1
+
+  if (parsed.length === 1) {
+    return [{ ...parsed[0], x: width / 2, y: height / 2 }]
+  }
 
   return parsed.map((place) => ({
     ...place,

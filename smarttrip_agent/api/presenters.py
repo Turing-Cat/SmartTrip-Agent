@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from smarttrip_agent.api.schemas import (
     ActivityResponse,
     CheckResponse,
@@ -105,7 +107,11 @@ def planning_response_from_result(
 def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResponse | None:
     if result.travel_data is None:
         return None
-    locations = {poi.name: poi.location for poi in result.travel_data.activity_pois if poi.location}
+    locations = {
+        poi.name: poi.location
+        for poi in result.travel_data.activity_pois
+        if poi.location and _is_reliable_location(poi.location)
+    }
     places: list[MapPlace] = []
     omitted: list[str] = []
     candidates = [
@@ -145,6 +151,21 @@ def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResp
         places=[MapPlaceResponse(**place.__dict__) for place in presentation.places],
         overlays=[MapOverlayResponse(**overlay.__dict__) for overlay in presentation.overlays],
         omitted_activity_names=list(presentation.omitted_activity_names),
+    )
+
+
+def _is_reliable_location(location: str) -> bool:
+    try:
+        longitude_text, latitude_text = location.split(",")
+        longitude = float(longitude_text)
+        latitude = float(latitude_text)
+    except (TypeError, ValueError):
+        return False
+    return (
+        math.isfinite(longitude)
+        and math.isfinite(latitude)
+        and -180 <= longitude <= 180
+        and -90 <= latitude <= 90
     )
 
 

@@ -44,7 +44,7 @@ Read the code in this order:
 
 10. `smarttrip_agent/api/presenters.py`
 
-   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. It also selects at most nine Major Places, preserves Provider-backed coordinates and global order, and assigns one controlled Place Motif for the Itinerary Spatial Diagram. This is the Web boundary that prevents raw Provider data, viewport coordinates, prompts, and LangGraph state from leaking into the browser.
+   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. It also selects at most nine Major Places, accepts only parseable in-range Provider coordinates, preserves the original coordinate strings and global order, assigns one controlled Place Motif, and reports omitted Major Place names. This is the Web boundary that prevents raw Provider data, invented coordinates, viewport coordinates, prompts, and LangGraph state from leaking into the browser.
 
 11. `smarttrip_agent/logging_config.py`, `smarttrip_agent/config.py`, `smarttrip_agent/api/amap_proxy.py`, and `smarttrip_agent/api/app.py`
 
@@ -56,7 +56,7 @@ Read the code in this order:
 
 13. `web/src/ItinerarySpatialDiagram.tsx`
 
-   Projects Map Presentation coordinates into one static responsive SVG, renders globally numbered Major Places and a basic Sequence Connector, and exposes the full names through SVG text. It owns drawing coordinates while the Planning API remains the source of geographic facts. The current slice deliberately leaves illustrated motifs, nonlinear compression, and collision handling to their later ticket.
+   Projects Map Presentation coordinates into one static responsive SVG, renders globally numbered Major Places and a basic Sequence Connector, and exposes the full names through SVG text. One place is centered without a connector. `PlanResult.tsx` owns the surrounding Spatial Evidence Fallback: it lists omitted names and replaces a zero-place SVG with a printable Key Place List while daily cards keep the original activities. The current slice deliberately leaves illustrated motif symbols, nonlinear compression, and collision handling to their later ticket.
 
 14. `web/src/ItineraryMap.tsx`
 
@@ -89,13 +89,13 @@ Read the code in this order:
 - `tests/test_amap_js_proxy.py` verifies the server-only Amap JS security code boundary and same-origin proxy route.
 - `tests/test_planning_api.py` verifies the complete successful Planning Response, including its one Stay Segment, Date Range rejection before workflow/provider calls, API request validation, Real Mode provider construction, and stable configuration/provider/timeout error bodies at the FastAPI route boundary. It intentionally avoids the deprecated `TestClient` path in the installed FastAPI/httpx combination and directly invokes the validated route function.
 - `web/src/ItineraryMap.test.tsx` verifies that the browser configures the same-origin Amap security proxy before loading the SDK, then renders every overview marker and its cross-day relationship line.
-- `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, and manually retry a service error through the Web Client.
+- `web/src/App.test.tsx` verifies that a user can submit the form and read structured itinerary, correct a rejected region-level destination, see a single active request's explanatory progress, manually retry a service error, and read omitted-name, one-place, zero-place, and Risky Candidate spatial states through the Web Client.
 - `tests/test_docker_build_run_script.py` verifies that the one-command Docker workflow rejects missing keys before invoking Docker, builds and replaces the named container with complete configuration, and reads `.env` as data without executing it as a shell script.
 
 ## Running and Verification
 
 All commands for local startup, real and Demo modes, Docker build/run, testing, smoke checks, and diagnostic logs live in [RUNBOOK.md](RUNBOOK.md). `scripts/docker-build-run.sh` is the safe one-command local Docker path: it validates required configuration before building and replaces only the named SmartTrip container. Keep the runbook as the single source of truth when commands change.
 
-`npm run test:e2e` starts an explicit Demo API and Vite server, then uses Playwright Chromium to verify a desktop success plan and a mobile risky candidate. Screenshot baselines live under `web/e2e/planning-workbench.spec.ts-snapshots/`.
+`npm run test:e2e` starts an explicit Demo API and Vite server, then uses Playwright Chromium to verify a desktop success plan, a mobile risky candidate, and deterministic one-place/zero-place Spatial Evidence Fallbacks in desktop A4 and mobile print. Screenshot baselines live under `web/e2e/planning-workbench.spec.ts-snapshots/`; boundary fixtures derive from the real Demo API response and never call external Providers.
 
 The `Dockerfile` is a two-stage build: Node produces `web/dist`; the final Python image copies it to `web/dist`, and `smarttrip_agent/api/app.py` mounts its assets and SPA fallback only after `/api` routes are registered.

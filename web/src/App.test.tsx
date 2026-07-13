@@ -106,6 +106,7 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(screen.getByText('费用估算')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '全程关键地点' })).toBeInTheDocument()
   expect(screen.getByRole('img', { name: '全程关键地点空间示意图' })).toBeInTheDocument()
+  expect(screen.getByText('以下地点因缺少可靠坐标，未绘入空间示意图：未解析地点。')).toBeInTheDocument()
   expect(screen.getByText('地点方位为视觉示意，不按距离比例；编号表示行程中的出现顺序，连线不代表真实道路或导航路线。')).toBeInTheDocument()
   expect(document.querySelector('script[data-amap-sdk]')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '全部' })).not.toBeInTheDocument()
@@ -116,6 +117,58 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(screen.getByRole('button', { name: '下载 Markdown' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '复制计划摘要' }))
   expect(await screen.findByRole('status')).toHaveTextContent('计划摘要已复制。')
+})
+
+test('one resolved place keeps its motif and has no meaningless sequence connector', async () => {
+  const plan = successfulPlan()
+  plan.map_presentation.places = [plan.map_presentation.places[0]]
+  plan.map_presentation.omitted_activity_names = []
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(plan), { status: 200 }),
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByRole('img', { name: '全程关键地点空间示意图' })).toBeInTheDocument()
+  expect(screen.getByText('文化地点')).toBeInTheDocument()
+  expect(screen.queryByLabelText('地点顺序连线')).not.toBeInTheDocument()
+})
+
+test('zero resolved places show a key-place list and keep omitted places in daily cards', async () => {
+  const plan = successfulPlan()
+  plan.map_presentation.places = []
+  plan.map_presentation.omitted_activity_names = ['宽窄巷子']
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(plan), { status: 200 }),
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByRole('heading', { name: '关键地点列表' })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: '全程关键地点空间示意图' })).not.toBeInTheDocument()
+  expect(screen.getAllByText('宽窄巷子')).toHaveLength(2)
+  expect(screen.getByText('以下地点因缺少可靠坐标，未绘入空间示意图：宽窄巷子。')).toBeInTheDocument()
+})
+
+test('risky candidate warning stays before a zero-place fallback', async () => {
+  const plan = riskyPlan()
+  plan.map_presentation.places = []
+  plan.map_presentation.omitted_activity_names = ['宽窄巷子']
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(plan), { status: 200 }),
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  const warning = await screen.findByRole('alert')
+  const fallback = screen.getByRole('heading', { name: '关键地点列表' })
+  expect(warning.compareDocumentPosition(fallback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 test('traveler can correct a broad region to a base city and resubmit', async () => {

@@ -463,3 +463,11 @@ Decision: The first Itinerary Spatial Diagram slice expands Map Presentation wit
 Reasoning: Replacing the API contract, renderer, edge states, print design, and browser-map infrastructure in one change would make failures hard to isolate. A narrow end-to-end SVG proves the new evidence boundary first: Amap supplies coordinates in the backend, the API supplies display facts, and the frontend supplies drawing coordinates without external tiles.
 
 Lesson: For a wide presentation migration, add and exercise the new vertical path before deleting the old horizontal infrastructure. A deliberately plain tracer bullet is valuable when it proves every layer and leaves visual sophistication to an explicitly separate slice.
+
+## 2026-07-13: Degrade Missing Spatial Evidence Without Inventing Geography
+
+Decision: Map Presentation accepts only parseable, finite, in-range Provider longitude/latitude strings and returns unresolved Major Place names separately. The Web Client keeps one resolved place as a centered, categorized diagram without a Sequence Connector; zero resolved places become a designed Key Place List rather than an empty SVG. Every omitted name is explained below the visual, while the same activity remains in its daily card and every Risky Candidate warning remains earlier in reading order.
+
+Reasoning: Missing coordinates are an evidence limitation, not permission to estimate a location and not a reason to erase an otherwise useful activity. The fallback must distinguish “we know this place belongs in the itinerary” from “we know where to draw it.” A list preserves the first fact without falsely claiming the second.
+
+Lesson: Honest visualization includes honest non-visual states. When the evidence needed for a spatial relationship is absent, changing the representation is safer than filling the gap with plausible-looking geometry.

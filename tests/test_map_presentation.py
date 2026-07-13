@@ -81,18 +81,26 @@ class MapPresentationTests(unittest.TestCase):
         self.assertNotIn("x", place_fields)
         self.assertNotIn("y", place_fields)
 
-    def test_only_resolved_activities_become_display_places(self) -> None:
+    def test_api_omits_major_places_without_reliable_provider_coordinates_but_keeps_daily_cards(self) -> None:
         result = WorkflowResult(
             requirement=TravelRequirement("成都", 1, 2, 3000, ("历史文化",), "轻松", date(2026, 7, 15)),
-            plan=StructuredTravelPlan((StaySegment("成都", "春熙路", (TravelDay(1, "测试", (TimeBlock("上午", Activity("宽窄巷子", "历史文化", "测试")), TimeBlock("下午", Activity("未解析地点", "历史文化", "测试"))), date(2026, 7, 15)),)),), "约 3000 元"),
+            plan=StructuredTravelPlan((StaySegment("成都", "春熙路", (TravelDay(1, "测试", (TimeBlock("上午", Activity("宽窄巷子", "历史文化", "测试")), TimeBlock("下午", Activity("未解析地点", "历史文化", "测试")), TimeBlock("晚上", Activity("坐标异常地点", "历史文化", "测试"))), date(2026, 7, 15)),)),), "约 3000 元"),
             check_summary=(), status="success",
-            travel_data=TravelDataBundle("成都", "510100", None, (PoiReference("宽窄巷子", "地址", "104.08,30.66", "景点"),), (), (), ()),
+            travel_data=TravelDataBundle("成都", "510100", None, (PoiReference("宽窄巷子", "地址", "104.08,30.66", "景点"), PoiReference("坐标异常地点", "地址", "不是经纬度", "景点")), (), (), ()),
         )
 
-        presentation = _map_presentation_from_result(result)
+        response = planning_response_from_result(result, "历史文化")
 
-        self.assertEqual([place.name for place in presentation.places], ["宽窄巷子"])
-        self.assertEqual(presentation.omitted_activity_names, ["未解析地点"])
+        self.assertEqual([place.name for place in response.map_presentation.places], ["宽窄巷子"])
+        self.assertEqual(response.map_presentation.places[0].location, "104.08,30.66")
+        self.assertEqual(
+            response.map_presentation.omitted_activity_names,
+            ["未解析地点", "坐标异常地点"],
+        )
+        self.assertEqual(
+            [block.activity.name for block in response.plan.stay_segments[0].days[0].time_blocks],
+            ["宽窄巷子", "未解析地点", "坐标异常地点"],
+        )
 
     def test_planning_response_map_is_a_trip_overview_of_major_places(self) -> None:
         activities = (
