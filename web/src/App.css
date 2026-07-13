@@ -436,7 +436,7 @@ button:focus-visible {
   height: 30px;
   place-items: center;
   border-radius: 50%;
-  background: #e8752e;
+  background: #b64d0b;
   color: #fff;
   font-size: 12px;
   font-weight: 900;
@@ -715,7 +715,7 @@ button:focus-visible {
   }
 
   .plan-heading .result-kicker {
-    color: #27816d;
+    color: #1d6b5b;
   }
 
   .plan-heading h2 {
@@ -853,7 +853,7 @@ button:focus-visible {
     flex: 0 0 auto;
     width: 9mm;
     height: 9mm;
-    background: #df731f;
+    background: #b64d0b;
     color: #fffaf0;
     font-size: 8.5pt;
   }
