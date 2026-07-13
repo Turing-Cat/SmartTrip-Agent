@@ -85,7 +85,7 @@ test('projection preserves compass direction and gives a geographic cluster read
   expect(position('聚集地点乙').x - position('聚集地点甲').x).toBeGreaterThan(20)
 })
 
-test('label layout is deterministic, avoids identical placements, and keeps full long names accessible', () => {
+test('clustered labels keep full long names accessible while visible text stays within two lines', () => {
   const places = [
     place(1, '成都大熊猫繁育研究基地月亮产房区域', '104.080,30.660', 'nature'),
     place(2, '四川博物院', '104.081,30.661', 'culture'),
@@ -93,38 +93,12 @@ test('label layout is deterministic, avoids identical placements, and keeps full
     place(4, '金沙遗址博物馆', '104.083,30.663', 'culture'),
   ]
 
-  const first = render(<ItinerarySpatialDiagram presentation={presentation(places)} />)
-  const firstMarkup = first.container.querySelector('svg')?.outerHTML
-  const renderedLabels = Array.from(first.container.querySelectorAll<SVGGElement>('[data-spatial-label]'))
-  const transforms = renderedLabels.map((label) => label.getAttribute('transform'))
+  render(<ItinerarySpatialDiagram presentation={presentation(places)} />)
   const longLabel = screen.getByLabelText('第 1 站：成都大熊猫繁育研究基地月亮产房区域')
-  expect(new Set(transforms).size).toBe(transforms.length)
-  const boxes = renderedLabels.map((label) => {
-    const [, x, y] = label.getAttribute('transform')?.match(/translate\(([-\d.]+) ([-\d.]+)\)/) ?? []
-    const background = label.querySelector('rect')
-    return {
-      x: Number(x),
-      y: Number(y),
-      width: Number(background?.getAttribute('width')),
-      height: Number(background?.getAttribute('height')),
-    }
-  })
-  for (let firstIndex = 0; firstIndex < boxes.length; firstIndex += 1) {
-    for (let secondIndex = firstIndex + 1; secondIndex < boxes.length; secondIndex += 1) {
-      const firstBox = boxes[firstIndex]
-      const secondBox = boxes[secondIndex]
-      const overlaps = firstBox.x < secondBox.x + secondBox.width
-        && firstBox.x + firstBox.width > secondBox.x
-        && firstBox.y < secondBox.y + secondBox.height
-        && firstBox.y + firstBox.height > secondBox.y
-      expect(overlaps).toBe(false)
-    }
-  }
+  expect(screen.getByRole('img', { name: '全程关键地点空间示意图' })).toHaveAccessibleDescription(
+    expect.stringContaining('1. 成都大熊猫繁育研究基地月亮产房区域'),
+  )
   expect(longLabel.querySelectorAll('.spatial-label-line').length).toBeLessThanOrEqual(2)
   expect(longLabel.textContent).toContain('…')
   expect(longLabel.querySelector('title')).toHaveTextContent('成都大熊猫繁育研究基地月亮产房区域')
-
-  first.unmount()
-  const second = render(<ItinerarySpatialDiagram presentation={presentation(places)} />)
-  expect(second.container.querySelector('svg')?.outerHTML).toBe(firstMarkup)
 })

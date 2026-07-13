@@ -34,22 +34,13 @@ const labelWidth = 178
 const labelHeight = 72
 const labelMargin = 18
 
-const motifLabels: Record<MapPlace['motif'], string> = {
-  culture: '文化地点',
-  urban_landmark: '城市地标',
-  mountain: '山岳地点',
-  water: '水域地点',
-  nature: '自然地点',
-  generic: '通用地点',
-}
-
-const motifNames: Record<MapPlace['motif'], string> = {
-  culture: '文化',
-  urban_landmark: '城市地标',
-  mountain: '山岳',
-  water: '水域',
-  nature: '自然',
-  generic: '通用',
+const motifMetadata: Record<MapPlace['motif'], { displayLabel: string; symbolLabel: string }> = {
+  culture: { displayLabel: '文化地点', symbolLabel: '文化' },
+  urban_landmark: { displayLabel: '城市地标', symbolLabel: '城市地标' },
+  mountain: { displayLabel: '山岳地点', symbolLabel: '山岳' },
+  water: { displayLabel: '水域地点', symbolLabel: '水域' },
+  nature: { displayLabel: '自然地点', symbolLabel: '自然' },
+  generic: { displayLabel: '通用地点', symbolLabel: '通用' },
 }
 
 export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagramProps) {
@@ -64,8 +55,12 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label="全程关键地点空间示意图"
+      aria-describedby="spatial-diagram-description"
     >
       <title>全程关键地点空间示意图</title>
+      <desc id="spatial-diagram-description">
+        关键地点依次为：{places.map((place) => `${place.order}. ${place.name}`).join('；')}。
+      </desc>
       <defs>
         <PlaceMotifSymbols />
         <pattern id="paper-fleck" width="34" height="34" patternUnits="userSpaceOnUse">
@@ -115,7 +110,7 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
           <title>{place.name}</title>
           <rect width={place.label.width} height={place.label.height} rx="12" />
           <use
-            aria-label={`${motifNames[place.motif]}地点图章`}
+            aria-label={`${motifMetadata[place.motif].symbolLabel}地点图章`}
             className="spatial-place-motif"
             href={`#motif-${place.motif}`}
             x="12"
@@ -128,7 +123,7 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
               <tspan className="spatial-label-line" x="54" dy={index === 0 ? 0 : 17} key={line}>{line}</tspan>
             ))}
           </text>
-          <text className="spatial-place-motif-label" x="14" y="62">{motifLabels[place.motif]}</text>
+          <text className="spatial-place-motif-label" x="14" y="62">{motifMetadata[place.motif].displayLabel}</text>
         </g>
       ))}
 
