@@ -7,6 +7,14 @@ from typing import Literal
 
 TimeWindow = Literal["上午", "下午", "晚上"]
 RouteMode = Literal["driving", "transit"]
+PlaceMotif = Literal[
+    "culture",
+    "urban_landmark",
+    "mountain",
+    "water",
+    "nature",
+    "generic",
+]
 
 
 @dataclass(frozen=True)
@@ -160,6 +168,7 @@ class MapPlace:
     order: int
     name: str
     location: str
+    motif: PlaceMotif
 
 
 @dataclass(frozen=True)

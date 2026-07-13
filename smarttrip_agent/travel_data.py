@@ -39,6 +39,51 @@ _AMAP_RETRIABLE_INFOS = {"CUQPS_HAS_EXCEEDED_THE_LIMIT"}
 logger = logging.getLogger(__name__)
 
 
+_DEMO_PLACE_LOCATIONS = {
+    "宽窄巷子": "104.0550,30.6700",
+    "人民公园": "104.0559,30.6590",
+    "武侯祠": "104.0472,30.6451",
+    "锦里": "104.0490,30.6441",
+    "金沙遗址博物馆": "104.0190,30.6800",
+    "杜甫草堂": "104.0295,30.6601",
+    "成都博物馆": "104.0633,30.6574",
+    "上海博物馆": "121.4755,31.2283",
+    "人民广场与南京路步行街": "121.4762,31.2322",
+    "外滩建筑群": "121.4906,31.2410",
+    "武康路历史文化街区": "121.4385,31.2105",
+    "徐家汇源": "121.4373,31.1917",
+    "田子坊": "121.4687,31.2088",
+    "中华艺术宫": "121.4937,31.1868",
+    "陆家嘴滨江步道": "121.5035,31.2400",
+}
+
+
+class DemoTravelDataProvider:
+    def collect(
+        self,
+        requirement: TravelRequirement,
+        plan: StructuredTravelPlan,
+    ) -> TravelDataBundle:
+        activity_pois = tuple(
+            PoiReference(activity.name, "演示地点", location, "活动")
+            for day in plan.current_segment.days
+            for block in day.time_blocks
+            for activity in (block.main_activity,)
+            if is_map_overview_activity(activity)
+            if (location := _DEMO_PLACE_LOCATIONS.get(activity.name)) is not None
+        )
+        return TravelDataBundle(
+            city=requirement.destination,
+            adcode="demo",
+            weather=None,
+            activity_pois=activity_pois,
+            restaurant_pois=(),
+            hotel_candidates=(),
+            distance_estimates=(),
+            opening_hours_gap="演示模式不提供实时营业时间。",
+        )
+
+
 class AmapTravelDataProvider:
     def __init__(
         self,

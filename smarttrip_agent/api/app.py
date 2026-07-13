@@ -40,6 +40,7 @@ from smarttrip_agent.travel_data import (
     AmapConfigurationError,
     AmapDataError,
     AmapTravelDataProvider,
+    DemoTravelDataProvider,
 )
 from smarttrip_agent.workflow import run_planning_workflow
 from smarttrip_agent.requirements import validate_travel_date_range
@@ -216,9 +217,9 @@ def _runtime_mode_from_env() -> RuntimeMode:
 
 def _providers_for_mode(
     mode: RuntimeMode,
-) -> tuple[PlanningProvider, AmapTravelDataProvider | None]:
+) -> tuple[PlanningProvider, AmapTravelDataProvider | DemoTravelDataProvider]:
     if mode == "demo":
-        return DemoPlanningProvider(), None
+        return DemoPlanningProvider(), DemoTravelDataProvider()
     return DeepSeekPlanningProvider.from_env(), AmapTravelDataProvider.from_env()
 
 

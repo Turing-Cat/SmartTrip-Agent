@@ -63,7 +63,10 @@ function successfulPlan(destination = '成都') {
     risky_candidate: false,
     manual_adjustment_suggestions: [],
     map_presentation: {
-      places: [{ day_number: 1, order: 1, name: '宽窄巷子', location: '104.08,30.66' }],
+      places: [
+        { day_number: 1, order: 1, name: '宽窄巷子', location: '104.08,30.66', motif: 'culture' },
+        { day_number: 2, order: 2, name: '熊猫基地', location: '104.15,30.74', motif: 'nature' },
+      ],
       overlays: [],
       omitted_activity_names: ['未解析地点'],
     },
@@ -98,13 +101,15 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(
     await screen.findByRole('heading', { name: '第 1 天：城市初识与川菜体验' }),
   ).toBeInTheDocument()
-  expect(screen.getAllByText('宽窄巷子')).toHaveLength(2)
+  expect(screen.getAllByText('宽窄巷子').length).toBeGreaterThanOrEqual(2)
   expect(screen.getByText('2026-07-15 · 基准住宿区域：春熙路/太古里或宽窄巷子周边')).toBeInTheDocument()
   expect(screen.getByText('费用估算')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: '主要地点总览' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '全程关键地点' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: '全程关键地点空间示意图' })).toBeInTheDocument()
+  expect(screen.getByText('地点方位为视觉示意，不按距离比例；编号表示行程中的出现顺序，连线不代表真实道路或导航路线。')).toBeInTheDocument()
+  expect(document.querySelector('script[data-amap-sdk]')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '全部' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '第 1 天' })).not.toBeInTheDocument()
-  expect(screen.getByText('地图暂不可用，已保留地点清单供你查看。')).toBeInTheDocument()
   expect(screen.getByText('预算通过')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '导出 PDF' }))
   expect(print).toHaveBeenCalledOnce()

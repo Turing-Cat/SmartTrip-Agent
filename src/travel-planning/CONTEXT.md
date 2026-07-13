@@ -76,20 +76,29 @@ _Avoid_: Backend trace event, exact internal node state
 The primary web presentation unit for a checked travel plan. It displays one day, time block, activity, rationale, meal suggestion, or check finding in a scannable structured layout instead of relying on one long Markdown document as the main reading surface.
 _Avoid_: Raw Markdown as primary UI, unstructured chat answer
 
-**Itinerary Map**:
-An optional interactive Amap overview of the trip's Major Places and available route geometry. It explains whole-trip spatial relationships but is not turn-by-turn navigation, and its absence never changes the Planning Result.
-_Avoid_: Canvas sketch presented as a real map, booking map, navigation guarantee
+**Itinerary Spatial Diagram**:
+A single static, responsive whole-trip SVG that places only Major Places from provider-backed coordinates without splitting or grouping them by Travel Day or Stay Segment. It uses reusable Place Motifs and decorative terrain-like atmosphere, preserves approximate compass direction, and may compress distance or displace labels for legibility; it has no pan, zoom, hover dependency, or navigation interaction.
+It is titled "全程关键地点" and always states that positions are illustrative, distances are not to scale, and Sequence Connectors are neither roads nor navigation routes.
+_Avoid_: Itinerary Map, route map, 环线, real road route, navigation diagram
+
+**Place Motif**:
+A reusable visual symbol assigned by the backend from the controlled categories `culture`, `urban_landmark`, `mountain`, `water`, `nature`, and `generic`. It communicates broad place character without claiming to depict that specific attraction; uncertain classifications use `generic` rather than guessing from the place name.
+_Avoid_: Unique attraction illustration, generated destination artwork, map marker icon
 
 **Route Overlay**:
-A line drawn on the Itinerary Map from provider-backed route geometry. When only endpoint coordinates are available, any simpler connection must be labeled as a location relationship rather than a verified road route.
-_Avoid_: Unlabeled straight-line route, raw provider polyline, navigation instruction
+A provider-backed route geometry used as planning evidence, not as part of the Itinerary Spatial Diagram. The diagram may connect places only to communicate trip order and must never present that connection as a road or verified route.
+_Avoid_: Diagram connector, decorative route line, navigation instruction
+
+**Sequence Connector**:
+A subtle, single-style curve that visually guides the reader through globally numbered Major Places in itinerary order. It has no arrow or day-based color and represents neither a road, transport mode, verified route, nor distance.
+_Avoid_: Route Overlay, road line, daily route, navigation path
 
 **Map Presentation**:
-The deliberate Planning Response subset used to render an Itinerary Map, containing globally ordered Major Places and safe route overlays derived from the same evidence reviewed by the Agent. The Web Client renders it without repeating place resolution or route planning.
-_Avoid_: Raw Amap response, browser-side route recomputation, internal Travel Data Bundle
+The deliberate Planning Response subset used to render an Itinerary Spatial Diagram, containing globally ordered Major Places with provider-backed coordinates, backend-assigned Place Motifs, and the names omitted for missing evidence. It carries geographic and presentation facts but no viewport-specific drawing coordinates; projection, distance compression, collision handling, and SVG layout belong to the Web Client.
+_Avoid_: Raw Amap response, browser-side route planning, internal Travel Data Bundle
 
 **Major Place**:
-An attraction, cultural landmark, or natural destination selected for the whole-trip spatial overview. Food, shopping, nightlife, generic family activities, lodging, and itinerary logistics are itinerary details rather than Major Places.
+One of at most nine attractions, cultural landmarks, or natural destinations selected to represent the whole trip spatially. Food, shopping, nightlife, generic family activities, lodging, and itinerary logistics are itinerary details rather than Major Places; the limit is a capacity, not a target.
 _Avoid_: Every activity, every Resolved Place, map stop
 
 **Plan Export**:

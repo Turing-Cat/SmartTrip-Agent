@@ -1,0 +1,5 @@
+# Use an Itinerary Spatial Diagram Instead of a Browser Map
+
+Status: accepted
+
+The Web Client and Visual Itinerary PDF will use one SVG Itinerary Spatial Diagram built from at most nine backend-selected, provider-backed Major Places instead of rendering an Amap browser map. The diagram remains a single whole-trip overview, preserves approximate compass direction, and may compress distance nonlinearly or displace labels for legibility; globally numbered places use a subtle single-style Sequence Connector with no arrow or day color, solely to guide reading order. Reusable Place Motifs and abstract terrain-like decoration provide atmosphere but never claim real terrain, boundaries, rivers, roads, verified routes, scale, or navigation. The diagram never splits by Travel Day or Stay Segment. Amap remains a backend source for place identity, coordinates, and route evidence, while the browser-side Amap SDK, key, and security proxy are removed. This supersedes ADR-0011 and the browser-map presentation chosen by ADR-0010.

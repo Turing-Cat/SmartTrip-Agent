@@ -16,7 +16,7 @@ from smarttrip_agent.api.schemas import (
     TravelDayResponse,
 )
 from smarttrip_agent.activity_filters import is_map_overview_activity
-from smarttrip_agent.models import MapOverlay, MapPlace, MapPresentation, WorkflowResult
+from smarttrip_agent.models import Activity, MapOverlay, MapPlace, MapPresentation, PlaceMotif, WorkflowResult
 from smarttrip_agent.rendering import render_markdown
 
 
@@ -108,16 +108,28 @@ def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResp
     locations = {poi.name: poi.location for poi in result.travel_data.activity_pois if poi.location}
     places: list[MapPlace] = []
     omitted: list[str] = []
-    for day in result.plan.current_segment.days:
-        for block in day.time_blocks:
-            activity = block.main_activity
-            if not is_map_overview_activity(activity):
-                continue
-            location = locations.get(activity.name)
-            if location is None:
-                omitted.append(activity.name)
-                continue
-            places.append(MapPlace(day.number, len(places) + 1, activity.name, location))
+    candidates = [
+        (day.number, block.main_activity)
+        for day in result.plan.current_segment.days
+        for block in day.time_blocks
+        if is_map_overview_activity(block.main_activity)
+    ]
+    for day_number, activity in candidates:
+        if len(places) == 9:
+            break
+        location = locations.get(activity.name)
+        if location is None:
+            omitted.append(activity.name)
+            continue
+        places.append(
+            MapPlace(
+                day_number,
+                len(places) + 1,
+                activity.name,
+                location,
+                _place_motif(activity),
+            )
+        )
     overlays = tuple(
         MapOverlay(
             day_number=destination.day_number,
@@ -134,3 +146,19 @@ def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResp
         overlays=[MapOverlayResponse(**overlay.__dict__) for overlay in presentation.overlays],
         omitted_activity_names=list(presentation.omitted_activity_names),
     )
+
+
+def _place_motif(activity: Activity) -> PlaceMotif:
+    return {
+        "历史文化": "culture",
+        "文化体验": "culture",
+        "城市地标": "urban_landmark",
+        "城市体验": "urban_landmark",
+        "山地": "mountain",
+        "山岳": "mountain",
+        "水域": "water",
+        "湖泊": "water",
+        "海滨": "water",
+        "自然风景": "nature",
+        "自然体验": "nature",
+    }.get(activity.kind, "generic")

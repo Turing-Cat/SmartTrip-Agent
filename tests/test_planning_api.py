@@ -56,6 +56,9 @@ class PlanningApiTest(TestCase):
         self.assertEqual(response.plan.cost_estimate.total_high, 5900)
         self.assertEqual(response.checks[0].name, "预算")
         self.assertFalse(response.risky_candidate)
+        self.assertGreater(len(response.map_presentation.places), 1)
+        self.assertLess(len(response.map_presentation.places), 9)
+        self.assertIn("culture", [place.motif for place in response.map_presentation.places])
         self.assertIn("# 成都 4 日智慧旅行计划", response.markdown)
 
     def test_difficult_demo_returns_a_risky_candidate_as_a_domain_response(self) -> None:

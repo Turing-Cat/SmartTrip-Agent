@@ -282,8 +282,14 @@ button:focus-visible {
 .map-place-list strong { color: #173b42; }
 .map-place-list small, .map-unavailable { color: #587179; }
 .map-unavailable { margin: 14px 0 0; font-size: 13px; }
-.amap-canvas { display: grid; min-height: 390px; margin-top: 16px; place-items: center; border: 1px solid #b9d9d3; border-radius: 8px; background: #eaf7f5; color: #587179; font-size: 13px; overflow: hidden; }
-@media (max-width: 680px) { .amap-canvas { min-height: 280px; } .map-heading { align-items: start; flex-direction: column; } .map-place-list { grid-template-columns: 1fr; } .map-place-list li { border-right: 0; border-bottom: 1px solid #d6e7e3; } .map-place-list li:last-child { border-bottom: 0; } }
+.spatial-diagram { display: block; width: 100%; height: auto; margin-top: 16px; overflow: visible; }
+.spatial-diagram-background { fill: #edf8f3; stroke: #b9d9d3; }
+.spatial-sequence-connector { fill: none; stroke: #6a9ba1; stroke-linecap: round; stroke-linejoin: round; stroke-width: 5; }
+.spatial-place-node { fill: #177d70; stroke: #fff; stroke-width: 3; }
+.spatial-place-order { fill: #fff; font-size: 12px; font-weight: 800; }
+.spatial-place-label { fill: #173b42; font-size: 14px; font-weight: 800; paint-order: stroke; stroke: #edf8f3; stroke-linejoin: round; stroke-width: 5px; }
+.spatial-diagram-caption { margin: 10px 0 0; color: #587179; font-size: 12px; line-height: 1.6; }
+@media (max-width: 680px) { .map-heading { align-items: start; flex-direction: column; } .map-place-list { grid-template-columns: 1fr; } .map-place-list li { border-right: 0; border-bottom: 1px solid #d6e7e3; } .map-place-list li:last-child { border-bottom: 0; } }
 
 .meta-row {
   display: flex;
@@ -702,8 +708,8 @@ button:focus-visible {
     min-height: 14mm;
   }
 
-  .amap-canvas {
-    min-height: 76mm;
+  .spatial-diagram {
+    max-height: 92mm;
     break-inside: avoid;
   }
 
@@ -837,7 +843,7 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .amap-canvas {
-    min-height: 58mm;
+  .spatial-diagram {
+    max-height: 70mm;
   }
 }

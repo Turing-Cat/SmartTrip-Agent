@@ -15,7 +15,7 @@ test('configures the same-origin Amap security proxy before loading the SDK', as
   vi.stubEnv('VITE_AMAP_MAP_KEY', 'browser-map-key')
   const { ItineraryMap } = await import('./ItineraryMap')
   const presentation: NonNullable<PlanningResponse['map_presentation']> = {
-    places: [{ day_number: 1, order: 1, name: '宽窄巷子', location: '104.08,30.66' }],
+    places: [{ day_number: 1, order: 1, name: '宽窄巷子', location: '104.08,30.66', motif: 'culture' }],
     overlays: [],
     omitted_activity_names: [],
   }
@@ -54,8 +54,8 @@ test('renders every major place and connects the trip overview', async () => {
   const { ItineraryMap } = await import('./ItineraryMap')
   const presentation: NonNullable<PlanningResponse['map_presentation']> = {
     places: [
-      { day_number: 1, order: 1, name: '成都博物馆', location: '104.06,30.67' },
-      { day_number: 3, order: 2, name: '成都大熊猫繁育研究基地', location: '104.15,30.74' },
+      { day_number: 1, order: 1, name: '成都博物馆', location: '104.06,30.67', motif: 'culture' },
+      { day_number: 3, order: 2, name: '成都大熊猫繁育研究基地', location: '104.15,30.74', motif: 'nature' },
     ],
     overlays: [{ day_number: 3, origin_name: '成都博物馆', destination_name: '成都大熊猫繁育研究基地', geometry: null, kind: 'position_relation' }],
     omitted_activity_names: [],

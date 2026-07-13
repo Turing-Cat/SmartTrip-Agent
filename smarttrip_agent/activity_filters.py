@@ -31,7 +31,16 @@ NON_POI_ACTIVITY_KEYWORDS: tuple[str, ...] = (
 
 MAP_OVERVIEW_ACTIVITY_KINDS: tuple[str, ...] = (
     "历史文化",
+    "文化体验",
+    "城市地标",
+    "城市体验",
+    "山地",
+    "山岳",
+    "水域",
+    "湖泊",
+    "海滨",
     "自然风景",
+    "自然体验",
 )
 
 MAP_OVERVIEW_LANDMARK_KEYWORDS: tuple[str, ...] = (
@@ -59,6 +68,9 @@ MAP_OVERVIEW_EXCLUDED_KINDS: tuple[str, ...] = (
     "美食",
     "购物",
     "夜生活",
+    "亲子",
+    "亲子活动",
+    "家庭活动",
 )
 
 MAP_OVERVIEW_EXCLUDED_KEYWORDS: tuple[str, ...] = (

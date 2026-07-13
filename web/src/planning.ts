@@ -40,7 +40,13 @@ export type PlanningResponse = {
   risky_candidate: boolean
   manual_adjustment_suggestions: string[]
   map_presentation: {
-    places: Array<{ day_number: number; order: number; name: string; location: string }>
+    places: Array<{
+      day_number: number
+      order: number
+      name: string
+      location: string
+      motif: 'culture' | 'urban_landmark' | 'mountain' | 'water' | 'nature' | 'generic'
+    }>
     overlays: Array<{ day_number: number; origin_name: string; destination_name: string; geometry: string | null; kind: 'position_relation' | 'route_geometry' }>
     omitted_activity_names: string[]
   } | null

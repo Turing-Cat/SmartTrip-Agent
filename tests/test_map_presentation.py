@@ -11,6 +11,76 @@ from smarttrip_agent.models import Activity, PoiReference, StaySegment, Structur
 
 
 class MapPresentationTests(unittest.TestCase):
+    def test_map_presentation_caps_major_places_and_assigns_controlled_motifs(self) -> None:
+        activities = tuple(
+            Activity(
+                f"关键地点 {index}",
+                "历史文化" if index % 2 else "自然风景",
+                "代表全程的重要体验。",
+            )
+            for index in range(1, 12)
+        )
+        result = WorkflowResult(
+            requirement=TravelRequirement(
+                "成都", 4, 2, 6000, ("历史文化", "自然风景"), "轻松", date(2026, 7, 15)
+            ),
+            plan=StructuredTravelPlan(
+                (
+                    StaySegment(
+                        "成都",
+                        "春熙路",
+                        tuple(
+                            TravelDay(
+                                day_number,
+                                f"第 {day_number} 天",
+                                tuple(
+                                    TimeBlock(f"时段 {index}", activity)
+                                    for index, activity in enumerate(
+                                        activities[(day_number - 1) * 3:day_number * 3],
+                                        start=1,
+                                    )
+                                ),
+                                date(2026, 7, 14 + day_number),
+                            )
+                            for day_number in range(1, 5)
+                        ),
+                    ),
+                ),
+                "约 6000 元",
+            ),
+            check_summary=(),
+            status="success",
+            travel_data=TravelDataBundle(
+                "成都",
+                "510100",
+                None,
+                tuple(
+                    PoiReference(activity.name, "地址", f"104.{index:02d},30.6", "活动")
+                    for index, activity in enumerate(activities, start=1)
+                    if index != 1
+                ),
+                (),
+                (),
+                (),
+            ),
+        )
+
+        response = planning_response_from_result(result, "文化和自然")
+
+        self.assertEqual(len(response.map_presentation.places), 9)
+        self.assertEqual(
+            [place.order for place in response.map_presentation.places],
+            list(range(1, 10)),
+        )
+        self.assertEqual(
+            [place.motif for place in response.map_presentation.places[:2]],
+            ["nature", "culture"],
+        )
+        self.assertEqual(response.map_presentation.places[-1].name, "关键地点 10")
+        place_fields = response.map_presentation.places[0].model_dump()
+        self.assertNotIn("x", place_fields)
+        self.assertNotIn("y", place_fields)
+
     def test_only_resolved_activities_become_display_places(self) -> None:
         result = WorkflowResult(
             requirement=TravelRequirement("成都", 1, 2, 3000, ("历史文化",), "轻松", date(2026, 7, 15)),
@@ -29,6 +99,8 @@ class MapPresentationTests(unittest.TestCase):
             (1, "上午", Activity("成都博物馆", "历史文化", "城市历史核心展馆。")),
             (1, "晚上", Activity("锦里小吃街", "美食", "品尝本地小吃。")),
             (2, "上午", Activity("成都大熊猫繁育研究基地", "自然风景", "主要自然体验。")),
+            (2, "下午", Activity("儿童主题公园", "亲子活动", "普通亲子活动。")),
+            (2, "傍晚", Activity("东方明珠广播电视塔", "城市地标", "代表城市天际线。")),
             (2, "晚上", Activity("春熙路商圈", "购物", "自由购物。")),
         )
         days = tuple(
@@ -67,13 +139,14 @@ class MapPresentationTests(unittest.TestCase):
 
         self.assertEqual(
             [place.name for place in response.map_presentation.places],
-            ["成都博物馆", "成都大熊猫繁育研究基地"],
+            ["成都博物馆", "成都大熊猫繁育研究基地", "东方明珠广播电视塔"],
         )
         self.assertEqual(
             [place.order for place in response.map_presentation.places],
-            [1, 2],
+            [1, 2, 3],
         )
-        self.assertEqual(len(response.map_presentation.overlays), 1)
+        self.assertEqual(response.map_presentation.places[-1].motif, "urban_landmark")
+        self.assertEqual(len(response.map_presentation.overlays), 2)
         self.assertEqual(
             response.map_presentation.overlays[0].origin_name,
             "成都博物馆",

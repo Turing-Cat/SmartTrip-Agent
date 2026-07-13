@@ -28,7 +28,7 @@ Read the code in this order:
 
 7. `smarttrip_agent/travel_data.py`
 
-   Owns Amap-backed external travel data collection. It first geocodes and converts every date-bearing Amap daily cast into `WeatherCoverage`, then later converts the same coverage plus POI and distance responses into `TravelDataBundle`; this avoids a duplicate weather call. Before searching activity POIs, it skips non-POI itinerary actions so "抵达拉萨" or "酒店休息" cannot poison the distance chain.
+   Owns travel-data collection. `AmapTravelDataProvider` first geocodes and converts every date-bearing Amap daily cast into `WeatherCoverage`, then later converts the same coverage plus POI and distance responses into `TravelDataBundle`; this avoids a duplicate weather call. `DemoTravelDataProvider` supplies fixed Major Place coordinates only in explicit Demo Mode so browser automation exercises the complete API-to-SVG path without network access. Before searching activity POIs, both paths use the shared Major Place filter so logistics, food, shopping, nightlife, and generic family activities do not enter the diagram.
 
 8. `smarttrip_agent/route_tool.py`
 
@@ -44,25 +44,29 @@ Read the code in this order:
 
 10. `smarttrip_agent/api/presenters.py`
 
-   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. It also builds one trip-level map overview from major landmarks only, with global order numbers across travel days. This is the Web boundary that prevents raw Provider data, POIs, prompts, and LangGraph state from leaking into the browser.
+   Maps the existing `WorkflowResult` into `PlanningResponse` and calls the existing Markdown renderer. It also selects at most nine Major Places, preserves Provider-backed coordinates and global order, and assigns one controlled Place Motif for the Itinerary Spatial Diagram. This is the Web boundary that prevents raw Provider data, viewport coordinates, prompts, and LangGraph state from leaking into the browser.
 
 11. `smarttrip_agent/logging_config.py`, `smarttrip_agent/config.py`, `smarttrip_agent/api/amap_proxy.py`, and `smarttrip_agent/api/app.py`
 
-   `logging_config.py` configures concise console logs through `SMARTTRIP_LOG_LEVEL`; `config.py` loads project-local `.env` values without overwriting explicit shell variables. `amap_proxy.py` is the restricted same-origin proxy that appends the server-only JS security code for allowed Amap paths. `app.py` defines the FastAPI application factory, `POST /api/plans`, and `/_AMapService`: Real Mode is the default and constructs DeepSeek plus Amap Providers; Demo Mode is explicit. Normal API, workflow, and provider logs provide lifecycle summaries plus Agent-stage and provider-call elapsed time without credentials or raw upstream payloads; `SMARTTRIP_LOG_PAYLOADS=1` is an opt-in local JSON snapshot of application request, state, and response. Request validation and configuration/provider/timeout/unexpected failures use one `{ "error": { "code", "message" } }` response shape.
+   `logging_config.py` configures concise console logs through `SMARTTRIP_LOG_LEVEL`; `config.py` loads project-local `.env` values without overwriting explicit shell variables. `amap_proxy.py` is the restricted same-origin proxy that appends the server-only JS security code for allowed Amap paths. `app.py` defines the FastAPI application factory, `POST /api/plans`, and `/_AMapService`: Real Mode is the default and constructs DeepSeek plus Amap Providers; explicit Demo Mode constructs both deterministic planning and display-data Providers. Normal API, workflow, and provider logs provide lifecycle summaries plus Agent-stage and provider-call elapsed time without credentials or raw upstream payloads; `SMARTTRIP_LOG_PAYLOADS=1` is an opt-in local JSON snapshot of application request, state, and response. Request validation and configuration/provider/timeout/unexpected failures use one `{ "error": { "code", "message" } }` response shape.
 
 12. `web/src/planning.ts` and `web/src/PlanResult.tsx`
 
    `planning.ts` owns the browser-side Planning API client, turns non-success HTTP responses into readable request errors, and downloads Markdown. `PlanResult.tsx` renders both accepted plans and clearly marked risky candidates as structured itinerary cards, cost categories, preference interpretation, checks, and adjustment suggestions. Its PDF action opens the browser print dialog; `App.css` uses `@media print` to turn the same checked result into a dedicated Visual Itinerary PDF while hiding the workbench form and controls.
 
-13. `web/src/ItineraryMap.tsx`
+13. `web/src/ItinerarySpatialDiagram.tsx`
 
-   Loads the optional Amap JavaScript API only when `VITE_AMAP_MAP_KEY` is configured. It renders all major places on one overview map, draws verified geometry differently from simple endpoint relationships, fits the viewport to every marker, and falls back to a readable unavailable state when the key or SDK is unavailable.
+   Projects Map Presentation coordinates into one static responsive SVG, renders globally numbered Major Places and a basic Sequence Connector, and exposes the full names through SVG text. It owns drawing coordinates while the Planning API remains the source of geographic facts. The current slice deliberately leaves illustrated motifs, nonlinear compression, and collision handling to their later ticket.
 
-13. `web/src/App.tsx`
+14. `web/src/ItineraryMap.tsx`
+
+   This is the legacy Amap browser renderer retained temporarily during the expand-contract migration. `PlanResult` no longer uses it; the final migration ticket removes it together with the browser map key and security proxy after every caller uses the SVG contract.
+
+15. `web/src/App.tsx`
 
    Defines the React workbench shell. It collects the Travel Requirement, relies on native required/minimum controls for immediate feedback, shows explanatory waiting stages for a single active request, shows request errors without clearing form inputs, and chooses between the empty state and structured success result.
 
-14. `main.py`
+16. `main.py`
 
    Wires the CLI flags to the workflow. `--demo chengdu`, `--demo shanghai`, and `--demo difficult` run fixed local scenarios. `--demo none` collects and confirms custom requirements before provider setup. `--provider demo` needs no credentials. `--provider deepseek` reads `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL`. `--travel-data amap` reads `AMAP_KEY` and `AMAP_BASE_URL`.
 

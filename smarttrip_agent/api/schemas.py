@@ -167,6 +167,14 @@ class MapPlaceResponse(BaseModel):
     order: int
     name: str
     location: str
+    motif: Literal[
+        "culture",
+        "urban_landmark",
+        "mountain",
+        "water",
+        "nature",
+        "generic",
+    ]
 
 
 class MapOverlayResponse(BaseModel):

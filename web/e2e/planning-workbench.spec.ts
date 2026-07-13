@@ -8,6 +8,7 @@ test('desktop: a successful demo plan is readable and exportable', async ({ page
 
   await expect(page.getByRole('heading', { name: '成都 4 日计划' })).toBeVisible()
   await expect(page.getByText('已完成核验')).toBeVisible()
+  await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
   await expect(page.getByRole('button', { name: '导出 PDF' })).toBeVisible()
   await expect(page.getByRole('button', { name: '复制计划摘要' })).toBeVisible()
   await expect(page.getByRole('button', { name: '下载 Markdown' })).toBeVisible()
@@ -24,6 +25,7 @@ test('desktop: PDF export has a dedicated visual itinerary layout', async ({ pag
   await page.emulateMedia({ media: 'print' })
 
   await expect(page.getByText('SMARTTRIP · 可视化行程册')).toBeVisible()
+  await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
   await expect(page.getByRole('button', { name: '导出 PDF' })).toBeHidden()
   await expect(page.locator('body')).toHaveScreenshot('desktop-print-itinerary.png', { fullPage: true })
 })
@@ -53,7 +55,7 @@ test('mobile: PDF export stays readable as a single-column itinerary', async ({ 
   await page.emulateMedia({ media: 'print' })
 
   await expect(page.getByText('SMARTTRIP · 可视化行程册')).toBeVisible()
-  await expect(page.getByText('第 1 天首项安排')).toBeVisible()
+  await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.evaluate(() => window.innerWidth))
   await expect(page.locator('body')).toHaveScreenshot('mobile-print-itinerary.png', { fullPage: true })
 })

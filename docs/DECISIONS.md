@@ -455,3 +455,11 @@ Decision: The Web Planning Console exports a dedicated Visual Itinerary PDF from
 Reasoning: Travelers found a long Markdown document too textual even though the web result was already structured and scannable. Printing the workbench unchanged would include irrelevant controls and weak pagination, while introducing a server PDF renderer would create a second presentation pipeline before the layout had proved useful. A dedicated print view reuses the checked response without duplicating domain content or adding infrastructure.
 
 Lesson: Sharing the same data does not require sharing the same layout. Interactive workspaces and portable travel booklets serve different reading situations, so each needs its own presentation while preserving one source of planning truth.
+
+## 2026-07-13: Expand the Map Presentation Contract Before Retiring Amap Rendering
+
+Decision: The first Itinerary Spatial Diagram slice expands Map Presentation with a controlled Place Motif and an enforced nine-Major-Place capacity, then makes a static responsive SVG the main Web Client and PDF renderer. Explicit Demo Mode pairs fixed plan content with fixed Major Place coordinates so Playwright exercises the complete API-to-SVG boundary without live Amap. The legacy Route Overlay fields, browser Amap component, key configuration, and security proxy remain temporarily so later tickets can migrate fallbacks and the finished illustrated layout before one final contract step removes the old surface.
+
+Reasoning: Replacing the API contract, renderer, edge states, print design, and browser-map infrastructure in one change would make failures hard to isolate. A narrow end-to-end SVG proves the new evidence boundary first: Amap supplies coordinates in the backend, the API supplies display facts, and the frontend supplies drawing coordinates without external tiles.
+
+Lesson: For a wide presentation migration, add and exercise the new vertical path before deleting the old horizontal infrastructure. A deliberately plain tracer bullet is valuable when it proves every layer and leaves visual sophistication to an explicitly separate slice.
