@@ -177,17 +177,8 @@ class MapPlaceResponse(BaseModel):
     ]
 
 
-class MapOverlayResponse(BaseModel):
-    day_number: int
-    origin_name: str
-    destination_name: str
-    geometry: str | None
-    kind: Literal["position_relation", "route_geometry"]
-
-
 class MapPresentationResponse(BaseModel):
     places: list[MapPlaceResponse]
-    overlays: list[MapOverlayResponse]
     omitted_activity_names: list[str]
 
 

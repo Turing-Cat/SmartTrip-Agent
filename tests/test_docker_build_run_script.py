@@ -31,8 +31,6 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             secrets = {
                 "DEEPSEEK_API_KEY": "deepseek-secret",
                 "AMAP_KEY": "amap-web-secret",
-                "VITE_AMAP_MAP_KEY": "amap-browser-public-key",
-                "AMAP_JS_SECURITY_CODE": "amap-js-secret",
             }
             env_file.write_text(
                 "SMARTTRIP_MODE=real\n"
@@ -43,7 +41,8 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             calls = (temp / "docker-calls.log").read_text(encoding="utf-8")
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertIn("build --build-arg AMAP_BROWSER_ID=amap-browser-public-key", calls)
+        self.assertIn("build -t smarttrip-agent:local", calls)
+        self.assertNotIn("AMAP_BROWSER_ID", calls)
         self.assertIn("rm -f smarttrip-agent", calls)
         self.assertIn("run -d --name smarttrip-agent", calls)
         self.assertIn(f"--env-file {env_file}", calls)
@@ -59,8 +58,6 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             env_file.write_text(
                 "DEEPSEEK_API_KEY=deepseek-secret\n"
                 "AMAP_KEY=amap-web-secret\n"
-                "VITE_AMAP_MAP_KEY=amap-browser-key\n"
-                "AMAP_JS_SECURITY_CODE=amap-js-secret\n"
                 f"UNRELATED=$(touch {marker})\n",
                 encoding="utf-8",
             )

@@ -67,7 +67,6 @@ function successfulPlan(destination = '成都') {
         { day_number: 1, order: 1, name: '宽窄巷子', location: '104.08,30.66', motif: 'culture' },
         { day_number: 2, order: 2, name: '熊猫基地', location: '104.15,30.74', motif: 'nature' },
       ],
-      overlays: [],
       omitted_activity_names: ['未解析地点'],
     },
     markdown: `# ${destination} 4 日智慧旅行计划`,

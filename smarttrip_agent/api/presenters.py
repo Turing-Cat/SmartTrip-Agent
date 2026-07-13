@@ -7,7 +7,6 @@ from smarttrip_agent.api.schemas import (
     CheckResponse,
     CostEstimateResponse,
     CostRangeResponse,
-    MapOverlayResponse,
     MapPlaceResponse,
     MapPresentationResponse,
     PlanResponse,
@@ -18,7 +17,7 @@ from smarttrip_agent.api.schemas import (
     TravelDayResponse,
 )
 from smarttrip_agent.activity_filters import is_map_overview_activity
-from smarttrip_agent.models import Activity, MapOverlay, MapPlace, MapPresentation, PlaceMotif, WorkflowResult
+from smarttrip_agent.models import Activity, MapPlace, PlaceMotif, WorkflowResult
 from smarttrip_agent.rendering import render_markdown
 
 
@@ -136,21 +135,9 @@ def _map_presentation_from_result(result: WorkflowResult) -> MapPresentationResp
                 _place_motif(activity),
             )
         )
-    overlays = tuple(
-        MapOverlay(
-            day_number=destination.day_number,
-            origin_name=origin.name,
-            destination_name=destination.name,
-            geometry=None,
-            kind="position_relation",
-        )
-        for origin, destination in zip(places, places[1:])
-    )
-    presentation = MapPresentation(tuple(places), overlays, tuple(dict.fromkeys(omitted)))
     return MapPresentationResponse(
-        places=[MapPlaceResponse(**place.__dict__) for place in presentation.places],
-        overlays=[MapOverlayResponse(**overlay.__dict__) for overlay in presentation.overlays],
-        omitted_activity_names=list(presentation.omitted_activity_names),
+        places=[MapPlaceResponse(**place.__dict__) for place in places],
+        omitted_activity_names=list(dict.fromkeys(omitted)),
     )
 
 

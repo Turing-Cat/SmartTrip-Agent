@@ -59,7 +59,17 @@ class PlanningApiTest(TestCase):
         self.assertGreater(len(response.map_presentation.places), 1)
         self.assertLess(len(response.map_presentation.places), 9)
         self.assertIn("culture", [place.motif for place in response.map_presentation.places])
+        self.assertNotIn("overlays", response.map_presentation.model_dump())
         self.assertIn("# 成都 4 日智慧旅行计划", response.markdown)
+
+    def test_browser_amap_proxy_is_not_an_api_route(self) -> None:
+        paths = {
+            route.path
+            for route in self._app(runtime_mode="demo").routes
+            if isinstance(route, APIRoute)
+        }
+
+        self.assertNotIn("/_AMapService/{proxy_path:path}", paths)
 
     def test_difficult_demo_returns_a_risky_candidate_as_a_domain_response(self) -> None:
         response = self._create_plan(

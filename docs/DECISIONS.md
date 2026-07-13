@@ -487,3 +487,11 @@ Decision: The Visual Itinerary PDF uses a compact warm-paper cover, then gives t
 Reasoning: The earlier dark 68 mm cover looked like a corporate report and forced the diagram into a 92 mm height cap, creating a small map and excessive whitespace—the opposite of the traveler's requested visual overview. A shorter cover and uncapped aspect-ratio SVG give the spatial story priority without inventing richer geographic evidence. Reusing palette and card grammar across the remaining information makes the long PDF feel like one booklet rather than a map followed by unrelated text.
 
 Lesson: Visual hierarchy should express the document's main question. Here that question is “where are the important places across the whole trip?”, so decoration supports the spatial overview while checked planning details remain complete and readable below it.
+
+## 2026-07-13: Retire the Browser Amap Presentation Surface
+
+Decision: Remove the Amap JavaScript renderer, browser key, JS security code, same-origin proxy, and Route Overlay fields from the traveler-facing Map Presentation. The Web Client receives only ordered Major Places, Provider-backed coordinates, controlled motifs, and omitted names, then derives its Sequence Connector from reading order. Backend `AMAP_KEY` integrations remain responsible for place resolution, weather, travel facts, and Route Evidence inside the Planning Workflow.
+
+Reasoning: Once the deterministic SVG served screen and PDF, the old SDK and proxy were dead operational surface: extra credentials, routes, build arguments, tests, and failure modes with no traveler value. Keeping Route Overlay in the web response would also invite future code to mistake planning evidence for a decorative line. Contracting the migration makes the trust boundary enforceable in code.
+
+Lesson: An expand-contract migration is incomplete until the old path is removed. “Amap provides facts; SmartTrip provides expression” now means the browser has no Provider runtime at all, while backend evidence capabilities remain intact.

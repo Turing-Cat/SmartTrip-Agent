@@ -99,7 +99,7 @@ The finished Visual Itinerary PDF uses a short warm-paper cover followed immedia
 
 The Planning API still derives a dedicated Map Presentation from Provider-backed POI evidence, but Map Presentation now expands to include controlled Place Motifs and enforces the nine-place capacity. Food, shopping, nightlife, lodging, and itinerary logistics remain in daily cards rather than becoming Major Places. The browser does not repeat POI search, classify names, or plan routes; raw Amap responses remain server-internal.
 
-In the Web Client, the Itinerary Spatial Diagram is a stable full-width result band below the result heading and any Web Risk Banner. It is one static whole-trip overview with no day filters, pan, zoom, drag, or navigation interaction. The legacy browser Amap component, key configuration, and security proxy remain temporarily in the repository only for the expand-contract migration and are no longer the main result renderer.
+In the Web Client, the Itinerary Spatial Diagram is a stable full-width result band below the result heading and any Web Risk Banner. It is one static whole-trip overview with no day filters, pan, zoom, drag, or navigation interaction. The completed migration has removed the browser Amap component, JavaScript SDK loader, browser key, and security proxy; only backend Provider calls remain.
 
 ## Key Learning Point
 
@@ -133,7 +133,7 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 
 地图是行程卡片的增强视图，不是第二个规划系统。后端只选取全程中的主要景区、博物馆与自然地标，按整趟旅行的顺序整理成一份 Map Presentation。小吃街、商圈、餐厅和酒店休息等细节仍保留在行程卡片中，但不占用地图坐标额度。浏览器只渲染这份总览数据，不再次搜索 POI 或调用路线服务。
 
-服务器继续使用 `AMAP_KEY` 调用高德 Web Service 来取得地点事实，但旅行者看到的主视图已经不再依赖浏览器地图瓦片。后端只把格式有效、范围合理的 Provider 经纬度交给前端；缺少可靠坐标的地点会显示在遗漏说明中，绝不补造坐标。只有一个已解析地点时仍显示其编号、名称与类别，但不画连线；零个已解析地点时改为关键地点清单。无论哪种状态，完整活动都保留在每日行程卡片中。旧浏览器 Key、SDK 与安全代理仍暂存于仓库，等待迁移最后一张清理票统一删除。
+服务器继续使用 `AMAP_KEY` 调用高德 Web Service 来取得地点事实，但旅行者看到的主视图不依赖浏览器地图瓦片。后端只把格式有效、范围合理的 Provider 经纬度交给前端；缺少可靠坐标的地点会显示在遗漏说明中，绝不补造坐标。只有一个已解析地点时仍显示其编号、名称与类别，但不画连线；零个已解析地点时改为关键地点清单。无论哪种状态，完整活动都保留在每日行程卡片中。浏览器不再持有高德 Key、不加载高德 SDK，也没有同源安全代理。
 
 ### 可视化行程册
 

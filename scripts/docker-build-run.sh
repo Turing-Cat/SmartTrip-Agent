@@ -21,8 +21,6 @@ fi
 required_variables=(
   DEEPSEEK_API_KEY
   AMAP_KEY
-  VITE_AMAP_MAP_KEY
-  AMAP_JS_SECURITY_CODE
 )
 
 for variable in "${required_variables[@]}"; do
@@ -42,7 +40,6 @@ done
 
 echo "正在构建 Docker 镜像 $IMAGE_NAME ..."
 docker build \
-  --build-arg "AMAP_BROWSER_ID=$VITE_AMAP_MAP_KEY" \
   -t "$IMAGE_NAME" \
   "$PROJECT_ROOT"
 

@@ -47,7 +47,6 @@ export type PlanningResponse = {
       location: string
       motif: 'culture' | 'urban_landmark' | 'mountain' | 'water' | 'nature' | 'generic'
     }>
-    overlays: Array<{ day_number: number; origin_name: string; destination_name: string; geometry: string | null; kind: 'position_relation' | 'route_geometry' }>
     omitted_activity_names: string[]
   } | null
   markdown: string

@@ -4,8 +4,7 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-ARG AMAP_BROWSER_ID=""
-RUN VITE_AMAP_MAP_KEY=${AMAP_BROWSER_ID} npm run build
+RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 

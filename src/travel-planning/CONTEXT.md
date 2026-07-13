@@ -86,7 +86,7 @@ A reusable visual symbol assigned by the backend from the controlled categories 
 _Avoid_: Unique attraction illustration, generated destination artwork, map marker icon
 
 **Route Overlay**:
-A provider-backed route geometry used as planning evidence, not as part of the Itinerary Spatial Diagram. The diagram may connect places only to communicate trip order and must never present that connection as a road or verified route.
+A provider-backed route geometry used internally as planning evidence, not as part of traveler-facing Map Presentation or the Itinerary Spatial Diagram. The diagram may connect places only to communicate trip order and must never present that connection as a road or verified route.
 _Avoid_: Diagram connector, decorative route line, navigation instruction
 
 **Sequence Connector**:

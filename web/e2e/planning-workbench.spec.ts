@@ -12,7 +12,6 @@ async function useSpatialFallback(
     if (placeCount === 1) {
       body.map_presentation.places[0].motif = 'culture'
     }
-    body.map_presentation.overlays = []
     body.map_presentation.omitted_activity_names = placeCount === 0
       ? ['宽窄巷子', '成都大熊猫繁育研究基地']
       : ['成都大熊猫繁育研究基地']
@@ -35,13 +34,6 @@ async function useSpatialStressFixture(page: Page) {
       { day_number: 4, order: 8, name: '东郊记忆艺术区', location: '104.124,30.673', motif: 'generic' },
       { day_number: 4, order: 9, name: '远方地理参照点', location: '116.397,39.908', motif: 'urban_landmark' },
     ]
-    body.map_presentation.overlays = [{
-      day_number: 1,
-      origin_name: '不使用的真实路线起点',
-      destination_name: '不使用的真实路线终点',
-      geometry: '999,999;888,888',
-      kind: 'route_geometry',
-    }]
     body.map_presentation.omitted_activity_names = []
     body.plan.stay_segments[0].days[0].time_blocks[1].activity.name = '成都大熊猫繁育研究基地月亮产房区域'
     await route.fulfill({ response, json: body })

@@ -20,13 +20,6 @@ const motifs: Place['motif'][] = [
 function presentation(places: Place[]): Presentation {
   return {
     places,
-    overlays: [{
-      day_number: 1,
-      origin_name: '不应进入图形',
-      destination_name: '不应进入图形',
-      geometry: '999,999;888,888',
-      kind: 'route_geometry',
-    }],
     omitted_activity_names: [],
   }
 }

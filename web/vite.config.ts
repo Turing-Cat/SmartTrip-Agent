@@ -9,7 +9,6 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': apiTarget,
-      '/_AMapService': apiTarget,
     },
   },
   test: {

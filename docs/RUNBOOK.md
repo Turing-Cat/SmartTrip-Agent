@@ -25,21 +25,7 @@ DEEPSEEK_API_KEY=你的_DeepSeek_密钥
 AMAP_KEY=你的_高德_Web_Service_密钥
 ```
 
-地图是可选展示能力。开发模式下，在 `web/.env.local` 设置独立的浏览器 Key：
-
-```dotenv
-VITE_AMAP_MAP_KEY=你的_高德_JS_API_密钥
-```
-
-若使用 `scripts/docker-build-run.sh`，也把同一个 `VITE_AMAP_MAP_KEY` 写入根目录 `.env`；脚本读取它并只作为公开的前端构建参数使用。
-
-同时在根目录 `.env` 设置与该浏览器 Key 配对的安全码：
-
-```dotenv
-AMAP_JS_SECURITY_CODE=你的_高德_JS_API_安全密钥
-```
-
-不要把服务器的 `AMAP_KEY` 放进 `web/.env.local`。浏览器 Key 应在高德控制台限制允许访问的域名；安全码只由 FastAPI 的同源代理读取，不会编译进前端。
+`AMAP_KEY` 只在后端调用高德 Web Service，用于地点、天气和路线事实。前端空间图不加载高德 JavaScript SDK，也不需要浏览器 Key 或 JS 安全密钥；不要把 `AMAP_KEY` 放进 `web/.env.local` 或任何前端构建变量。
 
 ## 2. 本地启动 Web 工作台
 
@@ -86,7 +72,7 @@ uv run python main.py --demo difficult
 
 ## 4. 构建与运行 Docker
 
-日常本地使用可以在项目根目录执行一键脚本。它会读取根目录 `.env`，校验 DeepSeek、高德 Web Service、高德 JS API Key 和 JS 安全密钥，构建镜像，替换同名旧容器并在后台启动：
+日常本地使用可以在项目根目录执行一键脚本。它会读取根目录 `.env`，校验 DeepSeek 和高德 Web Service 密钥，构建镜像，替换同名旧容器并在后台启动：
 
 ```bash
 ./scripts/docker-build-run.sh
@@ -100,13 +86,11 @@ SMARTTRIP_HOST_PORT=8080 ./scripts/docker-build-run.sh
 
 下面的手动命令用于理解或排查脚本背后的两个阶段。
 
-Docker 镜像会构建前端，并由同一个 FastAPI 进程提供页面和 `/api`。需要地图时，把高德 JavaScript API 浏览器 Key 作为公开构建参数传入：
+Docker 镜像会构建前端，并由同一个 FastAPI 进程提供页面和 `/api`：
 
 ```bash
-docker build --build-arg AMAP_BROWSER_ID=你的_高德_JS_API_密钥 -t smarttrip-agent:local .
+docker build -t smarttrip-agent:local .
 ```
-
-不需要地图时可以省略 `--build-arg AMAP_BROWSER_ID=...`。这里必须使用浏览器 Key，不能使用服务器的 `AMAP_KEY`；浏览器 Key 会进入前端产物，应在高德控制台配置域名限制。与它配对的 `AMAP_JS_SECURITY_CODE` 继续通过下面的 `--env-file .env` 在运行时注入后端。
 
 修改 Python、前端或 Dockerfile 后，必须重新执行这条构建命令；仅重启旧容器不会带入新的代码。
 

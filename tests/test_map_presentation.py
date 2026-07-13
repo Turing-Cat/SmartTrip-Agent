@@ -178,15 +178,7 @@ class MapPresentationTests(unittest.TestCase):
             [1, 2, 3],
         )
         self.assertEqual(response.map_presentation.places[-1].motif, "urban_landmark")
-        self.assertEqual(len(response.map_presentation.overlays), 2)
-        self.assertEqual(
-            response.map_presentation.overlays[0].origin_name,
-            "成都博物馆",
-        )
-        self.assertEqual(
-            response.map_presentation.overlays[0].destination_name,
-            "成都大熊猫繁育研究基地",
-        )
+        self.assertNotIn("overlays", response.map_presentation.model_dump())
 
 
 if __name__ == "__main__":

@@ -172,22 +172,6 @@ class MapPlace:
 
 
 @dataclass(frozen=True)
-class MapOverlay:
-    day_number: int
-    origin_name: str
-    destination_name: str
-    geometry: str | None
-    kind: str
-
-
-@dataclass(frozen=True)
-class MapPresentation:
-    places: tuple[MapPlace, ...]
-    overlays: tuple[MapOverlay, ...]
-    omitted_activity_names: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class OpeningHoursFinding:
     activity_name: str
     status: str
