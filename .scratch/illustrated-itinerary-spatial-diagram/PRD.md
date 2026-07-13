@@ -1,6 +1,6 @@
 # Illustrated Itinerary Spatial Diagram PRD
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

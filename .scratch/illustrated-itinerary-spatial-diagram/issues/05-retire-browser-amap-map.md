@@ -1,6 +1,6 @@
 # Retire the Browser Amap Map
 
-Status: ready-for-agent
+Status: resolved
 
 ## Parent
 
@@ -12,16 +12,16 @@ Contract the completed migration by removing the obsolete browser-map surface an
 
 ## Acceptance criteria
 
-- [ ] Legacy Route Overlay fields are removed from the traveler-facing diagram contract after every Web Client caller has migrated.
-- [ ] The Amap JavaScript SDK loader, browser map instance, map markers, map polylines, and map loading/error states are removed.
-- [ ] Browser map key configuration and the browser-map security proxy are removed from runtime configuration, deployment guidance, and tests.
-- [ ] The Web Client performs no browser-side POI search, route lookup, place classification, or coordinate invention.
-- [ ] Backend Amap place resolution, coordinates, travel facts, and Route Evidence remain available to the Planning Workflow.
-- [ ] Route Overlay remains backend planning evidence and is not repurposed as a Sequence Connector.
-- [ ] No user-facing wording calls the result a route map, loop route, travel map, or navigation route.
-- [ ] Default automation makes no Amap JavaScript API call and no obsolete browser-map smoke path remains.
-- [ ] Planning API, web component, responsive visual, print visual, workflow, and route-evidence regression suites pass together.
-- [ ] Travel Planning 101, Code Guide, Decisions, domain glossary, runtime guidance, and accepted ADR status describe the final “Amap provides facts; SmartTrip provides expression” boundary.
+- [x] Legacy Route Overlay fields are removed from the traveler-facing diagram contract after every Web Client caller has migrated.
+- [x] The Amap JavaScript SDK loader, browser map instance, map markers, map polylines, and map loading/error states are removed.
+- [x] Browser map key configuration and the browser-map security proxy are removed from runtime configuration, deployment guidance, and tests.
+- [x] The Web Client performs no browser-side POI search, route lookup, place classification, or coordinate invention.
+- [x] Backend Amap place resolution, coordinates, travel facts, and Route Evidence remain available to the Planning Workflow.
+- [x] Route Overlay remains backend planning evidence and is not repurposed as a Sequence Connector.
+- [x] No user-facing wording calls the result a route map, loop route, travel map, or navigation route.
+- [x] Default automation makes no Amap JavaScript API call and no obsolete browser-map smoke path remains.
+- [x] Planning API, web component, responsive visual, print visual, workflow, and route-evidence regression suites pass together.
+- [x] Travel Planning 101, Code Guide, Decisions, domain glossary, runtime guidance, and accepted ADR status describe the final “Amap provides facts; SmartTrip provides expression” boundary.
 
 ## Blocked by
 
