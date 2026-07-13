@@ -575,7 +575,7 @@ button:focus-visible {
 
 @page {
   size: A4;
-  margin: 12mm;
+  margin: 0;
 }
 
 @media print {
@@ -620,7 +620,10 @@ button:focus-visible {
   }
 
   .plan-result {
+    padding: 12mm;
     font-family: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 
   .plan-heading {
@@ -803,10 +806,6 @@ button:focus-visible {
 }
 
 @media print and (max-width: 560px) {
-  @page {
-    margin: 8mm;
-  }
-
   .plan-heading {
     min-height: 52mm;
     padding: 9mm 8mm 8mm;
@@ -818,6 +817,10 @@ button:focus-visible {
 
   .plan-heading h2 {
     font-size: 23pt;
+  }
+
+  .plan-result {
+    padding: 8mm;
   }
 
   .map-heading {
