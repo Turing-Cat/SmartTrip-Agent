@@ -447,3 +447,11 @@ Decision: The Web result shows one full-trip map containing up to six major attr
 Reasoning: A travel overview should answer "where are the important places relative to each other?" Plotting every small stop consumes POI queries, crowds the map, and makes the visual less useful. Day filters also fragment the spatial story when the intended view is the whole trip.
 
 Lesson: A map is a projection of the itinerary, not a duplicate of it. Choose information according to the question the view answers, and keep a stable plan-name key when an external POI provider returns a different display name.
+
+## 2026-07-13: Make a Visual Itinerary PDF the Primary Plan Export
+
+Decision: The Web Planning Console exports a dedicated Visual Itinerary PDF from the same structured Planning Response shown on screen. Print-specific HTML/CSS hides the requirement form and controls, adds a trip cover, uses a mobile-readable single-column itinerary, preserves ordered places, daily cards, costs, checks, and risky-candidate warnings, and delegates file creation to the browser print dialog. When Map Presentation is unavailable, the export plainly lists the first scheduled activity of each Travel Day rather than implying a separate place ranking or leaving an empty map panel. The existing server-rendered Markdown remains available as a secondary text format, superseding its earlier role as the only Plan Export.
+
+Reasoning: Travelers found a long Markdown document too textual even though the web result was already structured and scannable. Printing the workbench unchanged would include irrelevant controls and weak pagination, while introducing a server PDF renderer would create a second presentation pipeline before the layout had proved useful. A dedicated print view reuses the checked response without duplicating domain content or adding infrastructure.
+
+Lesson: Sharing the same data does not require sharing the same layout. Interactive workspaces and portable travel booklets serve different reading situations, so each needs its own presentation while preserving one source of planning truth.

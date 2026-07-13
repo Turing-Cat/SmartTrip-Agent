@@ -17,6 +17,10 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
   const segment = plan.stay_segments[0]
   const estimate = plan.cost_estimate
   const isRiskyCandidate = result.status === 'planning_failure' || result.risky_candidate
+  const firstScheduledActivities = segment.days.flatMap((day) => {
+    const firstActivity = day.time_blocks[0]?.activity
+    return firstActivity ? [{ dayNumber: day.number, name: firstActivity.name }] : []
+  })
   const summary = [
     `${segment.travel_anchor} ${plan.day_count} 日${isRiskyCandidate ? '风险候选计划' : '旅行计划'}`,
     `${requirement.travelers} 人，预算 ${requirement.budget} 元`,
@@ -37,6 +41,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
       ) : null}
       <header className="plan-heading">
         <div>
+          <p className="print-edition" aria-hidden="true">SMARTTRIP · 可视化行程册</p>
           <p className="result-kicker">
             {isRiskyCandidate ? '未通过必需检查' : '已完成核验'}
           </p>
@@ -53,6 +58,9 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           </div>
         </div>
         <div className="result-actions">
+          <button className="primary-export-action" type="button" onClick={() => window.print()}>
+            导出 PDF
+          </button>
           <button className="secondary-action icon-action" type="button" aria-label="复制计划摘要" onClick={() => onCopySummary(summary)}>
             复制摘要
           </button>
@@ -67,7 +75,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           <div><p className="result-kicker">行程总览</p><h3>主要地点总览</h3></div>
           <p className="map-caption">按全程顺序展示主要景区与文化地标</p>
         </div>
-        {result.map_presentation ? <ol className="map-place-list">{result.map_presentation.places.map((place) => <li key={`${place.day_number}-${place.order}`}><span>{place.order}</span><strong>{place.name}</strong><small>第 {place.day_number} 天</small></li>)}</ol> : <p className="map-unavailable">当前计划没有可展示的主要地点；行程卡片仍保留完整安排。</p>}
+        {result.map_presentation ? <ol className="map-place-list">{result.map_presentation.places.map((place) => <li key={`${place.day_number}-${place.order}`}><span>{place.order}</span><strong>{place.name}</strong><small>第 {place.day_number} 天</small></li>)}</ol> : <><p className="map-unavailable screen-only">当前计划没有可展示的主要地点；行程卡片仍保留完整安排。</p><ol className="print-place-list">{firstScheduledActivities.map((place) => <li key={place.dayNumber}><span>{place.dayNumber}</span><strong>{place.name}</strong><small>第 {place.dayNumber} 天首项安排</small></li>)}</ol></>}
         {result.map_presentation ? <ItineraryMap presentation={result.map_presentation} /> : null}
       </section>
 
@@ -158,6 +166,10 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           ) : null}
         </aside>
       </div>
+      <footer className="print-footer" aria-hidden="true">
+        <span>SmartTrip 旅行规划 Agent</span>
+        <span>{isRiskyCandidate ? '风险候选计划 · 请先处理未通过项' : '经过规则核验的旅行计划'}</span>
+      </footer>
     </section>
   )
 }

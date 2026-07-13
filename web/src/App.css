@@ -316,6 +316,18 @@ button:focus-visible {
   color: #17313a;
 }
 
+.primary-export-action {
+  flex: 0 0 auto;
+  padding: 0 16px;
+  background: #177d70;
+}
+
+.print-edition,
+.print-footer,
+.print-place-list {
+  display: none;
+}
+
 .result-actions {
   display: flex;
   flex-wrap: wrap;
@@ -544,11 +556,13 @@ button:focus-visible {
   }
 
   .result-actions,
-  .secondary-action {
+  .secondary-action,
+  .primary-export-action {
     width: 100%;
   }
 
-  .result-actions .secondary-action { flex: 1 1 0; }
+  .result-actions .secondary-action,
+  .result-actions .primary-export-action { flex: 1 1 0; }
 
   .time-block {
     grid-template-columns: 1fr;
@@ -557,4 +571,270 @@ button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  :root {
+    color: #17313a;
+    background: #fff;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body {
+    min-width: 0;
+    background: #fff;
+  }
+
+  .workbench {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .product-header,
+  .requirements,
+  .copy-notice,
+  .result-actions {
+    display: none !important;
+  }
+
+  .workspace-grid {
+    display: block;
+  }
+
+  .result {
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .plan-result {
+    font-family: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .plan-heading {
+    position: relative;
+    min-height: 68mm;
+    align-items: end;
+    padding: 14mm 12mm 11mm;
+    overflow: hidden;
+    border: 0;
+    border-radius: 5mm;
+    background:
+      radial-gradient(circle at 80% 18%, rgba(255, 255, 255, 0.28) 0 2mm, transparent 2.2mm),
+      radial-gradient(circle at 90% 34%, rgba(255, 255, 255, 0.2) 0 1.2mm, transparent 1.4mm),
+      linear-gradient(132deg, #123b43 0 52%, #177d70 52% 100%);
+    color: #fff;
+  }
+
+  .plan-heading::after {
+    position: absolute;
+    top: 13mm;
+    right: -8mm;
+    width: 78mm;
+    height: 34mm;
+    border-top: 1.2mm dotted rgba(255, 255, 255, 0.48);
+    border-radius: 50%;
+    content: "";
+    transform: rotate(-13deg);
+  }
+
+  .print-edition {
+    display: block;
+    margin: 0 0 16mm;
+    color: #bfe7dc;
+    font-size: 9pt;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+  }
+
+  .plan-heading .result-kicker {
+    color: #bfe7dc;
+  }
+
+  .plan-heading h2 {
+    color: #fff;
+    font-size: 27pt;
+    letter-spacing: -0.04em;
+  }
+
+  .meta-row span {
+    border-color: rgba(255, 255, 255, 0.42);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+
+  .risk-banner {
+    margin-bottom: 5mm;
+    border: 1px solid #d98169;
+    border-radius: 3mm;
+    break-inside: avoid;
+  }
+
+  .itinerary-map {
+    margin-top: 7mm;
+    padding: 6mm;
+    border: 1px solid #b9ded4;
+    border-radius: 4mm;
+    background: #f5fbf9;
+    break-inside: avoid;
+  }
+
+  .map-place-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .map-place-list li {
+    min-height: 14mm;
+  }
+
+  .amap-canvas {
+    min-height: 76mm;
+    break-inside: avoid;
+  }
+
+  .result-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 5mm;
+    margin-top: 7mm;
+  }
+
+  .itinerary-list,
+  .plan-sidebar {
+    gap: 4mm;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .plan-sidebar {
+    order: -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adjustment-section {
+    grid-column: 1 / -1;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  .print-place-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3mm;
+    margin: 5mm 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .print-place-list li {
+    display: grid;
+    grid-template-columns: 8mm 1fr;
+    gap: 0 3mm;
+    align-items: center;
+    padding: 3mm;
+    border: 1px solid #c7ded9;
+    border-radius: 2mm;
+  }
+
+  .print-place-list span {
+    display: grid;
+    grid-row: 1 / 3;
+    width: 7mm;
+    height: 7mm;
+    place-items: center;
+    border-radius: 50%;
+    background: #177d70;
+    color: #fff;
+    font-size: 8pt;
+    font-weight: 800;
+  }
+
+  .print-place-list small {
+    color: #587179;
+  }
+
+  .plan-note,
+  .summary-section,
+  .day-card {
+    border-color: #b9ded4;
+    border-radius: 3mm;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .day-card header {
+    background: #e3f5ef;
+  }
+
+  .time-block {
+    grid-template-columns: 18mm minmax(0, 1fr);
+  }
+
+  .activity-rationale,
+  .check-list span {
+    color: #3f5960;
+  }
+
+  .print-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8mm;
+    margin-top: 8mm;
+    padding-top: 3mm;
+    border-top: 1px solid #b9ded4;
+    color: #587179;
+    font-size: 8pt;
+  }
+}
+
+@media print and (max-width: 560px) {
+  @page {
+    margin: 8mm;
+  }
+
+  .plan-heading {
+    min-height: 52mm;
+    padding: 9mm 8mm 8mm;
+  }
+
+  .print-edition {
+    margin-bottom: 10mm;
+  }
+
+  .plan-heading h2 {
+    font-size: 23pt;
+  }
+
+  .map-heading {
+    display: block;
+  }
+
+  .map-caption {
+    margin-top: 2mm;
+  }
+
+  .map-place-list,
+  .print-place-list,
+  .plan-sidebar {
+    grid-template-columns: 1fr;
+  }
+
+  .amap-canvas {
+    min-height: 58mm;
+  }
 }

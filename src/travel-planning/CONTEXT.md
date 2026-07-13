@@ -93,8 +93,12 @@ An attraction, cultural landmark, or natural destination selected for the whole-
 _Avoid_: Every activity, every Resolved Place, map stop
 
 **Plan Export**:
-A Markdown version of the final travel plan and check summary. For the Web Planning Console, it is returned as part of the Planning Response and downloaded by the Web Client.
+A portable presentation of the final travel plan and check summary. The Web Planning Console primarily exports a Visual Itinerary PDF and retains Markdown as a secondary text format.
 _Avoid_: Long-term session history, account history
+
+**Visual Itinerary PDF**:
+A fixed-layout, mobile-readable travel booklet built from the same checked Planning Response as the Web Client, with a trip cover, ordered places, daily cards, cost estimate, and check status. It excludes workbench controls and remains clearly marked when it contains a Risky Candidate Plan.
+_Avoid_: Screenshot of the workbench, raw Markdown converted to PDF, booking document
 
 **Demo Scenario**:
 A fixed travel-planning input used to validate and present the first-version agent. Demo scenarios should cover both normal planning and automatic revision after check failures.

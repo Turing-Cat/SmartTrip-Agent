@@ -52,7 +52,7 @@ Read the code in this order:
 
 12. `web/src/planning.ts` and `web/src/PlanResult.tsx`
 
-   `planning.ts` owns the browser-side Planning API client, turns non-success HTTP responses into readable request errors, and downloads Markdown. `PlanResult.tsx` renders both accepted plans and clearly marked risky candidates as structured itinerary cards, cost categories, preference interpretation, checks, and adjustment suggestions.
+   `planning.ts` owns the browser-side Planning API client, turns non-success HTTP responses into readable request errors, and downloads Markdown. `PlanResult.tsx` renders both accepted plans and clearly marked risky candidates as structured itinerary cards, cost categories, preference interpretation, checks, and adjustment suggestions. Its PDF action opens the browser print dialog; `App.css` uses `@media print` to turn the same checked result into a dedicated Visual Itinerary PDF while hiding the workbench form and controls.
 
 13. `web/src/ItineraryMap.tsx`
 
