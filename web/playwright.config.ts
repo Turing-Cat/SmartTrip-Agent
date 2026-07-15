@@ -9,7 +9,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'SMARTTRIP_MODE=demo uv run uvicorn smarttrip_agent.api.app:create_app --factory --host 127.0.0.1 --port 18000',
+      command: 'SMARTTRIP_MODE=demo uv run uvicorn backend.api.app:create_app --factory --host 127.0.0.1 --port 18000',
       cwd: '..',
       url: 'http://127.0.0.1:18000/docs',
       reuseExistingServer: false,

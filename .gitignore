@@ -10,7 +10,5 @@ venv/
 .env.*
 !.env.example
 
-# Quarto generated output
-state.html
-state.quarto_ipynb*
-state_files/
+.tmp/
+.understand-anything/

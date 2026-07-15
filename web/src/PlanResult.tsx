@@ -12,6 +12,20 @@ const checkLabel: Record<string, string> = {
   failed: '未通过',
 }
 
+function printPlan(filename: string) {
+  const previousTitle = document.title
+  const printableFilename = Array.from(filename, (character) => (
+    character.charCodeAt(0) < 32 ? '-' : character
+  )).join('')
+  document.title = printableFilename.replace(/[<>:"/\\|?*]+/g, '-').replace(/\s+/g, '')
+
+  try {
+    window.print()
+  } finally {
+    document.title = previousTitle
+  }
+}
+
 export function PlanResult({ result, onCopySummary }: PlanResultProps) {
   const { plan, requirement } = result
   const segment = plan.stay_segments[0]
@@ -32,6 +46,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
     `${requirement.travelers} 人，预算 ${requirement.budget} 元`,
     `核验状态：${isRiskyCandidate ? '未通过必需检查' : '已完成核验'}`,
   ].join('\n')
+  const pdfFilename = `${segment.travel_anchor}${plan.day_count}日${isRiskyCandidate ? '风险候选计划' : '旅行计划'}`
 
   return (
     <section
@@ -66,7 +81,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           </div>
         </div>
         <div className="result-actions">
-          <button className="primary-export-action" type="button" onClick={() => window.print()}>
+          <button className="primary-export-action" type="button" onClick={() => printPlan(pdfFilename)}>
             导出 PDF
           </button>
           <button className="secondary-action icon-action" type="button" aria-label="复制计划摘要" onClick={() => onCopySummary(summary)}>

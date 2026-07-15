@@ -226,7 +226,7 @@ Lesson: Internal structure and public contract serve different readers. Keep the
 
 ## 2026-07-10: Use React and FastAPI for the Web Planning Console
 
-Decision: Build the Web Client with React, TypeScript, and Vite under `web/`. Add the Planning API with FastAPI under `smarttrip_agent/api/`. Keep LangGraph orchestration, provider integrations, travel-data collection, and plan checks in the existing application modules; the API layer should translate HTTP requests and responses rather than duplicate planning behavior.
+Decision: Build the Web Client with React, TypeScript, and Vite under `web/`. Add the Planning API with FastAPI under `backend/api/`. Keep LangGraph orchestration, provider integrations, travel-data collection, and plan checks in the existing application modules; the API layer should translate HTTP requests and responses rather than duplicate planning behavior.
 
 Reasoning: The approved interface has several meaningful states: editable requirements, synchronous generation, displayed planning stages, successful structured results, strongly marked risky candidates, and export actions. React gives those states explicit component boundaries, while TypeScript can mirror the structured Python result contract. FastAPI keeps secrets and provider configuration on the server and can call the existing Python workflow directly.
 
@@ -495,3 +495,35 @@ Decision: Remove the Amap JavaScript renderer, browser key, JS security code, sa
 Reasoning: Once the deterministic SVG served screen and PDF, the old SDK and proxy were dead operational surface: extra credentials, routes, build arguments, tests, and failure modes with no traveler value. Keeping Route Overlay in the web response would also invite future code to mistake planning evidence for a decorative line. Contracting the migration makes the trust boundary enforceable in code.
 
 Lesson: An expand-contract migration is incomplete until the old path is removed. “Amap provides facts; SmartTrip provides expression” now means the browser has no Provider runtime at all, while backend evidence capabilities remain intact.
+
+## 2026-07-13: Suggest a Plan-Specific PDF Filename
+
+Decision: Immediately before opening the browser print dialog, the Web Client temporarily sets the document title to a sanitized name built from the travel anchor, trip length, and result kind, such as `成都4日旅行计划`; it restores the normal workbench title when printing returns.
+
+Reasoning: Browser print APIs do not expose a PDF filename parameter, but browsers commonly derive the suggested Save-as-PDF name from the document title. A temporary title supplies traveler-specific context without introducing a second PDF-generation service or leaving the browser tab mislabeled.
+
+Lesson: When a platform owns the final save dialog, shape the platform metadata it already consumes and test that metadata at the exact handoff boundary.
+
+## 2026-07-15: Organize the Agent as a Backend Module
+
+Decision: Move all Python application code under one top-level `backend` package. Keep `agent`, `api`, `cli`, `domain`, `integrations`, and `runtime` as peer modules, remove the old package path without a compatibility shim, and make `runtime/planning_run.py` the shared place that selects adapters and executes one Planning Run for FastAPI or CLI.
+
+Reasoning: The Agent and FastAPI already ran in one Python process, but source ownership was obscured by a package named only after the Agent while HTTP delivery, CLI entry points, domain types, and provider adapters lived beside it. FastAPI and CLI also duplicated knowledge about DeepSeek/Amap construction and failure categories. The new layout makes the Agent visibly part of the backend and centralizes runtime assembly without moving HTTP concerns into LangGraph.
+
+Lesson: Combining deployment does not require combining responsibilities. Put related code under one backend tree, then preserve explicit modules so each interaction path crosses the same Planning Run seam.
+
+## 2026-07-15: Retire the Pre-LangGraph Notebook Prototype
+
+Decision: Remove the root `state.py` and `state.qmd` experiments and keep `docs/AGENT-WORKFLOW.md` as the single Agent flow explanation. Remove their unused Jupyter, IPython, and PyYAML development dependencies, along with unreferenced Vite starter artwork and generated local analysis artifacts.
+
+Reasoning: The experiments modeled only a hard-coded budget loop and no longer represented `backend/agent/workflow.py`. Keeping two outdated State explanations made it easy to learn the wrong execution model, while the notebook toolchain added a large dependency tree that the application and tests never imported.
+
+Lesson: A learning artifact should either track the real system or be retired. One maintained diagram beside the code guide is more useful than several increasingly stale prototypes.
+
+## 2026-07-15: Install Only Third-Party Dependencies in the Docker Dependency Layer
+
+Decision: Run Docker's locked production sync with `--no-install-project`, a BuildKit cache mounted at uv's cache directory, a 30-second HTTP timeout, and managed Python downloads disabled. Copy `backend/` only after that dependency layer completes.
+
+Reasoning: The application runs directly from copied source and has no wheel that the image needs to install. Asking uv to install the project before its source was copied caused the build to remain in `uv sync` indefinitely, while an otherwise identical dependency-only sync completed in seconds. The cache also prevents every source-only rebuild from downloading the same wheels again.
+
+Lesson: A Docker dependency layer should contain only inputs already copied into that layer. Separate third-party dependency installation from application source, and put an explicit bound around network waits.

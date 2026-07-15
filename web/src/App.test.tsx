@@ -85,7 +85,10 @@ function riskyPlan() {
 }
 
 test('traveler can generate a demo plan and see its title', async () => {
-  const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+  const originalTitle = document.title
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {
+    expect(document.title).toBe('成都4日旅行计划')
+  })
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(
       JSON.stringify(successfulPlan()),
@@ -116,6 +119,7 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(screen.getByText('预算通过')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '导出 PDF' }))
   expect(print).toHaveBeenCalledOnce()
+  expect(document.title).toBe(originalTitle)
   expect(screen.getByRole('button', { name: '下载 Markdown' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '复制计划摘要' }))
   expect(await screen.findByRole('status')).toHaveTextContent('计划摘要已复制。')

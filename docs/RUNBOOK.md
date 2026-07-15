@@ -34,7 +34,7 @@ AMAP_KEY=你的_高德_Web_Service_密钥
 终端 A：
 
 ```bash
-uv run uvicorn smarttrip_agent.api.app:create_app --factory
+uv run uvicorn backend.api.app:create_app --factory
 ```
 
 终端 B：
@@ -49,7 +49,7 @@ npm run dev
 只想进行稳定的离线演示时，显式选择 Demo 模式启动后端：
 
 ```bash
-SMARTTRIP_MODE=demo uv run uvicorn smarttrip_agent.api.app:create_app --factory
+SMARTTRIP_MODE=demo uv run uvicorn backend.api.app:create_app --factory
 ```
 
 真实模式缺失密钥、外部服务失败或超时会直接返回服务错误，不会自动改用 Demo 数据。
@@ -59,15 +59,15 @@ SMARTTRIP_MODE=demo uv run uvicorn smarttrip_agent.api.app:create_app --factory
 用真实 DeepSeek 和高德服务交互收集需求并生成计划：
 
 ```bash
-uv run python main.py --demo none --provider deepseek --travel-data amap
+uv run python -m backend.cli --demo none --provider deepseek --travel-data amap
 ```
 
 运行内置离线场景，不需要密钥：
 
 ```bash
-uv run python main.py --demo chengdu
-uv run python main.py --demo shanghai
-uv run python main.py --demo difficult
+uv run python -m backend.cli --demo chengdu
+uv run python -m backend.cli --demo shanghai
+uv run python -m backend.cli --demo difficult
 ```
 
 ## 4. 构建与运行 Docker
@@ -129,13 +129,13 @@ npm run test:e2e
 主动验证一次真实 Planning API（不属于默认测试，消耗真实 API 配额）：
 
 ```bash
-uv run python -m smarttrip_agent.api.smoke --destination 成都 --days 3
+uv run python -m backend.cli.smoke --destination 成都 --days 3
 ```
 
 主动验证高德路线工具（同样会调用真实高德服务）：
 
 ```bash
-uv run python -m smarttrip_agent.route_smoke --origin 宽窄巷子 --destination 人民公园 --context 成都 --mode driving
+uv run python -m backend.cli.route_smoke --origin 宽窄巷子 --destination 人民公园 --context 成都 --mode driving
 ```
 
 ## 6. 看日志与排查慢请求
@@ -143,19 +143,19 @@ uv run python -m smarttrip_agent.route_smoke --origin 宽窄巷子 --destination
 默认 `INFO` 日志会记录 API 生命周期、Agent 每个阶段耗时、DeepSeek 响应耗时和每次高德请求耗时：
 
 ```bash
-SMARTTRIP_LOG_LEVEL=INFO uv run uvicorn smarttrip_agent.api.app:create_app --factory
+SMARTTRIP_LOG_LEVEL=INFO uv run uvicorn backend.api.app:create_app --factory
 ```
 
 本地调试时，额外打印前端请求、Agent 状态和后端响应的 JSON 快照：
 
 ```bash
-SMARTTRIP_LOG_PAYLOADS=1 uv run uvicorn smarttrip_agent.api.app:create_app --factory
+SMARTTRIP_LOG_PAYLOADS=1 uv run uvicorn backend.api.app:create_app --factory
 ```
 
 需要更多诊断信息时使用：
 
 ```bash
-SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn smarttrip_agent.api.app:create_app --factory
+SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn backend.api.app:create_app --factory
 ```
 
 改动 Python 后需要重启后端；改动 `.env` 后也需要重启。前端开发服务器通常会自动刷新页面，但改动 `web/.env.local` 后需要重新启动它。
@@ -166,3 +166,4 @@ SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn smarttrip_agent.api.app:create_app --fa
 - `configuration_error`：检查 `.env` 是否有 `DEEPSEEK_API_KEY` 和 `AMAP_KEY`，并确认 `SMARTTRIP_MODE=real`。
 - 高德返回配额或限流错误：稍后重试；必要时在 `.env` 增大 `AMAP_REQUEST_INTERVAL_SECONDS`。
 - Web 页面无法请求 API：确认后端正在 `127.0.0.1:8000` 运行；如果后端使用其他地址，在启动 Vite 前设置 `SMARTTRIP_API_PROXY`。
+- Docker 首次构建会下载 Python 依赖；后续构建复用 BuildKit 的 uv 缓存。若 `uv sync` 在 30 秒网络超时后失败，先检查 Docker 容器的网络或代理，再重新执行一键脚本；它不会在依赖层尝试安装尚未复制的本地项目。

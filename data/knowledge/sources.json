@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "retrieved_at": "2026-07-15",
+  "selection_rule": "Only visitor-facing destination guides covering attractions, itineraries, food, transport, culture, shopping or practical travel information. Policies, industry standards and tour-guide examination materials are excluded.",
+  "assets": [
+    {
+      "id": "hangzhou-travel-guide-2023",
+      "title": "杭州旅游指南",
+      "publisher": "杭州市文化广电旅游局",
+      "authority": "official_destination_guide",
+      "language": "zh-CN",
+      "content_current_through": "2023-04",
+      "source_page_url": "https://wgly.hangzhou.gov.cn/",
+      "download_url": "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/538/2307051510367229.pdf",
+      "local_path": "source-pdfs/01-杭州旅游指南.pdf",
+      "sha256": "4ba13f923478245885bc5ed7283a6046ba365c2ae0db3f3ce65a8626f5c0c5d5",
+      "pages": 31,
+      "topics": ["世界遗产", "城市漫步", "茶文化", "美食", "文化体验"],
+      "extraction": "text_layer",
+      "rag_note": "适合目的地灵感、主题玩法和杭州文化背景；营业时间、票价与预约要求需另行实时核验。"
+    },
+    {
+      "id": "shenzhen-expat-guide-2025",
+      "title": "深圳外籍人士服务手册（2025，含深圳旅行指南）",
+      "publisher": "EyeShenzhen / 深圳市政府新闻办公室",
+      "authority": "official_city_portal",
+      "language": "en",
+      "published_at": "2025",
+      "source_page_url": "https://www.eyeshenzhen.com/",
+      "download_url": "https://www.eyeshenzhen.com/download/%E8%8B%B1%E8%AF%AD%E5%A4%96%E7%B1%8D%E4%BA%BA%E5%A3%AB%E5%9C%A8%E6%B7%B1%E6%9C%8D%E5%8A%A1%E6%89%8B%E5%86%8C2025%E6%9B%B4%E6%96%B0.pdf",
+      "local_path": "source-pdfs/02-深圳外籍人士服务手册-2025-含深圳旅行指南.pdf",
+      "sha256": "26f0e59b3f134365ffa52549dd912a2b275c0a25a0e05711a7598cae59aeaf7f",
+      "pages": 29,
+      "topics": ["自然景点", "城市地标", "文化热点", "活动", "购物", "美食", "观光巴士", "交通与支付"],
+      "extraction": "text_layer",
+      "rag_note": "英文资料，适合深圳玩法和入境游客实用信息；政策、支付和交通信息需检查时效。"
+    },
+    {
+      "id": "macao-travel-guide-2026",
+      "title": "澳门旅游指南",
+      "publisher": "澳门特别行政区政府旅游局",
+      "authority": "official_destination_guide",
+      "language": "zh-Hant",
+      "published_at": "2026-05",
+      "source_page_url": "https://www.macaotourism.gov.mo/zh-hant/travelessential/useful-info/brochures",
+      "download_url": "https://content.macaotourism.gov.mo/uploads/mgto_brochures/84b5344e80523fe9698ae6e803d026e8ef84bbcd.pdf",
+      "local_path": "source-pdfs/03-澳门旅游指南-2026.pdf",
+      "sha256": "6f5d2fcef1e4907fef5d71e83f3d16db59e68e9399df4761fe67405f2da2ffab",
+      "pages": 50,
+      "topics": ["世界遗产", "美食", "户外活动", "博物馆", "节庆", "景点", "购物", "娱乐", "实用信息", "地图"],
+      "extraction": "text_layer",
+      "rag_note": "当前资料中覆盖最完整，适合景点召回、主题玩法和行程灵感；实时信息仍需核验。"
+    },
+    {
+      "id": "macao-world-heritage-2026",
+      "title": "澳门世界遗产",
+      "publisher": "澳门特别行政区政府旅游局",
+      "authority": "official_theme_guide",
+      "language": "zh-Hant",
+      "published_at": "2026-04",
+      "source_page_url": "https://www.macaotourism.gov.mo/zh-hant/travelessential/useful-info/brochures",
+      "download_url": "https://content.macaotourism.gov.mo/uploads/mgto_brochures/133d452a1ef0e5cde7068fa6b2f280b9651a150c.pdf",
+      "local_path": "source-pdfs/04-澳门世界遗产-2026.pdf",
+      "sha256": "3131b3587ff4738a1e21eff3c7646d8959f7d0dcde747c3c9213c3a16de18f4b",
+      "pages": 13,
+      "topics": ["澳门历史城区", "世界遗产", "历史建筑", "文化路线"],
+      "extraction": "ocr_required_image_pdf",
+      "rag_note": "图像型 PDF，进入 RAG 前需要 OCR，并人工复核地点名称与繁体中文。"
+    }
+  ],
+  "official_web_guides_not_cached": [
+    {
+      "id": "meet-in-shanghai",
+      "title": "乐游上海官方旅游指南",
+      "publisher": "上海市文化和旅游局",
+      "url": "https://www.meet-in-shanghai.net/",
+      "reason": "官方内容以持续更新的网站提供，本轮未发现可合法直接缓存的完整 PDF。"
+    },
+    {
+      "id": "gochengdu",
+      "title": "GoChengdu 成都官方城市旅游门户",
+      "publisher": "成都官方城市旅游门户",
+      "url": "https://www.gochengdu.cn/en/",
+      "reason": "官方内容以网站提供，本轮未发现适合缓存的新版完整 PDF。"
+    },
+    {
+      "id": "discover-hong-kong-e-guidebooks",
+      "title": "香港旅游发展局电子指南",
+      "publisher": "香港旅游发展局",
+      "url": "https://www.discoverhongkong.com/hk-tc/plan/e-guidebooks.html",
+      "reason": "指南存在，但下载服务器拒绝自动下载；没有绕过站点限制。"
+    }
+  ]
+}
