@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 import re
 
@@ -29,9 +30,28 @@ class KnowledgeChunk:
         return f"{self.title}\n\n{self.content}"
 
 
+@dataclass(frozen=True)
+class DestinationKnowledgeDocument:
+    source_path: Path
+    content_hash: str
+    chunks: tuple[KnowledgeChunk, ...]
+
+
+def load_destination_document(path: Path) -> DestinationKnowledgeDocument:
+    """Read one stable Markdown snapshot and parse its recommendation-ready chunks."""
+    content = path.read_bytes()
+    return DestinationKnowledgeDocument(
+        source_path=path,
+        content_hash=f"sha256:{sha256(content).hexdigest()}",
+        chunks=_parse_destination_chunks(path, content.decode("utf-8")),
+    )
+
+
 def load_destination_chunks(path: Path) -> tuple[KnowledgeChunk, ...]:
-    """Load recommendation-ready H2 sections from one knowledge Markdown file."""
-    text = path.read_text(encoding="utf-8")
+    return load_destination_document(path).chunks
+
+
+def _parse_destination_chunks(path: Path, text: str) -> tuple[KnowledgeChunk, ...]:
     metadata, body = _split_front_matter(text)
     sections = re.split(r"(?m)^##\s+", body)
     chunks: list[KnowledgeChunk] = []

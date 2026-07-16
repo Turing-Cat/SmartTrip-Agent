@@ -26,6 +26,15 @@ class SourceIndexStatus:
 class SQLiteIndexManifest:
     def __init__(self, database_path: Path) -> None:
         self._database_path = database_path
+
+    def record_success(
+        self,
+        source_path: Path,
+        content_hash: str,
+        chunk_count: int,
+        indexed_at: datetime | None = None,
+    ) -> None:
+        completed_at = indexed_at or datetime.now(timezone.utc)
         self._database_path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self._database_path) as connection:
             connection.execute(
@@ -38,15 +47,6 @@ class SQLiteIndexManifest:
                 )
                 """
             )
-
-    def record_success(
-        self,
-        source_path: Path,
-        chunk_count: int,
-        indexed_at: datetime | None = None,
-    ) -> None:
-        completed_at = indexed_at or datetime.now(timezone.utc)
-        with sqlite3.connect(self._database_path) as connection:
             connection.execute(
                 """
                 INSERT INTO knowledge_index_manifest (
@@ -59,7 +59,7 @@ class SQLiteIndexManifest:
                 """,
                 (
                     source_path.as_posix(),
-                    _content_hash(source_path),
+                    content_hash,
                     completed_at.isoformat(),
                     chunk_count,
                 ),
@@ -70,6 +70,13 @@ class SQLiteIndexManifest:
         source_path: Path,
         actual_chunk_count: int,
     ) -> SourceIndexStatus:
+        if not self._database_path.is_file():
+            return SourceIndexStatus(
+                state=IndexState.NOT_INDEXED,
+                content_hash=None,
+                indexed_at=None,
+                chunk_count=None,
+            )
         with sqlite3.connect(self._database_path) as connection:
             row = connection.execute(
                 """

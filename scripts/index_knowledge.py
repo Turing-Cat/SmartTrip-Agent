@@ -5,7 +5,10 @@ import os
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-from backend.knowledge.ingestion import KnowledgeChunk, load_destination_chunks
+from backend.knowledge.ingestion import (
+    DestinationKnowledgeDocument,
+    load_destination_document,
+)
 from backend.knowledge.index_manifest import SQLiteIndexManifest
 from backend.integrations.embeddings import ModelScopeEmbeddingClient
 from backend.runtime.config import load_dotenv
@@ -47,6 +50,16 @@ def main() -> None:
     _load_environment()
     client = _qdrant_client()
     collection_name = os.getenv("QDRANT_COLLECTION", COLLECTION_NAME)
+    if args.status:
+        sources = tuple(Path(source) for source in args.sources) or DEFAULT_SOURCES
+        try:
+            _validate_sources(sources)
+        except FileNotFoundError as exc:
+            parser.error(str(exc))
+        manifest = SQLiteIndexManifest(INDEX_MANIFEST_PATH)
+        _print_source_statuses(client, collection_name, sources, manifest)
+        return
+
     _ensure_collection(client, collection_name)
     print(f"Qdrant collection ready: {collection_name}")
 
@@ -58,17 +71,14 @@ def main() -> None:
         _validate_sources(sources)
     except FileNotFoundError as exc:
         parser.error(str(exc))
-    manifest = SQLiteIndexManifest(INDEX_MANIFEST_PATH)
-    if args.status:
-        _print_source_statuses(client, collection_name, sources, manifest)
-        return
-    chunks = tuple(
-        chunk
+    documents = tuple(
+        load_destination_document(source)
         for source in sources
-        for chunk in load_destination_chunks(source)
     )
-    _replace_chunks(client, collection_name, sources, chunks, manifest)
-    print(f"Indexed {len(chunks)} destination knowledge chunks from {len(sources)} files.")
+    manifest = SQLiteIndexManifest(INDEX_MANIFEST_PATH)
+    _replace_documents(client, collection_name, documents, manifest)
+    chunk_count = sum(len(document.chunks) for document in documents)
+    print(f"Indexed {chunk_count} destination knowledge chunks from {len(sources)} files.")
 
 
 def _load_environment() -> None:
@@ -140,11 +150,10 @@ def _validate_existing_collection(info) -> None:
         )
 
 
-def _replace_chunks(
+def _replace_documents(
     client,
     collection_name: str,
-    sources: tuple[Path, ...],
-    chunks: tuple[KnowledgeChunk, ...],
+    documents: tuple[DestinationKnowledgeDocument, ...],
     manifest: SQLiteIndexManifest,
 ) -> None:
     from qdrant_client import models
@@ -156,11 +165,10 @@ def _replace_chunks(
             "https://api-inference.modelscope.cn/v1",
         ),
     )
-    vectors = embedding_client.embed_documents(
-        tuple(chunk.embedding_text for chunk in chunks)
-    )
+    chunks = tuple(chunk for document in documents for chunk in document.chunks)
+    vectors = embedding_client.embed_documents(tuple(chunk.embedding_text for chunk in chunks))
     points_by_source: dict[str, list[models.PointStruct]] = {
-        source.as_posix(): [] for source in sources
+        document.source_path.as_posix(): [] for document in documents
     }
     for chunk, vector in zip(chunks, vectors, strict=True):
         points_by_source[chunk.source_path].append(
@@ -181,12 +189,17 @@ def _replace_chunks(
             )
         )
 
-    for source in sources:
+    for document in documents:
+        source = document.source_path
         _delete_source_points(client, collection_name, source)
         points = points_by_source[source.as_posix()]
         if points:
             client.upsert(collection_name=collection_name, points=points, wait=True)
-        manifest.record_success(source, chunk_count=len(points))
+        manifest.record_success(
+            source,
+            content_hash=document.content_hash,
+            chunk_count=len(points),
+        )
 
 
 def _print_source_statuses(
@@ -195,8 +208,15 @@ def _print_source_statuses(
     sources: tuple[Path, ...],
     manifest: SQLiteIndexManifest,
 ) -> None:
+    collection_exists = client.collection_exists(collection_name)
+    if collection_exists:
+        _validate_existing_collection(client.get_collection(collection_name))
     for source in sources:
-        count = _source_point_count(client, collection_name, source)
+        count = (
+            _source_point_count(client, collection_name, source)
+            if collection_exists
+            else 0
+        )
         status = manifest.get_status(source, actual_chunk_count=count)
         print(
             f"{source.as_posix()}: {status.state.value}; "

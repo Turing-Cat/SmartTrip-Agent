@@ -1,4 +1,7 @@
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -9,6 +12,7 @@ from scripts.index_knowledge import (
     _load_environment,
     _validate_existing_collection,
     _validate_sources,
+    main,
 )
 
 
@@ -50,6 +54,28 @@ class IndexKnowledgeScriptTests(unittest.TestCase):
         self.assertEqual(condition.key, "source_path")
         self.assertEqual(condition.match.value, source.as_posix())
         self.assertTrue(client.delete.call_args.kwargs["wait"])
+
+    def test_status_does_not_create_missing_qdrant_or_sqlite_state(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "知识库.md"
+            database = root / "manifest.sqlite3"
+            source.write_text("# 知识库", encoding="utf-8")
+            client = unittest.mock.Mock()
+            client.collection_exists.return_value = False
+
+            with (
+                patch("scripts.index_knowledge._load_environment"),
+                patch("scripts.index_knowledge._qdrant_client", return_value=client),
+                patch("scripts.index_knowledge.INDEX_MANIFEST_PATH", database),
+                patch("sys.argv", ["index_knowledge", "--status", str(source)]),
+                redirect_stdout(StringIO()) as output,
+            ):
+                main()
+
+        client.create_collection.assert_not_called()
+        self.assertFalse(database.exists())
+        self.assertIn("not_indexed", output.getvalue())
 
 
 if __name__ == "__main__":
