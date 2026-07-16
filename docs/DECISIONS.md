@@ -535,3 +535,11 @@ Decision: Run Qdrant 1.18.2 as a local Docker Compose dependency with one persis
 Reasoning: The current corpus contains only 36 reviewed Xinjiang and Tibet chunks, so a single-node database is sufficient. Qdrant supplies payload filtering and a future server deployment path without requiring PostgreSQL or Milvus-scale infrastructure. The existing ModelScope credential avoids downloading a 1.21 GB model and a heavy local inference stack onto a 12 GiB CPU-only development machine. The provider currently accepts four document inputs per request and may rate-limit consecutive calls, so the embedding adapter hides four-item batching and bounded 429-only backoff.
 
 Lesson: Embedding inference and vector storage are separate modules. Keep provider limits inside the embedding adapter, treat the vector index as rebuildable runtime data, and preserve Markdown plus provenance metadata as the source of truth.
+
+## 2026-07-16: Store Document Index State in SQLite, Not Every Chunk Payload
+
+Decision: Store one local SQLite manifest row per knowledge source with its full-file SHA-256, last successful UTC indexing time, and expected Chunk count. Keep Qdrant Payloads focused on Chunk content and provenance. Update the manifest only after that source's Qdrant delete-and-upsert operation succeeds, and ignore the rebuildable SQLite file in Git.
+
+Reasoning: Hash, indexing time, and total Chunk count describe one Markdown document. Repeating them in every vector Payload wastes space and blurs the document/Chunk boundary. A small SQLite manifest supports exact status checks without adding a server dependency, while Qdrant remains responsible for vector retrieval and filtered point counts.
+
+Lesson: Verification needs three facts: the current source hash, the last successful document record, and the vector store's actual count. No single count or timestamp can prove that an index is both complete and current.

@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 from backend.knowledge.ingestion import KnowledgeChunk, load_destination_chunks
+from backend.knowledge.index_manifest import SQLiteIndexManifest
 from backend.integrations.embeddings import ModelScopeEmbeddingClient
 from backend.runtime.config import load_dotenv
 
@@ -13,6 +14,7 @@ from backend.runtime.config import load_dotenv
 COLLECTION_NAME = "smarttrip_destination_knowledge"
 EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 EMBEDDING_DIMENSION = 1024
+INDEX_MANIFEST_PATH = Path("data/runtime/knowledge-index.sqlite3")
 DEFAULT_SOURCES = (
     Path("data/knowledge/新疆目的地特色知识库.md"),
     Path("data/knowledge/西藏目的地特色知识库.md"),
@@ -23,10 +25,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Create the SmartTrip Qdrant collection and index reviewed destination knowledge."
     )
-    parser.add_argument(
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument(
         "--create-only",
         action="store_true",
         help="Create the collection without loading the embedding model or indexing files.",
+    )
+    operation.add_argument(
+        "--status",
+        action="store_true",
+        help="Compare source files with the SQLite manifest and Qdrant point counts.",
     )
     parser.add_argument(
         "sources",
@@ -50,12 +58,16 @@ def main() -> None:
         _validate_sources(sources)
     except FileNotFoundError as exc:
         parser.error(str(exc))
+    manifest = SQLiteIndexManifest(INDEX_MANIFEST_PATH)
+    if args.status:
+        _print_source_statuses(client, collection_name, sources, manifest)
+        return
     chunks = tuple(
         chunk
         for source in sources
         for chunk in load_destination_chunks(source)
     )
-    _replace_chunks(client, collection_name, sources, chunks)
+    _replace_chunks(client, collection_name, sources, chunks, manifest)
     print(f"Indexed {len(chunks)} destination knowledge chunks from {len(sources)} files.")
 
 
@@ -133,6 +145,7 @@ def _replace_chunks(
     collection_name: str,
     sources: tuple[Path, ...],
     chunks: tuple[KnowledgeChunk, ...],
+    manifest: SQLiteIndexManifest,
 ) -> None:
     from qdrant_client import models
 
@@ -173,6 +186,40 @@ def _replace_chunks(
         points = points_by_source[source.as_posix()]
         if points:
             client.upsert(collection_name=collection_name, points=points, wait=True)
+        manifest.record_success(source, chunk_count=len(points))
+
+
+def _print_source_statuses(
+    client,
+    collection_name: str,
+    sources: tuple[Path, ...],
+    manifest: SQLiteIndexManifest,
+) -> None:
+    for source in sources:
+        count = _source_point_count(client, collection_name, source)
+        status = manifest.get_status(source, actual_chunk_count=count)
+        print(
+            f"{source.as_posix()}: {status.state.value}; "
+            f"qdrant_chunks={count}; indexed_at={status.indexed_at or '-'}"
+        )
+
+
+def _source_point_count(client, collection_name: str, source: Path) -> int:
+    from qdrant_client import models
+
+    result = client.count(
+        collection_name=collection_name,
+        count_filter=models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="source_path",
+                    match=models.MatchValue(value=source.as_posix()),
+                )
+            ]
+        ),
+        exact=True,
+    )
+    return result.count
 
 
 def _delete_source_points(client, collection_name: str, source: Path) -> None:

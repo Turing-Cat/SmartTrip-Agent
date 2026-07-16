@@ -149,6 +149,8 @@ RAG 不是把整个 `data/knowledge/` 直接塞进一次模型请求。离线入
 
 Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。当前索引是可重建的本地运行数据，不是知识来源；真正的来源仍是 `data/knowledge/`。后续在线规划只应通过一个知识检索 interface 获取 Top-K Chunk，并继续让高德或最新官方渠道核验天气、道路、营业和价格。
 
+“知识内容”和“入库状态”也要分开。每个 Qdrant Payload 只保存它自己的 Chunk 内容与来源路径；整份 Markdown 的 SHA-256、最后成功入库时间和预期 Chunk 数集中保存在本地 SQLite manifest。检查状态时同时比较 Markdown hash、SQLite 记录和 Qdrant 实际点数，才能区分“已经入库”“源文件后来修改过”和“向量数量不完整”。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

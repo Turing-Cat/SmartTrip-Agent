@@ -197,3 +197,11 @@ uv run --group rag python -m scripts.index_knowledge data/knowledge/我的知识
 ```
 
 成功输出应包含 `Indexed 36 destination knowledge chunks from 2 files.`。Web 管理界面位于 `http://127.0.0.1:6333/dashboard`。本地 Qdrant 使用 HTTP 但只绑定 loopback；若部署到其他机器或开放网络，必须更换 API Key、放在私有网络并启用 TLS。`docker compose down` 保留 named volume，`docker compose down -v` 会永久删除本地索引。
+
+每个来源文档的 SHA-256、成功入库时间和 Chunk 数保存在本地 SQLite 文件 `data/runtime/knowledge-index.sqlite3`，该文件是可重建运行状态，不提交 Git。用下面的只读命令同时比较当前 Markdown、SQLite manifest 和 Qdrant 实际点数：
+
+```bash
+uv run --group rag python -m scripts.index_knowledge --status
+```
+
+`current` 表示内容 hash 与 Chunk 数都一致；`not_indexed`、`source_changed` 或 `chunk_count_mismatch` 分别表示尚未成功入库、源文件入库后发生变化，或 Qdrant 点数与最后一次成功记录不符。
