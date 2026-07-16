@@ -167,3 +167,27 @@ SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn backend.api.app:create_app --factory
 - 高德返回配额或限流错误：稍后重试；必要时在 `.env` 增大 `AMAP_REQUEST_INTERVAL_SECONDS`。
 - Web 页面无法请求 API：确认后端正在 `127.0.0.1:8000` 运行；如果后端使用其他地址，在启动 Vite 前设置 `SMARTTRIP_API_PROXY`。
 - Docker 首次构建会下载 Python 依赖；后续构建复用 BuildKit 的 uv 缓存。若 `uv sync` 在 30 秒网络超时后失败，先检查 Docker 容器的网络或代理，再重新执行一键脚本；它不会在依赖层尝试安装尚未复制的本地项目。
+
+## 目的地知识向量索引
+
+第一次使用时创建本地配置，并把 `MODEL_SCOPE_API_KEY` 写入项目 `.env`：
+
+```bash
+cp .env.qdrant.example .env.qdrant
+uv sync --group rag
+```
+
+启动 Qdrant 并只创建空 collection：
+
+```bash
+docker compose up -d qdrant
+uv run --group rag python -m scripts.index_knowledge --create-only
+```
+
+为新疆与西藏 Markdown 生成 ModelScope embedding 并写入 Qdrant：
+
+```bash
+uv run --group rag python -m scripts.index_knowledge
+```
+
+成功输出应包含 `Indexed 36 destination knowledge chunks from 2 files.`。Web 管理界面位于 `http://127.0.0.1:6333/dashboard`。本地 Qdrant 使用 HTTP 但只绑定 loopback；若部署到其他机器或开放网络，必须更换 API Key、放在私有网络并启用 TLS。`docker compose down` 保留 named volume，`docker compose down -v` 会永久删除本地索引。

@@ -527,3 +527,11 @@ Decision: Run Docker's locked production sync with `--no-install-project`, a Bui
 Reasoning: The application runs directly from copied source and has no wheel that the image needs to install. Asking uv to install the project before its source was copied caused the build to remain in `uv sync` indefinitely, while an otherwise identical dependency-only sync completed in seconds. The cache also prevents every source-only rebuild from downloading the same wheels again.
 
 Lesson: A Docker dependency layer should contain only inputs already copied into that layer. Separate third-party dependency installation from application source, and put an explicit bound around network waits.
+
+## 2026-07-16: Use Qdrant with ModelScope-Hosted Qwen3 Embeddings for the First RAG Index
+
+Decision: Run Qdrant 1.18.2 as a local Docker Compose dependency with one persistent `smarttrip_destination_knowledge` collection. Encode reviewed destination chunks through ModelScope API-Inference using `Qwen/Qwen3-Embedding-0.6B` at 1024 dimensions and Cosine distance. Keep model inference remote and keep Qdrant bound to `127.0.0.1`; do not add PyTorch or a local model to the SmartTrip runtime.
+
+Reasoning: The current corpus contains only 36 reviewed Xinjiang and Tibet chunks, so a single-node database is sufficient. Qdrant supplies payload filtering and a future server deployment path without requiring PostgreSQL or Milvus-scale infrastructure. The existing ModelScope credential avoids downloading a 1.21 GB model and a heavy local inference stack onto a 12 GiB CPU-only development machine. The provider currently accepts four document inputs per request and may rate-limit consecutive calls, so the embedding adapter hides four-item batching and bounded 429-only backoff.
+
+Lesson: Embedding inference and vector storage are separate modules. Keep provider limits inside the embedding adapter, treat the vector index as rebuildable runtime data, and preserve Markdown plus provenance metadata as the source of truth.

@@ -9,6 +9,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.qdrant.example
 
 .tmp/
 .understand-anything/

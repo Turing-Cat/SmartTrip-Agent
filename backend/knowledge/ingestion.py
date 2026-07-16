@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import re
+
+
+_EXCLUDED_SECTION_TITLES = {
+    "不进入推荐的材料",
+    "仅作进一步检索的线索",
+    "明确淘汰的材料",
+    "来源",
+}
+
+
+@dataclass(frozen=True)
+class KnowledgeChunk:
+    id: str
+    title: str
+    content: str
+    source_path: str
+    region: str
+    knowledge_type: str
+    review_status: str
+    captured_at: str
+
+    @property
+    def embedding_text(self) -> str:
+        return f"{self.title}\n\n{self.content}"
+
+
+def load_destination_chunks(path: Path) -> tuple[KnowledgeChunk, ...]:
+    """Load recommendation-ready H2 sections from one knowledge Markdown file."""
+    text = path.read_text(encoding="utf-8")
+    metadata, body = _split_front_matter(text)
+    sections = re.split(r"(?m)^##\s+", body)
+    chunks: list[KnowledgeChunk] = []
+
+    for section in sections[1:]:
+        title, _, content = section.partition("\n")
+        title = title.strip()
+        content = content.strip()
+        if title in _EXCLUDED_SECTION_TITLES:
+            continue
+        if not title or not content:
+            continue
+        chunks.append(
+            KnowledgeChunk(
+                id=f"{path.stem}:{title}",
+                title=title,
+                content=content,
+                source_path=path.as_posix(),
+                region=metadata.get("region", ""),
+                knowledge_type=metadata.get("knowledge_type", ""),
+                review_status=metadata.get("review_status", ""),
+                captured_at=metadata.get("captured_at", ""),
+            )
+        )
+
+    return tuple(chunks)
+
+
+def _split_front_matter(text: str) -> tuple[dict[str, str], str]:
+    if not text.startswith("---\n"):
+        return {}, text
+    closing = text.find("\n---\n", 4)
+    if closing == -1:
+        return {}, text
+
+    metadata: dict[str, str] = {}
+    for line in text[4:closing].splitlines():
+        key, separator, value = line.partition(":")
+        if separator:
+            metadata[key.strip()] = value.strip().strip('"\'')
+    return metadata, text[closing + 5 :]

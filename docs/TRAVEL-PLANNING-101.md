@@ -143,6 +143,12 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 
 这不是把网页随手截成一张长图，也不是把 Markdown 换一个文件后缀。`@media print` 明确控制 A4 和窄屏打印排版，SVG 会保持矢量清晰度，移动版还会显示“编号—完整地点名”索引。点击“导出 PDF”时，网页会短暂把标题改成诸如“成都4日旅行计划”的具体计划名，因此浏览器会建议同名 PDF，而不是固定站点名。视觉测试覆盖正常、风险候选、遗漏坐标、零地点、单地点和九地点压力数据，防止长行程只在普通样例里看起来正常。
 
+### RAG 的离线入库与在线检索
+
+RAG 不是把整个 `data/knowledge/` 直接塞进一次模型请求。离线入库先把每个 Markdown 二级标题变成一个 Destination Knowledge Chunk，排除“来源”“淘汰材料”和仅供继续研究的线索，再由 ModelScope 上的 `Qwen/Qwen3-Embedding-0.6B` 生成 1024 维向量并写入 Qdrant。向量旁边仍保留地域、来源、审核状态和原文；向量只负责寻找语义相近内容，不能代替这些可审计事实。
+
+Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。当前索引是可重建的本地运行数据，不是知识来源；真正的来源仍是 `data/knowledge/`。后续在线规划只应通过一个知识检索 interface 获取 Top-K Chunk，并继续让高德或最新官方渠道核验天气、道路、营业和价格。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.
