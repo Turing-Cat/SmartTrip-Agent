@@ -62,6 +62,7 @@ export SMARTTRIP_WEB_PORT="${SMARTTRIP_WEB_PORT:-$HOST_PORT}"
 
 echo "正在构建并启动 SmartTrip Compose 服务 ..."
 docker compose \
+  --project-directory "$PROJECT_ROOT" \
   --env-file "$ENV_FILE" \
   up -d --build qdrant backend frontend
 

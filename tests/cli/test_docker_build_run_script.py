@@ -56,7 +56,8 @@ class DockerBuildRunScriptTests(unittest.TestCase):
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn(
-            f"compose --env-file {env_file} up -d --build qdrant backend frontend",
+            f"compose --project-directory {ROOT} --env-file {env_file} "
+            "up -d --build qdrant backend frontend",
             calls,
         )
         self.assertIn("http://127.0.0.1:8000", completed.stdout)
