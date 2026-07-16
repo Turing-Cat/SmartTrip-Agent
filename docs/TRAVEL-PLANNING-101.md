@@ -147,6 +147,8 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 
 RAG 不是把整个 `data/knowledge/` 直接塞进一次模型请求。离线入库先把每个 Markdown 二级标题变成一个 Destination Knowledge Chunk，排除“来源”“淘汰材料”和仅供继续研究的线索，再由 ModelScope 上的 `Qwen/Qwen3-Embedding-0.6B` 生成 1024 维向量并写入 Qdrant。向量旁边仍保留地域、来源、审核状态和原文；向量只负责寻找语义相近内容，不能代替这些可审计事实。
 
+容器化后，浏览器请求先到 Nginx 前端容器，`/api` 再通过 Compose 内部网络进入 FastAPI 后端容器。Qdrant 是独立数据库服务；SQLite 则不同，它只是记录“哪份源文档何时成功入库”的单个文件，因此挂载 `data/runtime/` 给后端和入库工具即可，不需要为了看起来完整而启动一个空壳 SQLite 服务。向量卷和 SQLite 文件都在容器生命周期之外，重建应用镜像不会重置知识状态。
+
 Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。当前索引是可重建的本地运行数据，不是知识来源；真正的来源仍是 `data/knowledge/`。后续在线规划只应通过一个知识检索 interface 获取 Top-K Chunk，并继续让高德或最新官方渠道核验天气、道路、营业和价格。
 
 “知识内容”和“入库状态”也要分开。每个 Qdrant Payload 只保存它自己的 Chunk 内容与来源路径；整份 Markdown 的 SHA-256、最后成功入库时间和预期 Chunk 数集中保存在本地 SQLite manifest。检查状态时同时比较 Markdown hash、SQLite 记录和 Qdrant 实际点数，才能区分“已经入库”“源文件后来修改过”和“向量数量不完整”。

@@ -6,9 +6,79 @@ services:
     ports:
       - "127.0.0.1:6333:6333"
     env_file:
-      - .env.qdrant
+      - ${SMARTTRIP_QDRANT_ENV_FILE:-.env.qdrant}
     volumes:
       - qdrant_storage:/qdrant/storage
+
+  backend:
+    image: smarttrip-agent-backend:local
+    build:
+      context: .
+      target: backend
+    container_name: smarttrip-backend
+    restart: unless-stopped
+    env_file:
+      - ${SMARTTRIP_ENV_FILE:-.env}
+      - ${SMARTTRIP_QDRANT_ENV_FILE:-.env.qdrant}
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      SMARTTRIP_MODE: ${SMARTTRIP_MODE:-real}
+      SMARTTRIP_SKIP_DOTENV: "1"
+    ports:
+      - "127.0.0.1:${SMARTTRIP_API_PORT:-8000}:8000"
+    volumes:
+      - ./data/runtime:/app/data/runtime
+    depends_on:
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+  frontend:
+    image: smarttrip-agent-frontend:local
+    build:
+      context: .
+      target: frontend
+    container_name: smarttrip-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SMARTTRIP_WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  knowledge-indexer:
+    profiles: ["tools"]
+    image: smarttrip-agent-backend:local
+    build:
+      context: .
+      target: backend
+    env_file:
+      - ${SMARTTRIP_ENV_FILE:-.env}
+      - ${SMARTTRIP_QDRANT_ENV_FILE:-.env.qdrant}
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      SMARTTRIP_SKIP_DOTENV: "1"
+    entrypoint: ["python", "-m", "scripts.index_knowledge"]
+    volumes:
+      - ./data/knowledge:/app/data/knowledge:ro
+      - ./data/runtime:/app/data/runtime
+    depends_on:
+      qdrant:
+        condition: service_started
 
 volumes:
   qdrant_storage:

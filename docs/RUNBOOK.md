@@ -70,43 +70,54 @@ uv run python -m backend.cli --demo shanghai
 uv run python -m backend.cli --demo difficult
 ```
 
-## 4. 构建与运行 Docker
+## 4. 使用 Docker Compose 启动完整应用
 
-日常本地使用可以在项目根目录执行一键脚本。它会读取根目录 `.env`，校验 DeepSeek 和高德 Web Service 密钥，构建镜像，替换同名旧容器并在后台启动：
+日常本地使用可以在项目根目录执行一键脚本。它会校验 `.env` 中的 DeepSeek 与高德密钥、`.env.qdrant` 中的 Qdrant 服务端与客户端密钥，然后构建并启动前端、后端和 Qdrant：
 
 ```bash
 ./scripts/docker-build-run.sh
 ```
 
-启动后打开 `http://127.0.0.1:8000`，查看运行日志使用 `docker logs -f smarttrip-agent`。可以通过 `SMARTTRIP_HOST_PORT`、`SMARTTRIP_IMAGE_NAME`、`SMARTTRIP_CONTAINER_NAME` 和 `SMARTTRIP_ENV_FILE` 覆盖默认端口、镜像名、容器名和环境文件，例如：
+启动后打开 `http://127.0.0.1:8000`，查看运行状态和日志：
 
 ```bash
-SMARTTRIP_HOST_PORT=8080 ./scripts/docker-build-run.sh
+docker compose ps
+docker compose logs -f frontend backend qdrant
 ```
 
-下面的手动命令用于理解或排查脚本背后的两个阶段。
-
-Docker 镜像会构建前端，并由同一个 FastAPI 进程提供页面和 `/api`：
+也可以直接使用 Compose；此时前端默认使用 8080，后端 OpenAPI 使用 8000：
 
 ```bash
-docker build -t smarttrip-agent:local .
+docker compose up -d --build
 ```
 
-修改 Python、前端或 Dockerfile 后，必须重新执行这条构建命令；仅重启旧容器不会带入新的代码。
-
-以离线 Demo 模式运行：
+打开 `http://127.0.0.1:8080` 使用应用，打开 `http://127.0.0.1:8000/docs` 查看后端 API。可以用环境变量覆盖宿主机端口，例如：
 
 ```bash
-docker run --rm -p 8000:8000 -e SMARTTRIP_MODE=demo smarttrip-agent:local
+SMARTTRIP_WEB_PORT=3000 SMARTTRIP_API_PORT=9000 docker compose up -d --build
 ```
 
-以真实模式运行，并在运行时注入根目录的密钥配置：
+Compose 中各部分的职责是：
+
+- `frontend`：Nginx 提供 React 静态文件，并把 `/api` 转发到 `backend`。
+- `backend`：FastAPI 运行 Planning API；密钥只在这个服务端容器中。
+- `qdrant`：保存向量及 Chunk payload，数据位于命名卷 `smarttrip_qdrant_storage`。
+- SQLite：不是网络数据库服务，而是后端/入库工具共享的 `./data/runtime/knowledge-index.sqlite3` 文件。
+- `knowledge-indexer`：按需执行的工具容器，不会随 `docker compose up` 自动调用付费 embedding API。
+
+只想进行离线 Demo 时覆盖后端模式：
 
 ```bash
-docker run --rm -p 8000:8000 --env-file .env smarttrip-agent:local
+SMARTTRIP_MODE=demo docker compose up -d --build
 ```
 
-浏览器打开 `http://127.0.0.1:8000`。不要把 `.env` 复制进镜像或提交到 Git。
+停止服务但保留 Qdrant 和 SQLite 数据：
+
+```bash
+docker compose down
+```
+
+`docker compose down -v` 会删除 Qdrant 命名卷；SQLite 是宿主机绑定文件，不会被 `-v` 删除。不要把 `.env`、`.env.qdrant` 或 SQLite 运行文件复制进镜像或提交到 Git。
 
 ## 5. 测试与真实服务检查
 
@@ -177,23 +188,23 @@ cp .env.qdrant.example .env.qdrant
 uv sync --group rag
 ```
 
-启动 Qdrant 并只创建空 collection：
+启动 Qdrant，并通过工具容器只创建空 collection：
 
 ```bash
 docker compose up -d qdrant
-uv run --group rag python -m scripts.index_knowledge --create-only
+docker compose --profile tools run --rm knowledge-indexer --create-only
 ```
 
 为新疆与西藏 Markdown 生成 ModelScope embedding 并写入 Qdrant：
 
 ```bash
-uv run --group rag python -m scripts.index_knowledge
+docker compose --profile tools run --rm knowledge-indexer
 ```
 
 默认命令要求 `data/knowledge/新疆目的地特色知识库.md` 与 `data/knowledge/西藏目的地特色知识库.md` 已存在；如果知识文件来自本地研究、尚未提交，必须保留这两份文件，或在命令末尾显式传入一个或多个 Markdown 路径。每次入库会先替换这些来源原有的 Chunk，避免已删除或改名的章节残留：
 
 ```bash
-uv run --group rag python -m scripts.index_knowledge data/knowledge/我的知识库.md
+docker compose --profile tools run --rm knowledge-indexer data/knowledge/我的知识库.md
 ```
 
 成功输出应包含 `Indexed 36 destination knowledge chunks from 2 files.`。Web 管理界面位于 `http://127.0.0.1:6333/dashboard`。本地 Qdrant 使用 HTTP 但只绑定 loopback；若部署到其他机器或开放网络，必须更换 API Key、放在私有网络并启用 TLS。`docker compose down` 保留 named volume，`docker compose down -v` 会永久删除本地索引。
@@ -201,7 +212,7 @@ uv run --group rag python -m scripts.index_knowledge data/knowledge/我的知识
 每个来源文档的 SHA-256、成功入库时间和 Chunk 数保存在本地 SQLite 文件 `data/runtime/knowledge-index.sqlite3`，该文件是可重建运行状态，不提交 Git。用下面的只读命令同时比较当前 Markdown、SQLite manifest 和 Qdrant 实际点数：
 
 ```bash
-uv run --group rag python -m scripts.index_knowledge --status
+docker compose --profile tools run --rm knowledge-indexer --status
 ```
 
 `current` 表示内容 hash 与 Chunk 数都一致；`not_indexed`、`source_changed` 或 `chunk_count_mismatch` 分别表示尚未成功入库、源文件入库后发生变化，或 Qdrant 点数与最后一次成功记录不符。

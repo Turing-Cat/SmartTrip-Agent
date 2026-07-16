@@ -528,6 +528,14 @@ Reasoning: The application runs directly from copied source and has no wheel tha
 
 Lesson: A Docker dependency layer should contain only inputs already copied into that layer. Separate third-party dependency installation from application source, and put an explicit bound around network waits.
 
+## 2026-07-16: Deploy the Complete Local Runtime with Docker Compose
+
+Decision: Make Docker Compose the canonical local deployment boundary. Run the built React client in an Nginx `frontend` service, FastAPI in a `backend` service, and Qdrant in its database service. Keep the document index manifest as a SQLite file bind-mounted from `data/runtime`, and expose indexing as an opt-in `knowledge-indexer` tool profile rather than an automatic startup job.
+
+Reasoning: Separate frontend and backend containers make their runtime boundary visible while Nginx preserves one browser origin by proxying `/api`. Qdrant requires a long-running database process, but SQLite is an embedded file library and gains nothing from a pretend server container. Automatic indexing would make normal restarts slow, depend on ModelScope availability, and consume embedding quota unnecessarily.
+
+Lesson: “Everything is containerized” does not mean every persistence mechanism becomes a network service. Containerize the process that reads SQLite and mount its durable file; keep rebuildable vectors and index metadata outside replaceable containers.
+
 ## 2026-07-16: Use Qdrant with ModelScope-Hosted Qwen3 Embeddings for the First RAG Index
 
 Decision: Run Qdrant 1.18.2 as a local Docker Compose dependency with one persistent `smarttrip_destination_knowledge` collection. Encode reviewed destination chunks through ModelScope API-Inference using `Qwen/Qwen3-Embedding-0.6B` at 1024 dimensions and Cosine distance. Keep model inference remote and keep Qdrant bound to `127.0.0.1`; do not add PyTorch or a local model to the SmartTrip runtime.

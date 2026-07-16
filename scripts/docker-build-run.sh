@@ -4,8 +4,7 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${SMARTTRIP_ENV_FILE:-$PROJECT_ROOT/.env}"
-IMAGE_NAME="${SMARTTRIP_IMAGE_NAME:-smarttrip-agent:local}"
-CONTAINER_NAME="${SMARTTRIP_CONTAINER_NAME:-smarttrip-agent}"
+QDRANT_ENV_FILE="${SMARTTRIP_QDRANT_ENV_FILE:-$PROJECT_ROOT/.env.qdrant}"
 HOST_PORT="${SMARTTRIP_HOST_PORT:-8000}"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -38,22 +37,34 @@ for variable in "${required_variables[@]}"; do
   printf -v "$variable" '%s' "$value"
 done
 
-echo "正在构建 Docker 镜像 $IMAGE_NAME ..."
-docker build \
-  -t "$IMAGE_NAME" \
-  "$PROJECT_ROOT"
-
-if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-  echo "正在替换旧容器 $CONTAINER_NAME ..."
-  docker rm -f "$CONTAINER_NAME" >/dev/null
+if [[ ! -f "$QDRANT_ENV_FILE" ]]; then
+  echo "错误：找不到 Qdrant 环境文件 $QDRANT_ENV_FILE" >&2
+  exit 1
 fi
 
-echo "正在启动容器 $CONTAINER_NAME ..."
-docker run -d \
-  --name "$CONTAINER_NAME" \
-  -p "$HOST_PORT:8000" \
-  --env-file "$ENV_FILE" \
-  "$IMAGE_NAME" >/dev/null
+required_qdrant_variables=(
+  QDRANT__SERVICE__API_KEY
+  QDRANT_API_KEY
+)
 
-echo "SmartTrip 已启动：http://127.0.0.1:$HOST_PORT"
-echo "查看日志：docker logs -f $CONTAINER_NAME"
+for variable in "${required_qdrant_variables[@]}"; do
+  value="$(sed -n "s/^${variable}=//p" "$QDRANT_ENV_FILE" | tail -n 1)"
+  value="${value%$'\r'}"
+  if [[ -z "$value" ]]; then
+    echo "错误：$QDRANT_ENV_FILE 中缺少 $variable。" >&2
+    exit 1
+  fi
+done
+
+export SMARTTRIP_ENV_FILE="$ENV_FILE"
+export SMARTTRIP_QDRANT_ENV_FILE="$QDRANT_ENV_FILE"
+export SMARTTRIP_WEB_PORT="${SMARTTRIP_WEB_PORT:-$HOST_PORT}"
+
+echo "正在构建并启动 SmartTrip Compose 服务 ..."
+docker compose \
+  --env-file "$ENV_FILE" \
+  up -d --build qdrant backend frontend
+
+echo "SmartTrip 已启动：http://127.0.0.1:$SMARTTRIP_WEB_PORT"
+echo "查看服务状态：docker compose ps"
+echo "查看日志：docker compose logs -f frontend backend qdrant"
