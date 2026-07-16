@@ -190,4 +190,10 @@ uv run --group rag python -m scripts.index_knowledge --create-only
 uv run --group rag python -m scripts.index_knowledge
 ```
 
+默认命令要求 `data/knowledge/新疆目的地特色知识库.md` 与 `data/knowledge/西藏目的地特色知识库.md` 已存在；如果知识文件来自本地研究、尚未提交，必须保留这两份文件，或在命令末尾显式传入一个或多个 Markdown 路径。每次入库会先替换这些来源原有的 Chunk，避免已删除或改名的章节残留：
+
+```bash
+uv run --group rag python -m scripts.index_knowledge data/knowledge/我的知识库.md
+```
+
 成功输出应包含 `Indexed 36 destination knowledge chunks from 2 files.`。Web 管理界面位于 `http://127.0.0.1:6333/dashboard`。本地 Qdrant 使用 HTTP 但只绑定 loopback；若部署到其他机器或开放网络，必须更换 API Key、放在私有网络并启用 TLS。`docker compose down` 保留 named volume，`docker compose down -v` 会永久删除本地索引。

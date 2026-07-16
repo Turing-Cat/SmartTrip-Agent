@@ -78,6 +78,11 @@ class ModelScopeEmbeddingClient:
             raise ModelScopeEmbeddingError("ModelScope response did not contain embedding data.")
         records = response["data"]
         try:
+            indices = [record["index"] for record in records]
+            if sorted(indices) != list(range(expected_count)):
+                raise ModelScopeEmbeddingError(
+                    "ModelScope embedding indices did not match the requested inputs."
+                )
             ordered = sorted(records, key=lambda record: record["index"])
             embeddings = tuple(
                 tuple(float(value) for value in record["embedding"])

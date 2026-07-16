@@ -28,10 +28,15 @@ def main() -> None:
         action="store_true",
         help="Create the collection without loading the embedding model or indexing files.",
     )
+    parser.add_argument(
+        "sources",
+        nargs="*",
+        metavar="MARKDOWN",
+        help="Knowledge Markdown paths; defaults to the reviewed Xinjiang and Tibet files.",
+    )
     args = parser.parse_args()
 
-    load_dotenv()
-    load_dotenv(Path(".env.qdrant"))
+    _load_environment()
     client = _qdrant_client()
     collection_name = os.getenv("QDRANT_COLLECTION", COLLECTION_NAME)
     _ensure_collection(client, collection_name)
@@ -40,13 +45,34 @@ def main() -> None:
     if args.create_only:
         return
 
+    sources = tuple(Path(source) for source in args.sources) or DEFAULT_SOURCES
+    try:
+        _validate_sources(sources)
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
     chunks = tuple(
         chunk
-        for source in DEFAULT_SOURCES
+        for source in sources
         for chunk in load_destination_chunks(source)
     )
-    _upsert_chunks(client, collection_name, chunks)
-    print(f"Indexed {len(chunks)} destination knowledge chunks from {len(DEFAULT_SOURCES)} files.")
+    _replace_chunks(client, collection_name, sources, chunks)
+    print(f"Indexed {len(chunks)} destination knowledge chunks from {len(sources)} files.")
+
+
+def _load_environment() -> None:
+    # The Qdrant file owns local database credentials; general settings fill gaps only.
+    load_dotenv(Path(".env.qdrant"))
+    load_dotenv(Path(".env"))
+
+
+def _validate_sources(sources: tuple[Path, ...]) -> None:
+    missing = tuple(source for source in sources if not source.is_file())
+    if missing:
+        names = ", ".join(source.as_posix() for source in missing)
+        raise FileNotFoundError(
+            f"Knowledge source file(s) not found: {names}. "
+            "Pass Markdown paths explicitly after the command or add the reviewed default files."
+        )
 
 
 def _qdrant_client():
@@ -65,6 +91,7 @@ def _ensure_collection(client, collection_name: str) -> None:
     from qdrant_client import models
 
     if client.collection_exists(collection_name):
+        _validate_existing_collection(client.get_collection(collection_name))
         return
     client.create_collection(
         collection_name=collection_name,
@@ -80,7 +107,33 @@ def _ensure_collection(client, collection_name: str) -> None:
     )
 
 
-def _upsert_chunks(client, collection_name: str, chunks: tuple[KnowledgeChunk, ...]) -> None:
+def _validate_existing_collection(info) -> None:
+    from qdrant_client import models
+
+    vectors = info.config.params.vectors
+    metadata = info.config.metadata or {}
+    compatible = (
+        isinstance(vectors, models.VectorParams)
+        and vectors.size == EMBEDDING_DIMENSION
+        and vectors.distance == models.Distance.COSINE
+        and metadata.get("embedding_model") == EMBEDDING_MODEL
+        and metadata.get("embedding_dimension") == EMBEDDING_DIMENSION
+        and metadata.get("chunk_schema_version") == 1
+    )
+    if not compatible:
+        raise RuntimeError(
+            f"Existing Qdrant collection is incompatible with {EMBEDDING_MODEL} "
+            f"({EMBEDDING_DIMENSION}-dimensional Cosine vectors, schema 1). "
+            "Use a different QDRANT_COLLECTION or recreate the local collection."
+        )
+
+
+def _replace_chunks(
+    client,
+    collection_name: str,
+    sources: tuple[Path, ...],
+    chunks: tuple[KnowledgeChunk, ...],
+) -> None:
     from qdrant_client import models
 
     embedding_client = ModelScopeEmbeddingClient(
@@ -93,25 +146,52 @@ def _upsert_chunks(client, collection_name: str, chunks: tuple[KnowledgeChunk, .
     vectors = embedding_client.embed_documents(
         tuple(chunk.embedding_text for chunk in chunks)
     )
-    points = [
-        models.PointStruct(
-            id=str(uuid5(NAMESPACE_URL, chunk.id)),
-            vector=list(vector),
-            payload={
-                "chunk_id": chunk.id,
-                "title": chunk.title,
-                "content": chunk.content,
-                "source_path": chunk.source_path,
-                "region": chunk.region,
-                "knowledge_type": chunk.knowledge_type,
-                "review_status": chunk.review_status,
-                "captured_at": chunk.captured_at,
-                "requires_realtime_verification": True,
-            },
+    points_by_source: dict[str, list[models.PointStruct]] = {
+        source.as_posix(): [] for source in sources
+    }
+    for chunk, vector in zip(chunks, vectors, strict=True):
+        points_by_source[chunk.source_path].append(
+            models.PointStruct(
+                id=str(uuid5(NAMESPACE_URL, chunk.id)),
+                vector=list(vector),
+                payload={
+                    "chunk_id": chunk.id,
+                    "title": chunk.title,
+                    "content": chunk.content,
+                    "source_path": chunk.source_path,
+                    "region": chunk.region,
+                    "knowledge_type": chunk.knowledge_type,
+                    "review_status": chunk.review_status,
+                    "captured_at": chunk.captured_at,
+                    "requires_realtime_verification": True,
+                },
+            )
         )
-        for chunk, vector in zip(chunks, vectors, strict=True)
-    ]
-    client.upsert(collection_name=collection_name, points=points, wait=True)
+
+    for source in sources:
+        _delete_source_points(client, collection_name, source)
+        points = points_by_source[source.as_posix()]
+        if points:
+            client.upsert(collection_name=collection_name, points=points, wait=True)
+
+
+def _delete_source_points(client, collection_name: str, source: Path) -> None:
+    from qdrant_client import models
+
+    client.delete(
+        collection_name=collection_name,
+        points_selector=models.FilterSelector(
+            filter=models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="source_path",
+                        match=models.MatchValue(value=source.as_posix()),
+                    )
+                ]
+            )
+        ),
+        wait=True,
+    )
 
 
 if __name__ == "__main__":

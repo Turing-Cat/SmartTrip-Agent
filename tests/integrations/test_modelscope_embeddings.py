@@ -1,6 +1,7 @@
 import unittest
 
 from backend.integrations.embeddings import (
+    ModelScopeEmbeddingError,
     ModelScopeEmbeddingClient,
     ModelScopeRateLimitError,
 )
@@ -89,6 +90,24 @@ class ModelScopeEmbeddingClientTests(unittest.TestCase):
         self.assertEqual(embeddings, ((1.0, 0.0, 0.0),))
         self.assertEqual(calls, 3)
         self.assertEqual(delays, [5.0, 10.0])
+
+    def test_rejects_duplicate_or_out_of_range_response_indices(self) -> None:
+        def fake_post(_url, _headers, _payload):
+            return {
+                "data": [
+                    {"index": 0, "embedding": [1.0, 0.0, 0.0]},
+                    {"index": 0, "embedding": [0.0, 1.0, 0.0]},
+                ]
+            }
+
+        client = ModelScopeEmbeddingClient(
+            api_token="secret-token",
+            expected_dimension=3,
+            http_post=fake_post,
+        )
+
+        with self.assertRaisesRegex(ModelScopeEmbeddingError, "indices"):
+            client.embed_documents(("第一块", "第二块"))
 
 
 if __name__ == "__main__":
