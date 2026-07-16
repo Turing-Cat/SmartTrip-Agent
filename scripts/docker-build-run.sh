@@ -5,7 +5,7 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${SMARTTRIP_ENV_FILE:-$PROJECT_ROOT/.env}"
 QDRANT_ENV_FILE="${SMARTTRIP_QDRANT_ENV_FILE:-$PROJECT_ROOT/.env.qdrant}"
-HOST_PORT="${SMARTTRIP_HOST_PORT:-8000}"
+WEB_PORT="${SMARTTRIP_WEB_PORT:-8080}"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "错误：未找到 docker 命令，请先安装并启动 Docker。" >&2
@@ -17,13 +17,11 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-required_variables=(
-  DEEPSEEK_API_KEY
-  AMAP_KEY
-)
-
-for variable in "${required_variables[@]}"; do
-  value="$(sed -n "s/^${variable}=//p" "$ENV_FILE" | tail -n 1)"
+require_env_value() {
+  local env_file="$1"
+  local variable="$2"
+  local value
+  value="$(sed -n "s/^${variable}=//p" "$env_file" | tail -n 1)"
   value="${value%$'\r'}"
   if [[ "$value" == \"*\" && "$value" == *\" ]]; then
     value="${value:1:${#value}-2}"
@@ -31,10 +29,18 @@ for variable in "${required_variables[@]}"; do
     value="${value:1:${#value}-2}"
   fi
   if [[ -z "$value" ]]; then
-    echo "错误：$ENV_FILE 中缺少 $variable。" >&2
+    echo "错误：$env_file 中缺少 $variable。" >&2
     exit 1
   fi
-  printf -v "$variable" '%s' "$value"
+}
+
+required_variables=(
+  DEEPSEEK_API_KEY
+  AMAP_KEY
+)
+
+for variable in "${required_variables[@]}"; do
+  require_env_value "$ENV_FILE" "$variable"
 done
 
 if [[ ! -f "$QDRANT_ENV_FILE" ]]; then
@@ -48,17 +54,12 @@ required_qdrant_variables=(
 )
 
 for variable in "${required_qdrant_variables[@]}"; do
-  value="$(sed -n "s/^${variable}=//p" "$QDRANT_ENV_FILE" | tail -n 1)"
-  value="${value%$'\r'}"
-  if [[ -z "$value" ]]; then
-    echo "错误：$QDRANT_ENV_FILE 中缺少 $variable。" >&2
-    exit 1
-  fi
+  require_env_value "$QDRANT_ENV_FILE" "$variable"
 done
 
 export SMARTTRIP_ENV_FILE="$ENV_FILE"
 export SMARTTRIP_QDRANT_ENV_FILE="$QDRANT_ENV_FILE"
-export SMARTTRIP_WEB_PORT="${SMARTTRIP_WEB_PORT:-$HOST_PORT}"
+export SMARTTRIP_WEB_PORT="$WEB_PORT"
 
 echo "正在构建并启动 SmartTrip Compose 服务 ..."
 docker compose \

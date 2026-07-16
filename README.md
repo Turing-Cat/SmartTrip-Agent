@@ -8,10 +8,10 @@ SmartTrip Agent 是一个面向中国城市旅行的智能规划应用。它使�
 - `backend/domain`：旅行规划领域模型与规则
 - `backend/integrations`：DeepSeek、高德等外部服务适配器
 - `backend/runtime`：一次 Planning Run 的组装与错误边界
-- `backend/api`：FastAPI 接口与 Web 静态资源服务
+- `backend/api`：FastAPI Planning API
 - `backend/cli`：命令行入口与真实服务检查
 - `web`：React 旅行规划工作台
-- `data/knowledge`：待接入 RAG 的旅游指南来源和本地 PDF
+- `data/knowledge`：RAG 目的地知识来源
 
 ## 快速开始
 
@@ -19,11 +19,12 @@ SmartTrip Agent 是一个面向中国城市旅行的智能规划应用。它使�
 
 ```bash
 cp .env.example .env
+cp .env.qdrant.example .env.qdrant
 # 在 .env 中填写 DEEPSEEK_API_KEY 和 AMAP_KEY
 ./scripts/docker-build-run.sh
 ```
 
-启动后访问 <http://127.0.0.1:8000>。
+启动后访问 <http://127.0.0.1:8080>。
 
 完整的本地开发、Demo、Docker、测试和故障排查命令见 [运行手册](docs/RUNBOOK.md)。建议第一次阅读项目时按照 [代码导览](docs/CODE-GUIDE.md) 的顺序进行；Agent 节点和 State 流程见 [Agent 工作流](docs/AGENT-WORKFLOW.md)。
 

@@ -78,7 +78,7 @@ uv run python -m backend.cli --demo difficult
 ./scripts/docker-build-run.sh
 ```
 
-启动后打开 `http://127.0.0.1:8000`，查看运行状态和日志：
+启动后打开 `http://127.0.0.1:8080`，查看运行状态和日志：
 
 ```bash
 docker compose ps

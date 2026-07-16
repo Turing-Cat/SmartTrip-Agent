@@ -9,6 +9,12 @@ services:
       - ${SMARTTRIP_QDRANT_ENV_FILE:-.env.qdrant}
     volumes:
       - qdrant_storage:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
 
   backend:
     image: smarttrip-agent-backend:local
@@ -30,7 +36,7 @@ services:
       - ./data/runtime:/app/data/runtime
     depends_on:
       qdrant:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -78,7 +84,7 @@ services:
       - ./data/runtime:/app/data/runtime
     depends_on:
       qdrant:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   qdrant_storage:

@@ -60,7 +60,8 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             "up -d --build qdrant backend frontend",
             calls,
         )
-        self.assertIn("http://127.0.0.1:8000", completed.stdout)
+        self.assertIn("ports web=8080 api=8000", calls)
+        self.assertIn("http://127.0.0.1:8080", completed.stdout)
         for secret in secrets.values():
             self.assertNotIn(secret, completed.stdout + completed.stderr)
 
@@ -94,6 +95,8 @@ class DockerBuildRunScriptTests(unittest.TestCase):
         docker.write_text(
             "#!/usr/bin/env bash\n"
             "printf '%s\\n' \"$*\" >> \"$DOCKER_CALLS_LOG\"\n"
+            "printf 'ports web=%s api=%s\\n' \"$SMARTTRIP_WEB_PORT\" "
+            "\"${SMARTTRIP_API_PORT:-8000}\" >> \"$DOCKER_CALLS_LOG\"\n"
             "exit 0\n",
             encoding="utf-8",
         )
