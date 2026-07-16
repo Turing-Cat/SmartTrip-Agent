@@ -153,6 +153,12 @@ Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换�
 
 “知识内容”和“入库状态”也要分开。每个 Qdrant Payload 只保存它自己的 Chunk 内容与来源路径；整份 Markdown 的 SHA-256、最后成功入库时间和预期 Chunk 数集中保存在本地 SQLite manifest。检查状态时同时比较 Markdown hash、SQLite 记录和 Qdrant 实际点数，才能区分“已经入库”“源文件后来修改过”和“向量数量不完整”。
 
+### Organic 界面与日期防线
+
+工作台采用“山野行程手帐”的 Organic 视觉：暖米色是纸张，橄榄绿是山林，陶土棕标出路线节点，深绿承载正文与操作。圆角、非对称叶片形状、细微纸纹和暖色阴影让界面亲近自然，但装饰不替代信息；例如首页的蜿蜒虚线路径只是品牌意象，结果中的空间图仍只使用 Provider 提供的坐标。成功结果、风险候选和 PDF 共用同一套颜色与卡片语言，旅行者不会在导出后看到一份像来自另一套产品的报告。
+
+旅行日期有两层防线。日期控件的 `min` 让日历无法正常选中过去日期，提交逻辑还会按用户本地日期再次比较并给出中文错误；因此即使浏览器原生提示不同，过去日期也不会到达 API。后端继续负责“未来 30 天且整段行程不越界”的权威规则。前端校验让错误更早、更易改，后端校验才是不可绕过的业务边界。
+
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
 The same idea now applies to external travel data. The workflow asks for a `TravelDataProvider`, not "Amap" directly. That keeps the workflow readable and makes fake Amap responses easy to test.

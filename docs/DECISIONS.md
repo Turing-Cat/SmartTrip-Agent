@@ -551,3 +551,19 @@ Decision: Store one local SQLite manifest row per knowledge source with its full
 Reasoning: Hash, indexing time, and total Chunk count describe one Markdown document. Repeating them in every vector Payload wastes space and blurs the document/Chunk boundary. A small SQLite manifest supports exact status checks without adding a server dependency, while Qdrant remains responsible for vector retrieval and filtered point counts.
 
 Lesson: Verification needs three facts: the current source hash, the last successful document record, and the vector store's actual count. No single count or timestamp can prove that an index is both complete and current.
+
+## 2026-07-16: Use One Organic Visual Language for Workbench and PDF
+
+Decision: Redesign the complete Web Client as a “mountain journey notebook” using the specified warm beige, olive green, warm brown, and deep green palette. Use one restrained signature—a winding route with leaf-like nodes—across the hero, empty/progress states, itinerary diagram, result cards, and print layout. Keep the browser-print PDF pipeline, but replace its previous mixed teal/orange report styling with the same Organic tokens and warm-paper geometry used on screen.
+
+Reasoning: The former UI mixed cool technical colors, small hard-edged cards, and a print booklet with a separate visual personality. A shared visual system makes empty, loading, success, risk, mobile, and export states feel like one product. CSS/SVG-native scenery keeps the interface lightweight and deterministic; it does not introduce photographs or new factual claims into the itinerary.
+
+Lesson: A redesign is not a palette swap. The identity must survive every product state and the exported artifact, while semantic headings, risk prominence, keyboard focus, reduced motion, responsive layout, and factual boundaries remain intact.
+
+## 2026-07-16: Reject Past Trip Dates Before Calling the Planning API
+
+Decision: Set the Day 1 input's minimum to the user's local current date and repeat the same comparison in the React submit handler with a clear Chinese error. Run the remaining native form validity checks before making the API request. Keep the backend rolling-horizon validation authoritative.
+
+Reasoning: A date input's `required` attribute alone allowed past trips to reach the server, and an ISO UTC date can disagree with the traveler's local day around midnight. The browser boundary improves correction speed, while server validation remains necessary because clients can be bypassed.
+
+Lesson: Validation belongs at more than one boundary. Use local-time UI validation for immediate guidance and server-side domain validation for trust; never treat a disabled calendar cell as the only enforcement mechanism.

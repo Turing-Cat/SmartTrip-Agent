@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
+import { localIsoDate } from './calendar'
 
 afterEach(() => {
   cleanup()
@@ -104,7 +105,10 @@ test('traveler can generate a demo plan and see its title', async () => {
     await screen.findByRole('heading', { name: '第 1 天：城市初识与川菜体验' }),
   ).toBeInTheDocument()
   expect(screen.getAllByText('宽窄巷子').length).toBeGreaterThanOrEqual(2)
-  expect(screen.getByText('2026-07-15 · 基准住宿区域：春熙路/太古里或宽窄巷子周边')).toBeInTheDocument()
+  expect(screen.getByText((_, element) => (
+    element?.tagName === 'P' &&
+    element.textContent === '2026-07-15 · 基准住宿区域：春熙路/太古里或宽窄巷子周边'
+  ))).toBeInTheDocument()
   expect(screen.getByText('费用估算')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '全程关键地点' })).toBeInTheDocument()
   expect(screen.getByLabelText('可视化行程册封面')).toBeInTheDocument()
@@ -123,6 +127,37 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(screen.getByRole('button', { name: '下载 Markdown' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '复制计划摘要' }))
   expect(await screen.findByRole('status')).toHaveTextContent('计划摘要已复制。')
+})
+
+test('traveler cannot submit a trip that starts before today', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch')
+  const user = userEvent.setup()
+
+  render(<App />)
+  const startDate = screen.getByLabelText('行程第 1 天')
+  await user.clear(startDate)
+  await user.type(startDate, '2020-01-01')
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('出发日期不能早于今天')
+  expect(startDate).toHaveAttribute('min', localIsoDate())
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('date picker refreshes its minimum when the local day rolls over', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(2026, 6, 16, 23, 59))
+    render(<App />)
+    const startDate = screen.getByLabelText('行程第 1 天')
+    expect(startDate).toHaveAttribute('min', '2026-07-16')
+
+    vi.setSystemTime(new Date(2026, 6, 17, 0, 1))
+    fireEvent.focus(startDate)
+    expect(startDate).toHaveAttribute('min', '2026-07-17')
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('one resolved place keeps its motif and has no meaningless sequence connector', async () => {
@@ -217,7 +252,7 @@ test('traveler can correct a broad region to a base city and resubmit', async ()
     '请输入具体基准城市，例如“拉萨”。',
   )
   expect(destination).toHaveValue('西藏')
-  expect(startDate).toHaveValue(new Date().toISOString().slice(0, 10))
+  expect(startDate).toHaveValue(localIsoDate())
 
   await user.clear(destination)
   await user.type(destination, '拉萨')

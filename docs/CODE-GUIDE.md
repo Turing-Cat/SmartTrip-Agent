@@ -60,7 +60,7 @@ Read the code in this order:
 
 15. `web/src/App.tsx`
 
-   Defines the React workbench shell. It collects the Travel Requirement, relies on native required/minimum controls for immediate feedback, shows explanatory waiting stages for a single active request, shows request errors without clearing form inputs, and chooses between the empty state and structured success result.
+   Defines the React workbench shell and its Organic “mountain journey notebook” identity. It collects the Travel Requirement, gives the Day 1 date both a browser `min` boundary and a submit-time Chinese error for dates before the user's local today, then calls the API only after the complete form is valid. It shows explanatory waiting stages for a single active request, keeps request errors without clearing form inputs, and chooses between the illustrated empty state and structured success result. `index.css` owns the global Organic palette tokens and page canvas; `App.css` applies those tokens to screen components and the A4 print layout through warm beige, olive, clay, deep green, rounded organic geometry, restrained paper texture, and soft warm shadows.
 
 16. `backend/cli/__main__.py`
 
