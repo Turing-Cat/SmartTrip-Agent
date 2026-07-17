@@ -70,43 +70,38 @@ function App() {
       <header className="product-header">
         <a className="brand" href="#top" aria-label="SmartTrip 首页">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 48 48"><path d="M24 5a12 12 0 0 0-12 12c0 9 12 24 12 24s12-15 12-24A12 12 0 0 0 24 5Zm0 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z" /></svg>
+            <svg viewBox="0 0 48 48"><path d="M11 30c9-1 16-8 18-19 8 6 10 15 5 22-5 8-16 8-23 2 5-1 11-4 17-11-7 5-12 7-17 6Z" /></svg>
           </span>
-          <span><strong>SmartTrip</strong><small>TRAVEL PLANNER</small></span>
+          <span><strong>SmartTrip</strong><small>向自然出发</small></span>
         </a>
-        <p className="header-note"><span aria-hidden="true">●</span> 规划服务在线 · 结果自动核验</p>
+        <p className="header-note"><span aria-hidden="true">●</span> 智能核验 · 安心启程</p>
       </header>
 
       <section className="hero" id="top" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <p className="eyebrow">SMART TRAVEL WORKBENCH</p>
-          <h1 id="hero-title">从一个目的地，得到<br /><em>一份可执行的计划</em></h1>
+          <p className="eyebrow">你的下一段山河</p>
+          <h1 id="hero-title">把向往，长成一段<br /><em>真实可行的旅程</em></h1>
           <p className="hero-intro">告诉我们你想去哪里。SmartTrip 会结合日期、预算、路线与偏好，整理出一份经得起现实核验的行程。</p>
           <div className="trust-row" aria-label="规划能力">
             <span>天气与路线核验</span><span>预算风险提示</span><span>偏好理解</span>
           </div>
         </div>
-        <div className="hero-route-board" aria-hidden="true">
-          <div className="route-board-top"><span>ITINERARY OVERVIEW</span><span>VERIFIED</span></div>
-          <div className="route-board-map">
-            <span className="route-grid" />
-            <svg viewBox="0 0 560 230" preserveAspectRatio="none">
-              <path className="route-line" d="M48 176 C112 176 109 67 190 68 S274 181 350 141 S427 49 510 73" />
-            </svg>
-            <span className="route-stop route-stop-one">1</span>
-            <span className="route-stop route-stop-two">2</span>
-            <span className="route-stop route-stop-three">3</span>
-            <span className="route-stop route-stop-four">4</span>
-          </div>
-          <div className="route-board-stats"><span><strong>DATE</strong>旅行日期</span><span><strong>PLACE</strong>关键地点</span><span><strong>CHECK</strong>计划核验</span></div>
+        <div className="hero-landscape" aria-hidden="true">
+          <span className="sun" />
+          <svg viewBox="0 0 560 310" preserveAspectRatio="none">
+            <path className="hill hill-back" d="M-20 238C56 168 110 192 167 128c42-47 88-28 127 22 47 61 104 1 161 39 41 27 81 60 125 74v67H-20Z" />
+            <path className="hill hill-front" d="M-20 272c72-49 135-27 201-70 55-36 100-1 144 27 66 43 120-8 255 44v57H-20Z" />
+            <path className="route-line" d="M40 267c72-16 91-62 143-50 61 14 67 59 134 25 58-30 96-30 170 4" />
+          </svg>
+          <span className="route-pin">从这里出发</span>
         </div>
       </section>
 
       <div className="workspace-grid">
         <section className="requirements" aria-labelledby="requirements-title">
           <div className="section-heading">
-            <span className="section-icon" aria-hidden="true">✦</span>
-            <div><p>TRIP REQUIREMENTS</p><h2 id="requirements-title">旅行需求</h2></div>
+            <span className="section-leaf" aria-hidden="true">⌁</span>
+            <div><p>描绘你的旅程</p><h2 id="requirements-title">旅行需求</h2></div>
           </div>
           {error ? (
             <p className="form-error" role="alert">
@@ -182,7 +177,7 @@ function App() {
               </select>
             </label>
             <button type="submit" disabled={isPlanning}>
-              <span>{isPlanning ? '正在生成行程…' : '生成并核验计划'}</span>
+              <span>{isPlanning ? '正在生长你的行程…' : '生成并核验计划'}</span>
               <span aria-hidden="true">→</span>
             </button>
             <p className="form-footnote">不会代订或付款，你始终掌握最终决定。</p>
@@ -193,7 +188,7 @@ function App() {
           {notice ? <p className="copy-notice" role="status">{notice}</p> : null}
           {isPlanning ? (
             <section className="planning-progress" aria-label="正在生成旅行计划">
-              <div className="material-loader" aria-hidden="true" />
+              <div className="growth-loader" aria-hidden="true"><span /><span /><span /></div>
               <p className="result-kicker">正在规划</p><h2>正在生成候选行程</h2>
               <p>正在调用旅行规划与旅行数据服务，随后统一完成日期、预算与行程核验。</p>
               <ol>
@@ -208,11 +203,12 @@ function App() {
           ) : (
             <section className="empty-result">
               <div className="empty-illustration" aria-hidden="true">
-                <span className="empty-map-line" /><span className="empty-map-pin">●</span><span className="empty-map-card">D1</span>
+                <span className="empty-sun" /><span className="empty-mountain mountain-one" /><span className="empty-mountain mountain-two" />
+                <span className="empty-path" /><span className="empty-leaf">⌁</span>
               </div>
-              <p className="result-kicker">READY TO PLAN</p>
-              <h2>你的行程将在这里呈现</h2>
-              <p>填写左侧需求，我们会生成地图、每日安排、费用估算和核验结果。</p>
+              <p className="result-kicker">等待一颗旅行种子</p>
+              <h2>你的行程，将在这里生长</h2>
+              <p>填写左侧需求，我们会把灵感整理成每天都走得通的计划。</p>
             </section>
           )}
         </div>

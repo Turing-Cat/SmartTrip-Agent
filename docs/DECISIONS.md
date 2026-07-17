@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-17: Restore the Nature-Led Organic Workbench
+
+Decision: Restore the complete workbench and itinerary booklet presentation from commit `080f82e`, the final morning version before the Material redesign. Use warm sand and paper surfaces, forest and olive greens, restrained clay accents, irregular botanical geometry, layered hills, and the organic Spatial Diagram across screen, mobile, and print. Preserve all later service, Agent Guide, RAG, and workflow changes.
+
+Reasoning: The nature-led interface fits a travel-planning product more specifically than the later generic purple route-board system, and it is the preferred product direction. Git history already contains a coherent implementation and matching visual baselines, so restoring that known state is safer and smaller than manually recreating its appearance.
+
+Lesson: When a visual direction changes but behavior does not, restore the complete tested presentation layer as one unit. Theme tokens, SVG language, empty/loading states, result cards, mobile layout, and PDF baselines must move together, while unrelated product logic remains forward-only.
+
 ## 2026-07-17: Move the Agent Guide Outside the Runtime Service
 
 Decision: Supersede the deployed `/agent-guide` route with a standalone document under `docs/agent-guide/`, built only with HTML, CSS, and JavaScript. The Docker frontend returns 404 for the retired route; readers open `index.html` directly in a browser without starting React, FastAPI, Qdrant, or Compose.
