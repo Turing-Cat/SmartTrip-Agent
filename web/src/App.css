@@ -13,6 +13,9 @@
 .brand small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .16em; }
 .header-note { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .header-note span { color: #00a86b; }
+.header-actions { display: flex; align-items: center; gap: 24px; }
+.guide-entry { color: var(--primary); font-size: 12px; font-weight: 800; text-decoration: none; }
+.guide-entry:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .hero { display: grid; grid-template-columns: minmax(420px,.92fr) minmax(460px,1.08fr); min-height: 368px; margin: 16px 0 32px; overflow: hidden; border-radius: 12px; background: var(--primary); color: #fff; box-shadow: var(--elevation-3); }
 .hero-copy { align-self: center; padding: 48px 32px 48px 56px; }
@@ -207,6 +210,8 @@ button:disabled { cursor: wait; opacity: .62; }
 @media (max-width:700px) {
   .workbench { width: min(100% - 24px,680px); padding-top: 8px; }
   .header-note { display: none; }
+  .header-actions { gap: 8px; }
+  .guide-entry { font-size: 10px; }
   .hero { display: block; }
   .hero-copy { padding: 40px 24px 32px; }
   .hero h1 { font-size: clamp(34px,10vw,46px); }

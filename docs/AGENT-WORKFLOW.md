@@ -1,5 +1,7 @@
 # SmartTrip Agent 流程与 State
 
+面向第一次接触项目的人，可以先启动 Web 应用并打开 `/agent-guide`。该页面用交互式节点与简单语言解释同一流程、设计理由和当前限制；本文继续作为开发者核对 State 与分支的紧凑参考。
+
 这个 Agent 的目标是把旅行需求逐步变成经过检查的行程。`State` 是贯穿整次运行的
 “工作记忆”：每个节点读取已有信息，再写入自己的处理结果，供后续节点使用。下图只
 描述 `backend/agent/workflow.py` 中的 LangGraph Agent，不包含 Web UI、API 请求流程

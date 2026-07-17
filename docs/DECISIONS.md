@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-17: Explain the Agent Through a Code-Aligned Web Route
+
+Decision: Add a standalone newcomer explanation at `/agent-guide`, implemented under `web/src/agent-guide/` and built with the existing Vite application. Mirror the nine current LangGraph nodes as interactive explanation data: each node exposes the State it reads, the State it writes, and why it exists. Present design rationale and known limitations alongside the graph, and link the guide bidirectionally with the planning workbench.
+
+Reasoning: A static Mermaid diagram explains topology to developers but does not give a first-time visitor enough context to understand product boundaries, provider responsibilities, State mutation, or why a failed plan is still returned. A page inside the deployed web client is discoverable, responsive, and tested with the same toolchain without creating a second frontend that can drift. The State inspector is deliberately described as a static contract because the current synchronous Planning API does not stream real LangGraph events.
+
+Lesson: An architecture explanation earns trust only when it teaches both the reason for the design and the edges it does not cover. Tie visible node names to executable code, and label a conceptual visualization before users can mistake it for runtime telemetry.
+
 ## 2026-07-11: Repair One Structurally Invalid Model Plan Before Failing
 
 Decision: When DeepSeek returns content that is valid JSON but cannot be converted into the project's `StructuredTravelPlan`, `DeepSeekPlanningProvider` makes exactly one additional structure-repair request using that candidate as input. The repaired result must still parse into the same strict dataclasses and then pass the ordinary LangGraph checks. A second invalid result remains a 502 provider error; network, configuration, and timeout errors do not enter this repair path or fall back to Demo data.

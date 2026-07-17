@@ -26,6 +26,8 @@ cp .env.qdrant.example .env.qdrant
 
 启动后访问 <http://127.0.0.1:8080>。
 
+第一次了解项目时，可以先打开 <http://127.0.0.1:8080/agent-guide>。这份讲解页用当前真实 LangGraph 节点说明 Agent 做什么、State 如何变化、为什么采用“生成—核验—有限修订”的设计，以及当前仍存在的产品和技术限制。
+
 完整的本地开发、Demo、Docker、测试和故障排查命令见 [运行手册](docs/RUNBOOK.md)。建议第一次阅读项目时按照 [代码导览](docs/CODE-GUIDE.md) 的顺序进行；Agent 节点和 State 流程见 [Agent 工作流](docs/AGENT-WORKFLOW.md)。
 
 ## 核心文档

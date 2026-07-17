@@ -99,6 +99,12 @@ The `Dockerfile` is a multi-target build. Node first produces `web/dist`; the Co
 
 Read `compose.yaml` with `deploy/nginx.conf` to understand the deployed request path: browser → Nginx `frontend` → `/api` proxy → FastAPI `backend`. Qdrant uses a named volume; the SQLite manifest uses the `data/runtime` bind mount. `knowledge-indexer` is behind the `tools` profile so ordinary application startup cannot accidentally regenerate paid embeddings.
 
+## Agent Guide Web Page
+
+Start at `web/src/agent-guide/AgentGuide.tsx` when you want to understand or update the newcomer-facing project explanation. The `graphNodes` data mirrors the nine nodes in `backend/agent/workflow.py`; each entry records the State fields read and written plus the reason the node exists. Keep those names and branch descriptions synchronized whenever the LangGraph topology changes. `AgentGuide.css` owns the isolated visual system and responsive graph rail, while `web/src/main.tsx` selects this page for `/agent-guide` without adding a routing dependency.
+
+`AgentGuide.test.tsx` protects the explanation contract and interactive State inspector. `web/e2e/agent-guide.spec.ts` proves that the direct route works on desktop and mobile, that the graph is discoverably scrollable on a narrow screen, and that selecting a node changes its State contract. The page deliberately explains the current synchronous run; it must not present its selection interaction as a live backend trace.
+
 Read `backend/knowledge/ingestion.py` next for the first RAG ingestion seam. `load_destination_chunks()` parses scalar Markdown front matter, turns each recommendation-ready `##` section into one `KnowledgeChunk`, and excludes source, rejected, and research-only sections. `backend/integrations/embeddings.py` is the ModelScope adapter: it calls the OpenAI-compatible Qwen3 Embedding endpoint, hides the provider-safe batch size, retries only explicit HTTP 429 responses with bounded backoff, and rejects wrong counts or non-1024-dimensional output.
 
 `scripts/index_knowledge.py` is the operator entry point. It creates the `smarttrip_destination_knowledge` Qdrant collection with 1024-dimensional Cosine vectors, reads the reviewed Xinjiang and Tibet Markdown, uses stable UUIDs, and upserts all 36 chunks with auditable payload metadata. In the containerized path run it with `docker compose --profile tools run --rm knowledge-indexer`; it is an offline indexing path and is not yet a LangGraph node. Qdrant and both HTTP services bind only to local loopback ports.
