@@ -63,38 +63,52 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
       </desc>
       <defs>
         <PlaceMotifSymbols />
-        <pattern id="paper-fleck" width="34" height="34" patternUnits="userSpaceOnUse">
-          <circle cx="5" cy="8" r="1" />
-          <circle cx="26" cy="23" r=".8" />
+        <symbol id="spatial-node-blob" viewBox="-18 -18 36 36">
+          <path d="M-1 -16 C9 -17 17 -10 16 1 C15 11 8 17 -3 16 C-13 15 -18 8 -16 -3 C-14 -12 -10 -15 -1 -16 Z" />
+        </symbol>
+        <pattern id="paper-fleck" width="42" height="42" patternUnits="userSpaceOnUse">
+          <circle cx="6" cy="9" r="1" />
+          <circle cx="31" cy="27" r=".8" />
+          <path d="M14 35 C18 33 20 34 23 32" />
         </pattern>
       </defs>
 
       <rect className="spatial-diagram-background" width={width} height={height} rx="28" />
       <rect className="spatial-paper-flecks" width={width} height={height} rx="28" fill="url(#paper-fleck)" aria-hidden="true" />
+      <g className="spatial-terrain" aria-hidden="true">
+        <path className="spatial-terrain-blob spatial-terrain-blob-back" d="M-38 344 C75 252 188 285 283 245 C381 203 468 124 583 143 C696 161 711 251 827 237 C883 230 926 250 949 284 L949 532 L-38 532 Z" />
+        <path className="spatial-terrain-blob spatial-terrain-blob-mid" d="M-46 422 C87 343 175 386 274 353 C385 316 455 252 565 275 C676 299 730 370 839 348 C894 337 932 357 956 389 L956 535 L-46 535 Z" />
+        <path className="spatial-terrain-blob spatial-terrain-blob-sun" d="M692 -34 C751 -60 833 -23 840 38 C847 99 794 137 736 118 C676 99 643 43 667 1 C674 -13 682 -25 692 -34 Z" />
+      </g>
       <g className="spatial-atmosphere" aria-hidden="true">
-        <path d="M-20 105 C105 38 178 142 300 76 S520 24 630 92 S810 148 930 62" />
-        <path d="M-30 132 C92 66 190 164 312 104 S520 54 646 118 S826 176 942 94" />
-        <path d="M38 438 C150 372 226 426 326 390 S526 332 648 396 S798 438 904 384" />
-        <path className="spatial-atmosphere-water" d="M48 413 C118 389 172 441 244 417 S374 392 452 422" />
-        <path className="spatial-atmosphere-mountain" d="M655 96 L710 38 L748 82 L783 50 L846 112" />
+        <path d="M-20 103 C105 40 178 139 300 78 S520 26 630 93 S810 146 930 65" />
+        <path d="M-30 132 C92 68 190 162 312 106 S520 57 646 119 S826 173 942 96" />
+        <path d="M38 437 C150 374 226 424 326 391 S526 335 648 397 S798 436 904 386" />
+        <path className="spatial-atmosphere-water" d="M48 413 C118 390 172 439 244 417 S374 394 452 422" />
+      </g>
+      <g className="spatial-botanical-mark" aria-hidden="true">
+        <path className="spatial-botanical-stem" d="M58 94 C69 76 78 62 93 48" />
+        <path className="spatial-botanical-leaf" d="M70 75 C53 74 47 64 48 54 C61 54 71 61 70 75 Z" />
+        <path className="spatial-botanical-leaf" d="M77 65 C78 49 88 40 99 40 C99 53 91 63 77 65 Z" />
       </g>
       <g className="spatial-north-mark" aria-hidden="true">
         <text x="846" y="42">北</text>
-        <path d="M850 51 L842 73 L850 67 L858 73 Z" />
+        <path d="M850 50 C840 56 839 68 850 75 C861 68 860 56 850 50 Z" />
+        <path className="spatial-north-stem" d="M850 55 C849 62 849 68 850 75" />
       </g>
 
       {projectedPlaces.length > 1 ? (
-        <path aria-label="地点顺序连线" className="spatial-sequence-connector" d={connectorPath} />
+        <>
+          <path aria-hidden="true" className="spatial-connector-bed" d={connectorPath} />
+          <path aria-label="地点顺序连线" className="spatial-sequence-connector" d={connectorPath} />
+        </>
       ) : null}
 
       <g className="spatial-leader-lines" aria-hidden="true">
         {places.map((place) => (
-          <line
+          <path
+            d={leaderPath(place)}
             key={`${place.order}-${place.name}`}
-            x1={round(place.x)}
-            y1={round(place.y)}
-            x2={place.leaderX}
-            y2={place.leaderY}
           />
         ))}
       </g>
@@ -108,7 +122,8 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
           transform={`translate(${place.label.x} ${place.label.y})`}
         >
           <title>{place.name}</title>
-          <rect width={place.label.width} height={place.label.height} rx="12" />
+          <rect width={place.label.width} height={place.label.height} rx="20" />
+          <path className="spatial-label-motif-blob" d="M10 13 C20 6 40 8 47 20 C53 33 45 49 29 51 C15 53 7 43 8 29 C8 22 8 17 10 13 Z" />
           <use
             aria-label={`${motifMetadata[place.motif].symbolLabel}地点图章`}
             className="spatial-place-motif"
@@ -124,22 +139,21 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
             ))}
           </text>
           <text className="spatial-place-motif-label" x="14" y="62">{motifMetadata[place.motif].displayLabel}</text>
+          <use className="spatial-label-order-badge" href="#spatial-node-blob" x="148" y="46" width="24" height="24" />
+          <text className="spatial-label-order" x="160" y="62" textAnchor="middle">{place.order}</text>
         </g>
       ))}
 
       {places.map((place) => (
-        <g className="spatial-place-node-group" key={`node-${place.order}-${place.name}`}>
+        <g className={`spatial-place-node-group${place.order === 1 ? ' spatial-place-node-group-start' : ''}${place.order === places.length ? ' spatial-place-node-group-end' : ''}`} key={`node-${place.order}-${place.name}`}>
           <circle
             aria-label={`${place.name}的空间位置`}
             className="spatial-place-node-halo"
             cx={round(place.x)}
             cy={round(place.y)}
-            r="18"
+            r="10"
           />
-          <circle className="spatial-place-node" cx={round(place.x)} cy={round(place.y)} r="14" />
-          <text className="spatial-place-order" x={round(place.x)} y={round(place.y + 4)} textAnchor="middle">
-            {place.order}
-          </text>
+          <use className="spatial-place-node" href="#spatial-node-blob" x={round(place.x - 9)} y={round(place.y - 9)} width="18" height="18" />
         </g>
       ))}
       </svg>
@@ -242,7 +256,7 @@ function layoutLabels(places: DiagramPlace[]): LaidOutPlace[] {
 }
 
 function labelCandidates(x: number, y: number): LabelBox[] {
-  const raw = [
+  const nearby = [
     { x: x - labelWidth / 2, y: y - 104 },
     { x: x - labelWidth / 2, y: y + 32 },
     { x: x + 30, y: y - labelHeight / 2 },
@@ -252,7 +266,15 @@ function labelCandidates(x: number, y: number): LabelBox[] {
     { x: x + 26, y: y + 26 },
     { x: x - labelWidth - 26, y: y + 26 },
   ]
-  return raw.map((candidate) => ({
+  const overviewGrid = Array.from({ length: 12 }, (_, index) => {
+    const column = index % 4
+    const row = Math.floor(index / 4)
+    return {
+      x: labelMargin + column * ((width - labelMargin * 2 - labelWidth) / 3),
+      y: labelMargin + row * ((height - labelMargin * 2 - labelHeight) / 2),
+    }
+  })
+  return [...nearby, ...overviewGrid].map((candidate) => ({
     x: round(clamp(candidate.x, labelMargin, width - labelMargin - labelWidth)),
     y: round(clamp(candidate.y, labelMargin, height - labelMargin - labelHeight)),
     width: labelWidth,
@@ -293,6 +315,16 @@ function sequencePath(places: DiagramPlace[]): string {
     previous = place
     return next
   }, `M ${round(first.x)} ${round(first.y)}`)
+}
+
+function leaderPath(place: LaidOutPlace): string {
+  const deltaX = place.leaderX - place.x
+  const deltaY = place.leaderY - place.y
+  const length = Math.hypot(deltaX, deltaY) || 1
+  const bend = Math.min(22, length * .18) * (place.order % 2 === 0 ? -1 : 1)
+  const controlX = place.x + deltaX / 2 - (deltaY / length) * bend
+  const controlY = place.y + deltaY / 2 + (deltaX / length) * bend
+  return `M ${round(place.x)} ${round(place.y)} Q ${round(controlX)} ${round(controlY)} ${place.leaderX} ${place.leaderY}`
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {

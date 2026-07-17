@@ -41,6 +41,9 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
     ? omittedPlaceNames
     : firstScheduledActivities.map((place) => place.name)
   const hasResolvedPlaces = Boolean(mapPresentation?.places.length)
+  const mapLegendText = hasResolvedPlaces
+    ? `${mapPresentation?.places.length ?? 0} 个已定位地点`
+    : `${fallbackPlaceNames.length} 个待定位地点`
   const summary = [
     `${segment.travel_anchor} ${plan.day_count} 日${isRiskyCandidate ? '风险候选计划' : '旅行计划'}`,
     `${requirement.travelers} 人，预算 ${requirement.budget} 元`,
@@ -95,8 +98,21 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
 
       <section className="itinerary-map" aria-label="全程关键地点">
         <div className="map-heading">
-          <div><p className="result-kicker">行程总览</p><h3>全程关键地点</h3></div>
-          <p className="map-caption">按全程顺序展示主要景区与文化地标</p>
+          <div className="map-heading-copy">
+            <p className="result-kicker">行程总览</p>
+            <h3>全程关键地点</h3>
+            <p className="map-caption">看看整趟旅程中的重要地点如何彼此相遇</p>
+          </div>
+          <div className="map-legend" aria-label="地图图例">
+            {hasResolvedPlaces ? (
+              <>
+                <span><i className="map-sequence-swatch" aria-hidden="true" />{mapLegendText}</span>
+                <span><i className="map-compass-swatch" aria-hidden="true" />方位示意</span>
+              </>
+            ) : (
+              <span><i className="map-pending-swatch" aria-hidden="true" />{mapLegendText}</span>
+            )}
+          </div>
         </div>
         {hasResolvedPlaces && mapPresentation ? (
           <ItinerarySpatialDiagram presentation={mapPresentation} />
