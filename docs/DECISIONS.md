@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-17: Cool the Plan and Map Without Recoloring the Whole Workbench
+
+Decision: Keep the nature-led page shell, typography, layout, and organic SVG language, but move the generated plan, Spatial Diagram, and print booklet from warm paper to a spring-atlas palette. Scope seven journey colors to `.result`: mist white, map mist, card white, leaf green, lake gray-green, forest emphasis, and a pale green border. Use clay only for small food and warning cues; use the named journey colors for day numbers, costs, map nodes, terrain, and print borders.
+
+Reasoning: The earlier sand surfaces, translucent olive layers, and clay accents blended into a yellow-brown result because the warm colors occupied most of the generated-plan area. Recoloring the entire workbench would discard the preferred organic identity, while changing only isolated accents would not overcome the large warm backgrounds. A scoped result palette changes the perceived season without changing information architecture or geographic meaning.
+
+Lesson: Perceived color is driven mainly by surface area and color interaction, not by the number of green tokens in a stylesheet. When screen and PDF share a visual component, update their palette contract and screenshot baselines together.
+
 ## 2026-07-17: Restore the Nature-Led Organic Workbench
 
 Decision: Restore the complete workbench and itinerary booklet presentation from commit `080f82e`, the final morning version before the Material redesign. Use warm sand and paper surfaces, forest and olive greens, restrained clay accents, irregular botanical geometry, layered hills, and the organic Spatial Diagram across screen, mobile, and print. Preserve all later service, Agent Guide, RAG, and workflow changes.

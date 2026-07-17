@@ -84,7 +84,7 @@ test('desktop: PDF export has a dedicated visual itinerary layout', async ({ pag
 
   await expect(page.getByText('SMARTTRIP · 可视化行程册')).toBeVisible()
   await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
-  await expect(page.locator('.spatial-diagram-background')).toHaveCSS('fill', 'rgb(244, 237, 228)')
+  await expect(page.locator('.spatial-diagram-background')).toHaveCSS('fill', 'rgb(238, 244, 236)')
   await expect(page.getByRole('button', { name: '导出 PDF' })).toBeHidden()
   await expect(page.locator('.day-card').first()).not.toHaveCSS('box-shadow', 'none')
   await expect(page.locator('.plan-heading')).not.toHaveCSS('background-image', /linear-gradient/)
