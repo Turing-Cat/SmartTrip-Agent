@@ -63,38 +63,29 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
       </desc>
       <defs>
         <PlaceMotifSymbols />
-        <symbol id="spatial-node-blob" viewBox="-18 -18 36 36">
-          <path d="M-1 -16 C9 -17 17 -10 16 1 C15 11 8 17 -3 16 C-13 15 -18 8 -16 -3 C-14 -12 -10 -15 -1 -16 Z" />
+        <symbol id="spatial-node-circle" viewBox="-18 -18 36 36">
+          <circle cx="0" cy="0" r="16" />
         </symbol>
-        <pattern id="paper-fleck" width="42" height="42" patternUnits="userSpaceOnUse">
-          <circle cx="6" cy="9" r="1" />
-          <circle cx="31" cy="27" r=".8" />
-          <path d="M14 35 C18 33 20 34 23 32" />
+        <pattern id="material-map-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+          <path d="M48 0 H0 V48" fill="none" stroke="var(--primary)" strokeOpacity=".08" strokeWidth="1" />
         </pattern>
       </defs>
 
-      <rect className="spatial-diagram-background" width={width} height={height} rx="28" />
-      <rect className="spatial-paper-flecks" width={width} height={height} rx="28" fill="url(#paper-fleck)" aria-hidden="true" />
-      <g className="spatial-terrain" aria-hidden="true">
-        <path className="spatial-terrain-blob spatial-terrain-blob-back" d="M-38 344 C75 252 188 285 283 245 C381 203 468 124 583 143 C696 161 711 251 827 237 C883 230 926 250 949 284 L949 532 L-38 532 Z" />
-        <path className="spatial-terrain-blob spatial-terrain-blob-mid" d="M-46 422 C87 343 175 386 274 353 C385 316 455 252 565 275 C676 299 730 370 839 348 C894 337 932 357 956 389 L956 535 L-46 535 Z" />
-        <path className="spatial-terrain-blob spatial-terrain-blob-sun" d="M692 -34 C751 -60 833 -23 840 38 C847 99 794 137 736 118 C676 99 643 43 667 1 C674 -13 682 -25 692 -34 Z" />
+      <rect className="spatial-diagram-background" width={width} height={height} rx="12" />
+      <rect className="spatial-map-grid" width={width} height={height} rx="12" fill="url(#material-map-grid)" aria-hidden="true" />
+      <g className="spatial-surfaces" aria-hidden="true">
+        <rect className="spatial-surface spatial-surface-back" x="24" y="284" width="300" height="184" rx="12" />
+        <rect className="spatial-surface spatial-surface-mid" x="604" y="40" width="264" height="168" rx="12" />
+        <circle className="spatial-surface spatial-surface-focus" cx="443" cy="248" r="112" />
       </g>
       <g className="spatial-atmosphere" aria-hidden="true">
-        <path d="M-20 103 C105 40 178 139 300 78 S520 26 630 93 S810 146 930 65" />
-        <path d="M-30 132 C92 68 190 162 312 106 S520 57 646 119 S826 173 942 96" />
-        <path d="M38 437 C150 374 226 424 326 391 S526 335 648 397 S798 436 904 386" />
-        <path className="spatial-atmosphere-water" d="M48 413 C118 390 172 439 244 417 S374 394 452 422" />
-      </g>
-      <g className="spatial-botanical-mark" aria-hidden="true">
-        <path className="spatial-botanical-stem" d="M58 94 C69 76 78 62 93 48" />
-        <path className="spatial-botanical-leaf" d="M70 75 C53 74 47 64 48 54 C61 54 71 61 70 75 Z" />
-        <path className="spatial-botanical-leaf" d="M77 65 C78 49 88 40 99 40 C99 53 91 63 77 65 Z" />
+        <path d="M0 116 H900 M0 384 H900" />
+        <path className="spatial-atmosphere-water" d="M124 0 V500 M764 0 V500" />
       </g>
       <g className="spatial-north-mark" aria-hidden="true">
         <text x="846" y="42">北</text>
-        <path d="M850 50 C840 56 839 68 850 75 C861 68 860 56 850 50 Z" />
-        <path className="spatial-north-stem" d="M850 55 C849 62 849 68 850 75" />
+        <path d="M850 49 L860 75 L850 69 L840 75 Z" />
+        <path className="spatial-north-stem" d="M850 55 V70" />
       </g>
 
       {projectedPlaces.length > 1 ? (
@@ -122,8 +113,8 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
           transform={`translate(${place.label.x} ${place.label.y})`}
         >
           <title>{place.name}</title>
-          <rect width={place.label.width} height={place.label.height} rx="20" />
-          <path className="spatial-label-motif-blob" d="M10 13 C20 6 40 8 47 20 C53 33 45 49 29 51 C15 53 7 43 8 29 C8 22 8 17 10 13 Z" />
+          <rect width={place.label.width} height={place.label.height} rx="12" />
+          <circle className="spatial-label-motif-badge" cx="29" cy="31" r="22" />
           <use
             aria-label={`${motifMetadata[place.motif].symbolLabel}地点图章`}
             className="spatial-place-motif"
@@ -139,7 +130,7 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
             ))}
           </text>
           <text className="spatial-place-motif-label" x="14" y="62">{motifMetadata[place.motif].displayLabel}</text>
-          <use className="spatial-label-order-badge" href="#spatial-node-blob" x="148" y="46" width="24" height="24" />
+          <use className="spatial-label-order-badge" href="#spatial-node-circle" x="148" y="46" width="24" height="24" />
           <text className="spatial-label-order" x="160" y="62" textAnchor="middle">{place.order}</text>
         </g>
       ))}
@@ -153,7 +144,7 @@ export function ItinerarySpatialDiagram({ presentation }: ItinerarySpatialDiagra
             cy={round(place.y)}
             r="10"
           />
-          <use className="spatial-place-node" href="#spatial-node-blob" x={round(place.x - 9)} y={round(place.y - 9)} width="18" height="18" />
+          <use className="spatial-place-node" href="#spatial-node-circle" x={round(place.x - 9)} y={round(place.y - 9)} width="18" height="18" />
         </g>
       ))}
       </svg>

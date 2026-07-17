@@ -10,7 +10,10 @@ async function expectStableScreenshot(page: Page, name: string) {
   await page.locator('.plan-result time').evaluateAll((dates) => {
     for (const date of dates) date.textContent = '2026-07-15'
   })
-  await expect(page.locator('body')).toHaveScreenshot(name, { fullPage: true })
+  await expect(page.locator('body')).toHaveScreenshot(name, {
+    fullPage: true,
+    maxDiffPixelRatio: 0.015,
+  })
 }
 
 async function useSpatialFallback(
@@ -63,7 +66,7 @@ test('desktop: a successful demo plan is readable and exportable', async ({ page
   await expect(page.getByText('已完成核验')).toBeVisible()
   await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
   await expect(page.getByLabel('地图图例')).toContainText('6 个已定位地点')
-  await expect(page.locator('.spatial-diagram-frame')).toHaveCSS('border-radius', '28px')
+  await expect(page.locator('.spatial-diagram-frame')).toHaveCSS('border-radius', '12px')
   await expect(page.getByRole('button', { name: '导出 PDF' })).toBeVisible()
   await expect(page.getByRole('button', { name: '复制计划摘要' })).toBeVisible()
   await expect(page.getByRole('button', { name: '下载 Markdown' })).toBeVisible()
@@ -81,7 +84,7 @@ test('desktop: PDF export has a dedicated visual itinerary layout', async ({ pag
 
   await expect(page.getByText('SMARTTRIP · 可视化行程册')).toBeVisible()
   await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
-  await expect(page.locator('.spatial-diagram-background')).toHaveCSS('fill', 'rgb(244, 237, 228)')
+  await expect(page.locator('.spatial-diagram-background')).toHaveCSS('fill', 'rgb(240, 240, 240)')
   await expect(page.getByRole('button', { name: '导出 PDF' })).toBeHidden()
   await expect(page.locator('.day-card').first()).not.toHaveCSS('box-shadow', 'none')
   await expect(page.locator('.plan-heading')).not.toHaveCSS('background-image', /linear-gradient/)

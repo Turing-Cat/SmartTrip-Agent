@@ -84,7 +84,10 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
           </div>
         </div>
         <div className="result-actions">
-          <button className="primary-export-action" type="button" onClick={() => printPlan(pdfFilename)}>
+          <button className="primary-export-action extended-fab" type="button" onClick={() => printPlan(pdfFilename)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M5 20h14v-2H5v2Zm14-11h-4V3H9v6H5l7 7 7-7Z" />
+            </svg>
             导出 PDF
           </button>
           <button className="secondary-action icon-action" type="button" aria-label="复制计划摘要" onClick={() => onCopySummary(summary)}>

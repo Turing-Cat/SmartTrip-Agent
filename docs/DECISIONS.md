@@ -567,3 +567,11 @@ Decision: Set the Day 1 input's minimum to the user's local current date and rep
 Reasoning: A date input's `required` attribute alone allowed past trips to reach the server, and an ISO UTC date can disagree with the traveler's local day around midnight. The browser boundary improves correction speed, while server validation remains necessary because clients can be bypassed.
 
 Lesson: Validation belongs at more than one boundary. Use local-time UI validation for immediate guidance and server-side domain validation for trust; never treat a disabled calendar cell as the only enforcement mechanism.
+
+## 2026-07-17: Supersede the Organic Theme with One Material Design System
+
+Decision: Replace the complete Organic workbench and booklet styling with the requested Material Design system. Use white cards on `#F0F0F0`, deep purple `#6200EA` for primary actions and the Sequence Connector, light purple `#B388FF` for supporting states, one 12 px radius, an 8 px spacing grid, and three named elevation levels. Apply the same system to the hero route board, form, empty/loading/error/risk states, result plan, Spatial Diagram, mobile layout, and browser-print A4 PDF. Replace organic SVG scenery and irregular nodes with a regular map grid, geometric surface blocks, circular anchors, and elevated white place cards.
+
+Reasoning: The Organic theme was internally coherent but no longer matched the explicit product direction. Material Design requires more than recoloring: spacing, component geometry, interaction feedback, shadow levels, map graphics, responsive behavior, and the exported artifact must all use the same system. Keeping the deterministic coordinate projection and shared SVG preserves factual and testing boundaries while allowing the presentation layer to change completely.
+
+Lesson: A theme migration is complete only when every state and exported surface changes together. Tokens prevent random spacing and shadows; shared semantic content and deterministic map layout allow visual redesign without creating a second planning truth.
