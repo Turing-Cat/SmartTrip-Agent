@@ -74,10 +74,7 @@ function App() {
           </span>
           <span><strong>SmartTrip</strong><small>TRAVEL PLANNER</small></span>
         </a>
-        <div className="header-actions">
-          <a className="guide-entry" href="/agent-guide">这个 Agent 如何工作？</a>
-          <p className="header-note"><span aria-hidden="true">●</span> 规划服务在线 · 结果自动核验</p>
-        </div>
+        <p className="header-note"><span aria-hidden="true">●</span> 规划服务在线 · 结果自动核验</p>
       </header>
 
       <section className="hero" id="top" aria-labelledby="hero-title">

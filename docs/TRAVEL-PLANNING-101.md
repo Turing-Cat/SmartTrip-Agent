@@ -163,7 +163,7 @@ Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换�
 
 ### 给第一次接触项目的人看的 Agent 讲解页
 
-旅行工作台回答“我怎样生成一份计划”，`/agent-guide` 则回答“这个 Agent 到底怎样工作”。讲解页先区分旅行者、Web/API、LangGraph、DeepSeek/高德和最终结果的职责，再用九个真实节点画出共享 State 的变化。选择节点时看到的“读取”和“写回”不是模拟运行日志，而是该节点在 `PlanningWorkflowState` 上的静态契约；真实运行目前仍通过一个同步 API 请求完成。
+旅行工作台回答“我怎样生成一份计划”，独立的 `docs/agent-guide/index.html` 则回答“这个 Agent 到底怎样工作”。它是原生 HTML/CSS/JavaScript 文档，不依赖 React、API 或 Docker；讲解页先区分旅行者、Web/API、LangGraph、DeepSeek/高德和最终结果的职责，再用九个真实节点画出共享 State 的变化。选择节点时看到的“读取”和“写回”不是模拟运行日志，而是该节点在 `PlanningWorkflowState` 上的静态契约；真实运行目前仍通过一个同步 API 请求完成。
 
 这份页面还必须解释设计理由和未完成边界。模型负责提出结构化候选，代码负责可计算的约束，外部 Provider 负责地点与天气事实；检查失败最多修订三次，之后诚实返回风险候选。目前只支持一个住宿基地、RAG 尚未接入在线生成、路线不是导航级、外部数据可能缺失，并且公开互联网部署的成本与滥用防护仍待完成。把这些问题与已完成能力放在同一页面，是为了让“能演示”不被误读成“已经是商业产品”。
 

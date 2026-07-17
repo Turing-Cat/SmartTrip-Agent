@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="SmartTrip Agent 的独立静态讲解页：了解 LangGraph 流程、设计理由与当前限制。">
+    <title>SmartTrip Agent 是怎样工作的？</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./script.js" defer></script>
+  </head>
+  <body>
+    <main class="agent-guide">
+      <header class="guide-nav">
+        <a class="guide-brand" href="#top" aria-label="回到讲解页顶部">
+          <span class="guide-brand-mark">S</span>
+          <span><strong>SmartTrip</strong><small>AGENT EXPLAINED</small></span>
+        </a>
+        <nav aria-label="页面导航">
+          <a href="#graph">处理过程</a>
+          <a href="#rationale">设计理由</a>
+          <a href="#limitations">现存问题</a>
+        </nav>
+      </header>
+
+      <section class="guide-hero" id="top" aria-labelledby="guide-title">
+        <div class="guide-hero-copy">
+          <p class="guide-kicker"><span>LANGGRAPH TRAVEL AGENT</span><span class="guide-kicker-line"></span></p>
+          <h1 id="guide-title">它先规划，<br><em>再证明这份计划站得住。</em></h1>
+          <p class="guide-lede">SmartTrip 把一句“我想去哪里”变成按天可读的旅行方案，再用预算、天气、偏好、营业与关键路线事实独立核验。它不是一个只会输出漂亮文字的聊天框。</p>
+          <div class="guide-boundaries" aria-label="产品能力边界">
+            <span><i class="boundary-dot boundary-dot-yes"></i>生成结构化行程</span>
+            <span><i class="boundary-dot boundary-dot-yes"></i>检查并有限修订</span>
+            <span><i class="boundary-dot boundary-dot-no"></i>不负责订票、付款或导航</span>
+          </div>
+        </div>
+        <div class="guide-hero-machine" aria-label="SmartTrip 的核心工作方式">
+          <div class="machine-label"><span>一次 Planning Run</span><span>同步执行</span></div>
+          <div class="machine-input"><small>用户输入</small><strong>成都 · 4 天 · ¥6,000</strong><span>“想看历史，也想吃得好”</span></div>
+          <div class="machine-pulse" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="machine-output"><small>系统输出</small><strong>结构化计划 + 核验结论</strong><span>成功，或诚实的风险候选</span></div>
+        </div>
+      </section>
+
+      <section class="system-strip" aria-labelledby="system-title">
+        <div class="strip-heading"><p>先看全局</p><h2 id="system-title">谁负责什么？</h2></div>
+        <ol class="system-path">
+          <li><span>01</span><div><strong>旅行者</strong><small>给出日期、预算与偏好</small></div></li>
+          <li><span>02</span><div><strong>Web Client + Planning API</strong><small>校验请求，保护服务端密钥</small></div></li>
+          <li class="system-path-focus"><span>03</span><div><strong>LangGraph</strong><small>编排生成、检查与修订</small></div></li>
+          <li><span>04</span><div><strong>运行时适配器</strong><small>真实模式用 DeepSeek + 高德；Demo 使用固定数据</small></div></li>
+          <li><span>05</span><div><strong>旅行计划</strong><small>网页、PDF 与检查摘要</small></div></li>
+        </ol>
+      </section>
+
+      <section class="graph-section" id="graph" aria-labelledby="graph-title">
+        <div class="section-intro">
+          <div><p class="guide-kicker">THE ACTUAL GRAPH</p><h2 id="graph-title">LangGraph 怎样处理一次请求？</h2></div>
+          <p>下面对应 <code>backend/agent/workflow.py</code> 的真实节点。选择节点，查看它对工作流共享 State 的静态读写契约。</p>
+        </div>
+
+        <div class="graph-workbench">
+          <div class="graph-canvas" aria-label="LangGraph 节点流程">
+            <p class="graph-static-note" role="note"><strong>静态架构说明</strong>用于理解节点职责，不是当前请求的实时运行轨迹。</p>
+            <div class="graph-legend"><span><i class="legend-plan"></i>生成</span><span><i class="legend-check"></i>核验</span><span><i class="legend-loop"></i>修订回路</span></div>
+            <p class="graph-scroll-hint">横向滑动查看全部节点 →</p>
+            <ol class="graph-mainline">
+              <li><button class="graph-node is-selected" type="button" data-node-id="normalize" aria-pressed="true"><span><b>01</b><i>输入</i></span><strong>标准化需求</strong><code>normalize_requirement</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node" type="button" data-node-id="weather" aria-pressed="false"><span><b>02</b><i>事实</i></span><strong>提前收集天气</strong><code>collect_weather</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-plan" type="button" data-node-id="generate" aria-pressed="false"><span><b>03</b><i>生成</i></span><strong>生成候选计划</strong><code>generate_plan</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="core-checks" aria-pressed="false"><span><b>04</b><i>核验</i></span><strong>执行核心检查</strong><code>run_budget_checks</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node" type="button" data-node-id="travel-data" aria-pressed="false"><span><b>05</b><i>事实</i></span><strong>收集旅行事实</strong><code>collect_travel_data</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="data-checks" aria-pressed="false"><span><b>06</b><i>核验</i></span><strong>核验外部事实</strong><code>run_travel_data_checks</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="routes" aria-pressed="false"><span><b>07</b><i>核验</i></span><strong>复核关键路线</strong><code>review_routes</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-finish" type="button" data-node-id="finalize" aria-pressed="false"><span><b>09</b><i>输出</i></span><strong>汇总结果</strong><code>finalize</code></button></li>
+            </ol>
+            <div class="revision-rail">
+              <div class="revision-trigger revision-trigger-budget"><strong>预算 &gt; 0、检查失败且修订 &lt; 3 次？</strong><span>是 ↓ · 否 → 收集事实</span></div>
+              <button class="revision-node" type="button" data-node-id="revise" aria-pressed="false"><span>08</span><strong>修订候选计划</strong><code>revise_plan</code></button>
+              <div class="revision-trigger revision-trigger-facts"><strong>可修订失败且修订 &lt; 3 次？</strong><span>是 ↓ · 否 → 汇总结果</span></div>
+              <div class="revision-return"><span>最多修订 3 次</span><strong>重新回到核心检查</strong><i>↰</i></div>
+            </div>
+            <p class="graph-note"><strong>两条出口：</strong>没有阻塞失败 → <code>success</code>；存在不可修订的阻塞失败，或达到三次上限后仍失败 → <code>planning_failure</code>，保留风险候选与人工调整建议。</p>
+          </div>
+
+          <aside class="state-inspector" aria-live="polite">
+            <div class="inspector-head"><span>STATE INSPECTOR</span><span id="inspector-number">NODE 01</span></div>
+            <div class="inspector-title"><span class="inspector-icon" id="inspector-icon">01</span><div><small id="inspector-code">normalize_requirement</small><h3 id="inspector-title">标准化需求</h3></div></div>
+            <p class="inspector-summary" id="inspector-summary">把用户的自然语言偏好和节奏整理成稳定的领域输入；目的地保持原值。</p>
+            <dl>
+              <div><dt>读取 State</dt><dd id="inspector-reads">requirement · provider</dd></div>
+              <div><dt>写回 State</dt><dd id="inspector-writes">requirement（规范化后）</dd></div>
+            </dl>
+            <div class="inspector-why"><span>为什么需要它？</span><p id="inspector-why">后面的模型和规则必须使用同一套词汇，否则“轻松”“悠闲”等近义表达会产生不同结果。</p></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="rationale-section" id="rationale" aria-labelledby="rationale-title">
+        <div class="section-intro section-intro-light">
+          <div><p class="guide-kicker">DESIGN LOGIC</p><h2 id="rationale-title">为什么这样设计？</h2></div>
+          <p>核心原则不是“让模型做更多”，而是让每种能力只对它能证明的事情负责。</p>
+        </div>
+        <div class="rationale-grid">
+          <article><span>01</span><h3>模型负责提案，代码负责裁判</h3><p>规划 Provider（真实模式为 DeepSeek）组织旅行体验；预算、日期、节奏等可计算条件由确定性规则检查，避免模型自我认证。</p></article>
+          <article><span>02</span><h3>先保存结构，再生成表达</h3><p>每天、时段、活动、费用和检查都是结构化数据，网页与 PDF 只是同一结果的不同呈现。</p></article>
+          <article><span>03</span><h3>事实不足就承认不足</h3><p>天气或地点证据缺失时使用“建议关注”，不伪造坐标，也不把未知状态包装成通过。</p></article>
+          <article><span>04</span><h3>失败也要成为可用结果</h3><p>有限修订后仍不满足约束，就明确展示风险候选与调整建议，而不是无限循环或静默换成演示数据。</p></article>
+        </div>
+        <blockquote><span>设计底线</span><p>一个无法证明安全、可行或完整的计划，仍可以被展示；但必须被叫作“风险候选”，不能假装核验成功。</p></blockquote>
+      </section>
+
+      <section class="limitations-section" id="limitations" aria-labelledby="limitations-title">
+        <div class="section-intro">
+          <div><p class="guide-kicker">HONEST GAPS</p><h2 id="limitations-title">当前设计还缺什么？</h2></div>
+          <p>这是一个可演示、可学习的第一版 Agent，不是已经完成的商业旅行平台。以下限制会真实影响体验或可信度。</p>
+        </div>
+        <div class="limitations-grid">
+          <article><span>体验 · 01</span><h3>Displayed Planning Stage 不是真实节点事件</h3><p>当前 Planning API 是同步请求。Web Client 显示的是解释性阶段，不是 LangGraph 的实时流式 trace。</p><strong>下一步：增加事件流或持久化运行记录。</strong></article>
+          <article><span>范围 · 02</span><h3>只支持一个住宿基地</h3><p>数据模型预留了 Stay Segment，但当前工作流仍要求恰好一个 Segment，不适合跨区域多晚迁移。</p><strong>下一步：实现多基地分段与 Transfer Day。</strong></article>
+          <article><span>知识 · 03</span><h3>RAG 尚未进入在线规划链路</h3><p>Markdown 已可通过 ModelScope Embedding 写入 Qdrant，但生成计划时还没有调用知识检索接口。</p><strong>下一步：生成前检索 Top-K，并保留来源。</strong></article>
+          <article><span>证据 · 04</span><h3>外部数据仍可能缺失</h3><p>高德可能没有营业时间、坐标含糊或天气未覆盖全部日期；此时只能给建议，无法完成强核验。</p><strong>下一步：扩展权威数据源并显示覆盖率。</strong></article>
+          <article><span>路线 · 05</span><h3>不是导航级路线规划</h3><p>系统只复核影响可行性的关键路线，不生成逐段公交换乘、实时拥堵或转向导航。</p><strong>下一步：先补全路线证据模型。</strong></article>
+          <article><span>部署 · 06</span><h3>还不是公开互联网服务</h3><p>当前适合本地作品演示；匿名访问的限流、配额、账号与滥用防护仍未实现。</p><strong>下一步：公开部署前补齐成本和安全边界。</strong></article>
+        </div>
+      </section>
+
+      <section class="guide-summary" aria-label="一句话总结">
+        <p>一句话带走</p>
+        <h2>SmartTrip 的价值不在“生成一份行程”，<br>而在“让生成、事实与裁判彼此分开”。</h2>
+        <div><span>真实流程以代码为准</span><code>backend/agent/workflow.py</code></div>
+      </section>
+
+      <footer class="guide-footer"><span>SmartTrip Agent · Standalone project explainer</span><span>关闭本页只需关闭浏览器标签；无需启动或停止任何服务。</span></footer>
+    </main>
+  </body>
+</html>

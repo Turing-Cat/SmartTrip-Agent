@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-17: Move the Agent Guide Outside the Runtime Service
+
+Decision: Supersede the deployed `/agent-guide` route with a standalone document under `docs/agent-guide/`, built only with HTML, CSS, and JavaScript. The Docker frontend returns 404 for the retired route; readers open `index.html` directly in a browser without starting React, FastAPI, Qdrant, or Compose.
+
+Reasoning: The guide is project documentation, not application behavior. Publishing it through the product made a learning aid part of the runtime surface and required the whole service stack for content that has no API dependency. A self-contained local page keeps the interaction and responsive presentation while making its ownership and operating cost explicit.
+
+Lesson: Documentation can be interactive without becoming a product route. Put executable product behavior in the service and code-aligned explanations beside the repository documentation, then test the boundary so an SPA fallback cannot silently republish a retired path.
+
 ## 2026-07-17: Explain the Agent Through a Code-Aligned Web Route
 
 Decision: Add a standalone newcomer explanation at `/agent-guide`, implemented under `web/src/agent-guide/` and built with the existing Vite application. Mirror the nine current LangGraph nodes as interactive explanation data: each node exposes the State it reads, the State it writes, and why it exists. Present design rationale and known limitations alongside the graph, and link the guide bidirectionally with the planning workbench.
