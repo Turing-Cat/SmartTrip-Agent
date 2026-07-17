@@ -80,6 +80,8 @@ test('desktop: PDF export has a dedicated visual itinerary layout', async ({ pag
   await expect(page.getByText('SMARTTRIP · 可视化行程册')).toBeVisible()
   await expect(page.getByRole('img', { name: '全程关键地点空间示意图' })).toBeVisible()
   await expect(page.getByRole('button', { name: '导出 PDF' })).toBeHidden()
+  await expect(page.locator('.day-card').first()).not.toHaveCSS('box-shadow', 'none')
+  await expect(page.locator('.plan-heading')).not.toHaveCSS('background-image', /linear-gradient/)
   await expectStableScreenshot(page, 'desktop-print-itinerary.png')
 })
 
@@ -125,6 +127,7 @@ test('desktop print: one resolved place and an omitted-place note stay readable'
   await expect(page.getByText('文化地点')).toBeVisible()
   await expect(page.getByLabel('地点坐标说明')).toBeVisible()
   await expect(page.getByLabel('地点顺序连线')).toHaveCount(0)
+  await expect(page.getByLabel('地点坐标说明')).not.toHaveCSS('border-radius', /0px/)
   await expectStableScreenshot(page, 'desktop-print-one-place-fallback.png')
 })
 
