@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-19: Split Check Rules Out of `backend/agent/workflow.py`
+
+Decision: Move the six deterministic check rules (budget, pace, preference, boundary-time, weather, route review, opening hours) and the boundary-day/date-plan shaping helpers out of `backend/agent/workflow.py` into `backend/domain/checks/core_checks.py`, `backend/domain/checks/travel_data_checks.py`, and `backend/domain/plan_shaping.py`. `workflow.py` keeps only the LangGraph `StateGraph` definition and thin node functions that read/write State and call these pure functions.
+
+Reasoning: The LangGraph topology itself (9 linear nodes, one bounded revise loop, two deterministic routing predicates) was already simple and predictable; the actual complexity was a 1065-line file mixing that topology with unrelated business-rule implementations. Splitting by responsibility, not by weakening the graph, keeps the orchestration easy to read on its own and makes each check domain independently testable without scrolling past unrelated rules. All existing public-API tests (`run_planning_workflow`, `build_planning_graph`) passed unchanged after the split, confirming it was a pure refactor.
+
+Lesson: "Agent design is too complex" can mean two different things: an unpredictable graph (dynamic routing, unbounded loops, LLM-decided control flow) or an oversized file. Diagnose which one before changing anything — simplifying the wrong layer would have meant removing genuinely useful guardrails (the bounded revise loop, deterministic routing) instead of fixing the real problem (module boundaries).
+
 ## 2026-07-17: Cool the Plan and Map Without Recoloring the Whole Workbench
 
 Decision: Keep the nature-led page shell, typography, layout, and organic SVG language, but move the generated plan, Spatial Diagram, and print booklet from warm paper to a spring-atlas palette. Scope seven journey colors to `.result`: mist white, map mist, card white, leaf green, lake gray-green, forest emphasis, and a pale green border. Use clay only for small food and warning cues; use the named journey colors for day numbers, costs, map nodes, terrain, and print borders.

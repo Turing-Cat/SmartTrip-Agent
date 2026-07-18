@@ -17,7 +17,8 @@ from backend.domain.models import (
     WeatherForecast,
 )
 from backend.integrations.travel_data import AmapTravelDataProvider
-from backend.agent.workflow import _run_date_matched_weather_check, run_planning_workflow
+from backend.agent.workflow import run_planning_workflow
+from backend.domain.checks.travel_data_checks import _run_date_matched_weather_check
 from backend.integrations.planning import _build_messages
 
 

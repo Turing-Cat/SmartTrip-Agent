@@ -22,9 +22,17 @@ Read the code in this order:
 
    Collects missing travel requirements for the CLI clarification flow, including the required Day 1 date and optional arrival/departure windows, normalizes pace aliases such as `relaxed`, `standard`, and `compact`, and owns the injectable rolling 30-day date-range guard.
 
-6. `backend/agent/workflow.py`
+6. `backend/agent/workflow.py`, `backend/domain/plan_shaping.py`, and `backend/domain/checks/`
 
-   Coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, collect available dated weather coverage, ask a provider for a plan, attach calendar dates, run deterministic budget and preference checks, collect plan-dependent external data, run weather/opening-hours checks, review route-critical legs, revise blocking failures up to three times, and return a `WorkflowResult`. It keeps a complete date-stamped candidate for checks and a separately constrained presentation plan for conservative arrival/return activities, so external checks retain the original POIs. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. The Weather node runs before generation when the active provider supports it; later checks match each Travel Day only to its own forecast date and treat forecast gaps as advisory. The Route Review node selects at most two explicitly long-distance legs, treats missing route evidence as advisory, and revises only verified routes over four hours. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
+   `workflow.py` coordinates the current planning flow as a LangGraph `StateGraph`: normalize the requirement, collect available dated weather coverage, ask a provider for a plan, attach calendar dates, run deterministic budget and preference checks, collect plan-dependent external data, run weather/opening-hours checks, review route-critical legs, revise blocking failures up to three times, and return a `WorkflowResult`. Each node stays a thin adapter between LangGraph State and the pure functions below it; the file itself owns no check rules. During normalization, it uses provider-backed preference interpretation when available and falls back to rule normalization otherwise. If blocking failures remain, the status is `planning_failure` and the plan is treated as a risky candidate rather than a successful itinerary.
+
+   `domain/plan_shaping.py` holds the pure `StructuredTravelPlan` transforms nodes call before checks or presentation use a plan: `date_plan` attaches calendar dates, and `constrain_boundary_days` reserves conservative arrival/return logistics on the presentation copy so external checks still see the original POIs.
+
+   `domain/checks/core_checks.py` holds the checks that need only the requirement and candidate plan: budget, pace, preference coverage, and whether arrival/departure windows were supplied, plus the shared `blocking_failures`/`manual_adjustment_suggestions` result-shaping helpers.
+
+   `domain/checks/travel_data_checks.py` holds the checks that need collected external data: date-matched weather (advisory on forecast gaps), opening hours, and Route Review, which selects at most two explicitly long-distance legs, treats missing route evidence as advisory, and revises only verified routes over four hours.
+
+   This split exists so the graph topology (9 small, linear nodes) stays easy to read separately from the check rules (six independently testable domains); see `docs/DECISIONS.md` for the reasoning.
 
 7. `backend/integrations/travel_data.py`
 
