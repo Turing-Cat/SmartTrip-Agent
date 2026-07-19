@@ -55,6 +55,76 @@ const nodeContracts = {
   },
 }
 
+const beginnerSteps = {
+  story: {
+    kicker: 'STEP 01 · 主线',
+    heading: '一句话记住全部',
+    nextLabel: '下一步：两个角色',
+    html: `
+      <p class="beginner-lead">用户说想怎么玩 → 模型写一版行程草稿 → 代码检查合不合格 → 不行就改（最多 3 次）→ 行就给你看。</p>
+      <ol class="beginner-flow" aria-label="极简流程">
+        <li><strong>整理需求</strong><span>目的地、天数、预算、偏好</span></li>
+        <li><strong>写草稿</strong><span>每天早/中/晚去哪</span></li>
+        <li><strong>做检查</strong><span>预算、天气、距离等</span></li>
+        <li><strong>出结果</strong><span>正式行程，或风险候选</span></li>
+      </ol>
+      <p class="beginner-tip">后面的 9 个节点，只是把这 4 步拆细了，不是另一套逻辑。</p>
+    `,
+  },
+  roles: {
+    kicker: 'STEP 02 · 角色',
+    heading: '顾问写方案，质检员盖章',
+    nextLabel: '下一步：图里有什么',
+    html: `
+      <div class="beginner-roles">
+        <article>
+          <span>顾问</span>
+          <h4>大模型（DeepSeek）</h4>
+          <p>根据你的需求写行程草稿：去哪、为什么去、怎么排天。</p>
+        </article>
+        <article>
+          <span>质检员</span>
+          <h4>确定性代码</h4>
+          <p>独立判断预算是否超标、天气是否危险、关键路段是否太远。模型不能给自己盖“合格”章。</p>
+        </article>
+      </div>
+      <p class="beginner-tip">LangGraph 更像厂长：规定先写草稿、再质检、不合格最多返工 3 次。它不是第三个会聊天的大脑。</p>
+    `,
+  },
+  state: {
+    kicker: 'STEP 03 · State',
+    heading: '图维护的数据，先记 4 类',
+    nextLabel: '下一步：走一遍例子',
+    html: `
+      <p class="beginner-lead">LangGraph 不维护聊天记录，只维护一张共享表（State）。初学者不必背 11 个字段名，先记这 4 类：</p>
+      <div class="beginner-state-grid">
+        <article><span>01</span><strong>你的需求</strong><p>去哪、几天、预算、偏好</p></article>
+        <article><span>02</span><strong>当前草稿</strong><p>模型写出的结构化行程</p></article>
+        <article><span>03</span><strong>检查结果</strong><p>通过 / 建议注意 / 失败</p></article>
+        <article><span>04</span><strong>最终答案</strong><p>正式行程，或风险候选</p></article>
+      </div>
+      <p class="beginner-tip">天气、高德地点、路线工具，都是帮质检员“取证”的材料，不是第二套产品。</p>
+    `,
+  },
+  example: {
+    kicker: 'STEP 04 · 例子',
+    heading: '成都 4 天会怎样走',
+    nextLabel: '看完整 9 节点流程 →',
+    html: `
+      <ol class="beginner-example">
+        <li><strong>你说</strong><span>成都 4 天，2 人，预算 4000，想吃小吃、看历史文化。</span></li>
+        <li><strong>整理</strong><span>偏好变成「美食」「历史文化」；节奏统一成项目词汇。</span></li>
+        <li><strong>写草稿</strong><span>模型排出每天早/中/晚的结构化活动。</span></li>
+        <li><strong>检查</strong><span>若最低花费已超 4000，就要求修订；再查天气、距离、关键路线。</span></li>
+        <li><strong>结果</strong><span>全过 → 正式行程；改 3 次仍不过 → 风险候选 + 调整建议。</span></li>
+      </ol>
+      <p class="beginner-tip">你现在已经能解释主线了。下面完整流程只是把「检查」拆成预算、事实、路线等更细的节点。</p>
+    `,
+  },
+}
+
+const beginnerOrder = ['story', 'roles', 'state', 'example']
+
 const inspector = {
   number: document.querySelector('#inspector-number'),
   icon: document.querySelector('#inspector-icon'),
@@ -89,3 +159,52 @@ function selectNode(button) {
 document.querySelectorAll('[data-node-id]').forEach((button) => {
   button.addEventListener('click', () => selectNode(button))
 })
+
+const beginnerUi = {
+  kicker: document.querySelector('#beginner-kicker'),
+  heading: document.querySelector('#beginner-heading'),
+  body: document.querySelector('#beginner-body'),
+  prev: document.querySelector('.beginner-prev'),
+  next: document.querySelector('.beginner-next'),
+  steps: Array.from(document.querySelectorAll('[data-beginner-step]')),
+}
+
+function showBeginnerStep(stepId) {
+  const step = beginnerSteps[stepId]
+  if (!step || !beginnerUi.body) return
+
+  const index = beginnerOrder.indexOf(stepId)
+  beginnerUi.kicker.textContent = step.kicker
+  beginnerUi.heading.textContent = step.heading
+  beginnerUi.body.innerHTML = step.html
+  beginnerUi.prev.disabled = index <= 0
+  beginnerUi.next.textContent = step.nextLabel
+
+  beginnerUi.steps.forEach((button) => {
+    const selected = button.dataset.beginnerStep === stepId
+    button.classList.toggle('is-selected', selected)
+    button.setAttribute('aria-selected', String(selected))
+  })
+
+  beginnerUi.next.onclick = () => {
+    if (index >= beginnerOrder.length - 1) {
+      const graph = document.querySelector('#graph')
+      if (graph) graph.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+    showBeginnerStep(beginnerOrder[index + 1])
+  }
+
+  beginnerUi.prev.onclick = () => {
+    if (index <= 0) return
+    showBeginnerStep(beginnerOrder[index - 1])
+  }
+}
+
+beginnerUi.steps.forEach((button) => {
+  button.addEventListener('click', () => showBeginnerStep(button.dataset.beginnerStep))
+})
+
+if (beginnerUi.body) {
+  showBeginnerStep('story')
+}

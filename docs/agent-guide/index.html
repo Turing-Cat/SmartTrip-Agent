@@ -16,7 +16,8 @@
           <span><strong>SmartTrip</strong><small>AGENT EXPLAINED</small></span>
         </a>
         <nav aria-label="页面导航">
-          <a href="#graph">处理过程</a>
+          <a href="#beginner">5 分钟入门</a>
+          <a href="#graph">完整流程</a>
           <a href="#rationale">设计理由</a>
           <a href="#limitations">现存问题</a>
         </nav>
@@ -32,6 +33,10 @@
             <span><i class="boundary-dot boundary-dot-yes"></i>检查并有限修订</span>
             <span><i class="boundary-dot boundary-dot-no"></i>不负责订票、付款或导航</span>
           </div>
+          <p class="guide-hero-cta">
+            <a class="guide-primary-link" href="#beginner">从「5 分钟入门」开始 →</a>
+            <span>觉得复杂？先看主线，再看完整 9 节点。</span>
+          </p>
         </div>
         <div class="guide-hero-machine" aria-label="SmartTrip 的核心工作方式">
           <div class="machine-label"><span>一次 Planning Run</span><span>同步执行</span></div>
@@ -39,6 +44,57 @@
           <div class="machine-pulse" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="machine-output"><small>系统输出</small><strong>结构化计划 + 核验结论</strong><span>成功，或诚实的风险候选</span></div>
         </div>
+      </section>
+
+      <section class="beginner-section" id="beginner" aria-labelledby="beginner-title">
+        <div class="section-intro">
+          <div>
+            <p class="guide-kicker">START HERE</p>
+            <h2 id="beginner-title">5 分钟入门：先别看代码</h2>
+          </div>
+          <p>如果全页面信息太多，只走下面 4 步。目标只有一个：能用自己的话讲清「这个 Agent 在干什么」。</p>
+        </div>
+
+        <div class="beginner-workbench">
+          <div class="beginner-steps" role="tablist" aria-label="入门步骤">
+            <button class="beginner-step is-selected" type="button" role="tab" data-beginner-step="story" aria-selected="true" aria-controls="beginner-panel">
+              <span>01</span><strong>一句话主线</strong><small>它到底在干什么</small>
+            </button>
+            <button class="beginner-step" type="button" role="tab" data-beginner-step="roles" aria-selected="false" aria-controls="beginner-panel">
+              <span>02</span><strong>两个角色</strong><small>顾问 vs 质检员</small>
+            </button>
+            <button class="beginner-step" type="button" role="tab" data-beginner-step="state" aria-selected="false" aria-controls="beginner-panel">
+              <span>03</span><strong>图里有什么</strong><small>State 只记 4 类</small>
+            </button>
+            <button class="beginner-step" type="button" role="tab" data-beginner-step="example" aria-selected="false" aria-controls="beginner-panel">
+              <span>04</span><strong>走一遍例子</strong><small>成都 4 天</small>
+            </button>
+          </div>
+
+          <article class="beginner-panel" id="beginner-panel" role="tabpanel" aria-live="polite">
+            <p class="beginner-kicker" id="beginner-kicker">STEP 01 · 主线</p>
+            <h3 id="beginner-heading">一句话记住全部</h3>
+            <div class="beginner-body" id="beginner-body">
+              <p class="beginner-lead">用户说想怎么玩 → 模型写一版行程草稿 → 代码检查合不合格 → 不行就改（最多 3 次）→ 行就给你看。</p>
+              <ol class="beginner-flow" aria-label="极简流程">
+                <li><strong>整理需求</strong><span>目的地、天数、预算、偏好</span></li>
+                <li><strong>写草稿</strong><span>每天早/中/晚去哪</span></li>
+                <li><strong>做检查</strong><span>预算、天气、距离等</span></li>
+                <li><strong>出结果</strong><span>正式行程，或风险候选</span></li>
+              </ol>
+              <p class="beginner-tip">后面的 9 个节点，只是把这 4 步拆细了，不是另一套逻辑。</p>
+            </div>
+            <div class="beginner-nav">
+              <button type="button" class="beginner-prev" data-beginner-nav="prev" disabled>上一步</button>
+              <button type="button" class="beginner-next" data-beginner-nav="next">下一步：两个角色</button>
+            </div>
+          </article>
+        </div>
+
+        <p class="beginner-bridge">
+          读完 4 步后，再往下看完整 LangGraph。
+          <a href="#graph">跳到完整 9 节点流程 →</a>
+        </p>
       </section>
 
       <section class="system-strip" aria-labelledby="system-title">
@@ -55,7 +111,7 @@
       <section class="graph-section" id="graph" aria-labelledby="graph-title">
         <div class="section-intro">
           <div><p class="guide-kicker">THE ACTUAL GRAPH</p><h2 id="graph-title">LangGraph 怎样处理一次请求？</h2></div>
-          <p>下面对应 <code>backend/agent/workflow.py</code> 的真实节点。选择节点，查看它对工作流共享 State 的静态读写契约。</p>
+          <p>读完「5 分钟入门」再看这里。下面对应 <code>backend/agent/workflow.py</code> 的真实节点。点击节点，查看共享 State 的读写契约。</p>
         </div>
 
         <div class="graph-workbench">

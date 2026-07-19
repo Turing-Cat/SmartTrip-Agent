@@ -83,11 +83,56 @@ class DockerBuildRunScriptTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertFalse(marker_exists)
 
+    def test_retries_compose_after_a_transient_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            env_file = temp / ".env"
+            env_file.write_text(
+                "DEEPSEEK_API_KEY=deepseek-secret\n"
+                "AMAP_KEY=amap-web-secret\n",
+                encoding="utf-8",
+            )
+            qdrant_env_file = self._write_qdrant_env(temp)
+            completed = self._run_script(
+                temp,
+                env_file,
+                qdrant_env_file,
+                docker_failures_before_success=1,
+            )
+            calls = (temp / "docker-calls.log").read_text(encoding="utf-8")
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(calls.count("compose --project-directory"), 2)
+        self.assertIn("第 2/3 次", completed.stderr)
+
+    def test_stops_after_three_compose_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            env_file = temp / ".env"
+            env_file.write_text(
+                "DEEPSEEK_API_KEY=deepseek-secret\n"
+                "AMAP_KEY=amap-web-secret\n",
+                encoding="utf-8",
+            )
+            qdrant_env_file = self._write_qdrant_env(temp)
+            completed = self._run_script(
+                temp,
+                env_file,
+                qdrant_env_file,
+                docker_failures_before_success=3,
+            )
+            calls = (temp / "docker-calls.log").read_text(encoding="utf-8")
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(calls.count("compose --project-directory"), 3)
+        self.assertIn("连续失败 3 次", completed.stderr)
+
     def _run_script(
         self,
         temp: Path,
         env_file: Path,
         qdrant_env_file: Path | None = None,
+        docker_failures_before_success: int = 0,
     ) -> subprocess.CompletedProcess[str]:
         bin_dir = temp / "bin"
         bin_dir.mkdir()
@@ -97,15 +142,24 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             "printf '%s\\n' \"$*\" >> \"$DOCKER_CALLS_LOG\"\n"
             "printf 'ports web=%s api=%s\\n' \"$SMARTTRIP_WEB_PORT\" "
             "\"${SMARTTRIP_API_PORT:-8000}\" >> \"$DOCKER_CALLS_LOG\"\n"
+            "count_file=\"${DOCKER_CALLS_LOG}.count\"\n"
+            "count=$(cat \"$count_file\" 2>/dev/null || printf '0')\n"
+            "count=$((count + 1))\n"
+            "printf '%s' \"$count\" > \"$count_file\"\n"
+            "if (( count <= ${DOCKER_FAILURES_BEFORE_SUCCESS:-0} )); then exit 1; fi\n"
             "exit 0\n",
             encoding="utf-8",
         )
         docker.chmod(0o755)
+        sleep = bin_dir / "sleep"
+        sleep.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        sleep.chmod(0o755)
         environment = os.environ.copy()
         environment.update(
             {
                 "PATH": f"{bin_dir}:{environment['PATH']}",
                 "DOCKER_CALLS_LOG": str(temp / "docker-calls.log"),
+                "DOCKER_FAILURES_BEFORE_SUCCESS": str(docker_failures_before_success),
                 "SMARTTRIP_ENV_FILE": str(env_file),
                 "SMARTTRIP_QDRANT_ENV_FILE": str(qdrant_env_file or temp / ".env.qdrant"),
             }

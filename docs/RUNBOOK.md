@@ -78,6 +78,8 @@ uv run python -m backend.cli --demo difficult
 ./scripts/docker-build-run.sh
 ```
 
+如果 Docker Hub 偶发超时，一键脚本会间隔 4 秒、8 秒自动重试，最多执行 3 次。连续失败才会退出；此时应检查 Docker 的网络或代理，而不是修改前端代码。
+
 启动后打开 `http://127.0.0.1:8080`，查看运行状态和日志：
 
 ```bash
@@ -177,7 +179,7 @@ SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn backend.api.app:create_app --factory
 - `configuration_error`：检查 `.env` 是否有 `DEEPSEEK_API_KEY` 和 `AMAP_KEY`，并确认 `SMARTTRIP_MODE=real`。
 - 高德返回配额或限流错误：稍后重试；必要时在 `.env` 增大 `AMAP_REQUEST_INTERVAL_SECONDS`。
 - Web 页面无法请求 API：确认后端正在 `127.0.0.1:8000` 运行；如果后端使用其他地址，在启动 Vite 前设置 `SMARTTRIP_API_PROXY`。
-- Docker 首次构建会下载 Python 依赖；后续构建复用 BuildKit 的 uv 缓存。若 `uv sync` 在 30 秒网络超时后失败，先检查 Docker 容器的网络或代理，再重新执行一键脚本；它不会在依赖层尝试安装尚未复制的本地项目。
+- Docker 首次构建会下载基础镜像与 Python 依赖；后续构建复用本地镜像和 BuildKit 的 uv 缓存。一键脚本会自动重试最多 3 次短暂的镜像仓库或依赖下载失败；连续失败时检查 Docker 网络或代理。依赖层不会尝试安装尚未复制的本地项目。
 
 ## 目的地知识向量索引
 

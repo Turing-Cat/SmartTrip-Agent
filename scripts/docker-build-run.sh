@@ -62,10 +62,25 @@ export SMARTTRIP_QDRANT_ENV_FILE="$QDRANT_ENV_FILE"
 export SMARTTRIP_WEB_PORT="$WEB_PORT"
 
 echo "正在构建并启动 SmartTrip Compose 服务 ..."
-docker compose \
-  --project-directory "$PROJECT_ROOT" \
-  --env-file "$ENV_FILE" \
-  up -d --build qdrant backend frontend
+max_attempts=3
+for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+  if docker compose \
+    --project-directory "$PROJECT_ROOT" \
+    --env-file "$ENV_FILE" \
+    up -d --build qdrant backend frontend; then
+    break
+  fi
+
+  if ((attempt == max_attempts)); then
+    echo "错误：Docker Compose 构建或启动连续失败 ${max_attempts} 次。" >&2
+    exit 1
+  fi
+
+  next_attempt=$((attempt + 1))
+  retry_delay=$((attempt * 4))
+  echo "Docker Compose 构建或启动失败，${retry_delay} 秒后进行第 ${next_attempt}/${max_attempts} 次尝试 ..." >&2
+  sleep "$retry_delay"
+done
 
 echo "SmartTrip 已启动：http://127.0.0.1:$SMARTTRIP_WEB_PORT"
 echo "查看服务状态：docker compose ps"

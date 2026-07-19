@@ -40,6 +40,14 @@ Reasoning: A static Mermaid diagram explains topology to developers but does not
 
 Lesson: An architecture explanation earns trust only when it teaches both the reason for the design and the edges it does not cover. Tie visible node names to executable code, and label a conceptual visualization before users can mistake it for runtime telemetry.
 
+## 2026-07-17: Retry Transient Compose Build Failures at the One-Command Boundary
+
+Decision: Let `scripts/docker-build-run.sh` retry the complete Compose build/start command up to three times, with short 4-second and 8-second delays. Preserve the final nonzero exit status after three failures; direct `docker compose` commands remain unchanged.
+
+Reasoning: Resolving an unchanged official Nginx image failed once because Docker Hub timed out, then the exact same pull succeeded. That failure is outside the application and is safe to retry, while retrying at the one-command boundary also covers transient registry and dependency-download failures without adding provider-specific mirror configuration. A small fixed limit prevents a genuine Dockerfile or compilation error from looping indefinitely.
+
+Lesson: Retry a transient infrastructure operation at the boundary users actually invoke, but keep the retry bounded and keep persistent failures visible.
+
 ## 2026-07-11: Repair One Structurally Invalid Model Plan Before Failing
 
 Decision: When DeepSeek returns content that is valid JSON but cannot be converted into the project's `StructuredTravelPlan`, `DeepSeekPlanningProvider` makes exactly one additional structure-repair request using that candidate as input. The repaired result must still parse into the same strict dataclasses and then pass the ordinary LangGraph checks. A second invalid result remains a 502 provider error; network, configuration, and timeout errors do not enter this repair path or fall back to Demo data.
@@ -575,6 +583,30 @@ Decision: Make Docker Compose the canonical local deployment boundary. Run the b
 Reasoning: Separate frontend and backend containers make their runtime boundary visible while Nginx preserves one browser origin by proxying `/api`. Qdrant requires a long-running database process, but SQLite is an embedded file library and gains nothing from a pretend server container. Automatic indexing would make normal restarts slow, depend on ModelScope availability, and consume embedding quota unnecessarily.
 
 Lesson: “Everything is containerized” does not mean every persistence mechanism becomes a network service. Containerize the process that reads SQLite and mount its durable file; keep rebuildable vectors and index metadata outside replaceable containers.
+
+## 2026-07-16: Keep Destination Knowledge Separate from Itineraries
+
+Decision: Store Xinjiang and Tibet research as destination-character knowledge organized around each place's strongest evidence-backed features, such as landscape, historical space, living culture, food or street life. Do not require fixed category quotas and do not pre-compose the material into multi-day routes. Preserve source evidence and rejected material in `.scratch/`, while formal Markdown keeps compact provenance, evidence boundaries and live-check requirements.
+
+Reasoning: The earlier route-shaped structure answered “how might a trip be scheduled” before the traveler had asked for a plan, and it flattened different destinations into the same template. Social posts are valuable for discovering specific experiences but cannot establish historical facts or stable operating information by popularity alone.
+
+Lesson: Retrieval knowledge and plan generation are different layers. Let local character determine the knowledge structure, use official material to anchor durable facts, and defer schedules plus changing operational details to the planning and live-data layers.
+
+## 2026-07-16: Audit Geographic Coverage Before Declaring Regional Research Complete
+
+Decision: For province- or autonomous-region-scale knowledge, maintain a geographic coverage matrix in addition to source-quality checks. Search large regions by subregion and transport corridor, then split corridor discoveries into independently retrievable places and experiences. G318 and G219 are discovery axes, not itinerary templates or single destination chunks.
+
+Reasoning: The first Tibet pass used only broad high-engagement queries. Strict rejection removed weak posts correctly, but the workflow stopped without noticing that Namtso, most of Nyingchi, Shannan, Shigatse and Ngari were still absent. The same audit found that the first Xinjiang pass overrepresented Urumqi and a few northern destinations while Altay, the Pamirs, Kuqa, Hotan, Turpan, Hami and most of Bayingolin were absent. High source quality inside a small sample does not imply adequate regional coverage.
+
+Lesson: Quality and coverage are separate dimensions. Rejection should create a visible coverage gap and trigger a narrower search, not silently shrink a large destination to whichever five posts survived first.
+
+## 2026-07-16: Model Regional Food as Place-Specific Evidence, Not a Province-Wide Checklist
+
+Decision: Store Xinjiang food knowledge under the place where the evidence was observed, and record food categories, preparation outlines and local combinations rather than permanent restaurant rankings. Shared foods such as roast meat, pilaf and naan do not by themselves prove local distinctiveness; a regional block needs a more specific preparation, ingredient, setting or combination. Historical origin, ethnic attribution and intangible-heritage status remain unverified until an authoritative source supports them.
+
+Reasoning: A province-wide “must-eat” list flattened materially different food environments and caused Urumqi restaurant content to stand in for Xinjiang. Targeted Xiaohongshu details instead surfaced dairy breakfasts in Altay, varied naan and apricots in Kuqa, baking and preserves in Tacheng, upright fish roasting around Yuli, and lamb-bread dishes in the Hami area. The same posts also contained volatile shops, prices, taste rankings and unsupported origin claims that should not become retrieval truth.
+
+Lesson: Food coverage has the same quality-versus-coverage problem as attractions. Preserve the geographic unit and the observable food form, isolate commercial snapshots, and keep cultural history on a stronger evidence tier.
 
 ## 2026-07-16: Use Qdrant with ModelScope-Hosted Qwen3 Embeddings for the First RAG Index
 

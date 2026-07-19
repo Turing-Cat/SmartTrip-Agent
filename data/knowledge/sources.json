@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "retrieved_at": "2026-07-15",
-  "selection_rule": "Only visitor-facing destination guides covering attractions, itineraries, food, transport, culture, shopping or practical travel information. Policies, industry standards and tour-guide examination materials are excluded.",
+  "retrieved_at": "2026-07-16",
+  "selection_rule": "Visitor-facing destination knowledge may cover scenery, historical places, living culture, food, markets, crafts or practical information according to each place's distinctive strengths. It is not required to be an itinerary or to fill fixed category quotas. Policies, industry standards and tour-guide examination materials are excluded.",
   "assets": [
     {
       "id": "hangzhou-travel-guide-2023",
@@ -66,6 +66,40 @@
       "topics": ["澳门历史城区", "世界遗产", "历史建筑", "文化路线"],
       "extraction": "ocr_required_image_pdf",
       "rag_note": "图像型 PDF，进入 RAG 前需要 OCR，并人工复核地点名称与繁体中文。"
+    },
+    {
+      "id": "xinjiang-destination-character-2026-07",
+      "title": "新疆目的地特色知识库",
+      "publisher": "SmartTrip Agent（基于小红书游客观察与官方资料整理）",
+      "authority": "agent_reviewed_user_generated_synthesis_with_official_context",
+      "language": "zh-CN",
+      "published_at": "2026-07-16",
+      "local_path": "05-新疆目的地特色知识库.md",
+      "sha256": "3ce9c2bb21460817aedee40d1259f1966b1ddda090c8397d5ee6a0346b780c9e",
+      "reviewed_xhs_notes": 27,
+      "used_xhs_notes": 24,
+      "topics": ["新疆博物馆", "喀什古城与饮食", "帕米尔与塔什库尔干", "库车老城龟兹文化与饮食", "和田饮食", "新疆国际大巴扎", "乌鲁木齐饮食", "伊宁六星街", "喀纳斯禾木白哈巴与阿勒泰饮食", "唐布拉", "喀拉峻", "天山天池", "赛里木湖", "塔城饮食", "库尔勒与尉犁饮食", "吐鲁番", "哈密饮食"],
+      "extraction": "markdown_ready",
+      "review_status": "agent_reviewed",
+      "research_paths": ["../../.scratch/xhs-xinjiang-destination-research.md", "../../.scratch/xhs-xinjiang-coverage-gap.md", "../../.scratch/xhs-xinjiang-expansion-research.md", "../../.scratch/xhs-xinjiang-food-research.md"],
+      "rag_note": "按地域与地方特色组织，不是行程；地方美食按喀什、阿勒泰、库车、塔城、库尔勒与尉犁、哈密等地域补录，不用通用新疆菜或店铺榜代替。危险进入、墓地机位、错误史实、历史与非遗传闻、绝对口味和引流内容已隔离；开放、天气、店铺、价格、食材、过敏原、边境和交通需实时核验。"
+    },
+    {
+      "id": "tibet-destination-character-2026-07",
+      "title": "西藏目的地特色知识库",
+      "publisher": "SmartTrip Agent（基于小红书游客观察与官方资料整理）",
+      "authority": "agent_reviewed_user_generated_synthesis_with_official_context",
+      "language": "zh-CN",
+      "published_at": "2026-07-16",
+      "local_path": "06-西藏目的地特色知识库.md",
+      "sha256": "95bded7da374d720492b3fc3894b55e278c387ee6cd2017fc2ddb6dd418addb0",
+      "reviewed_xhs_notes": 26,
+      "used_xhs_notes": 18,
+      "topics": ["帕拉庄园", "藏戏", "拉萨饮食与城市生活", "雅鲁藏布大峡谷与南迦巴瓦", "巴松措湖区", "米堆冰川", "纳木错扎西岛", "G318林芝波密然乌", "林芝新措", "山南雍布拉康与桑耶寺", "日喀则城市生活", "萨迦寺与萨迦古城", "G219阿里西段", "冈仁波齐与玛旁雍措拉昂措"],
+      "extraction": "markdown_ready",
+      "review_status": "agent_reviewed",
+      "research_paths": ["../../.scratch/xhs-tibet-destination-research.md", "../../.scratch/xhs-tibet-coverage-gap.md", "../../.scratch/xhs-tibet-expansion-research.md"],
+      "rag_note": "按地域与地方特色组织，并把G318/G219拆成可独立理解的沿线节点而非路书；林芝已继续拆出大峡谷预期差、巴松措湖区和米堆冰川。AI 建筑图解、酒店推广、医疗说法、危险机位和旧路况已隔离。动态通行与经营信息需实时核验。"
     }
   ],
   "official_web_guides_not_cached": [

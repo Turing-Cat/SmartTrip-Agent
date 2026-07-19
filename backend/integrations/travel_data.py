@@ -436,7 +436,7 @@ def _urllib_json_get(url: str, params: dict[str, str]) -> dict[str, object]:
     query = urllib.parse.urlencode(params)
     request = urllib.request.Request(f"{url}?{query}", method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")

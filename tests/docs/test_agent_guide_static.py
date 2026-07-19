@@ -19,12 +19,16 @@ class StandaloneAgentGuideTests(unittest.TestCase):
         self.assertIn('src="./script.js"', html)
         self.assertNotRegex(html, r'https?://')
         self.assertEqual(len(re.findall(r'data-node-id="[^"]+"', html)), 9)
+        self.assertIn("5 分钟入门：先别看代码", html)
+        self.assertIn("data-beginner-step", html)
         self.assertIn("LangGraph 怎样处理一次请求？", html)
         self.assertIn("为什么这样设计？", html)
         self.assertIn("当前设计还缺什么？", html)
         self.assertIn("静态架构说明", html)
         self.assertIn("prefers-reduced-motion", css)
+        self.assertIn("beginner-section", css)
         self.assertIn("nodeContracts", javascript)
+        self.assertIn("beginnerSteps", javascript)
         self.assertIn("addEventListener", javascript)
 
     def test_guide_is_not_a_vite_application_route(self) -> None:
