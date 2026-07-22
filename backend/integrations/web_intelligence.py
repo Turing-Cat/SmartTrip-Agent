@@ -136,7 +136,7 @@ class TavilyWebTravelIntelligence:
             requirement.start_date,
             requirement.days,
             requirement.preferences,
-            requirement.preference_text,
+            requirement.original_preferences,
         )
         cached = self._cache.get(key)
         if cached is not None:
@@ -241,7 +241,7 @@ def _focused_queries(requirement: TravelRequirement) -> tuple[str, ...]:
     destination = requirement.destination
     year = requirement.start_date.year
     tags = "、".join(requirement.preferences) or "经典旅行"
-    preference_text = "、".join(requirement.preference_text or requirement.preferences)
+    preference_text = "、".join(requirement.original_preferences or requirement.preferences)
     end_date = requirement.start_date + timedelta(days=requirement.days - 1)
     return (
         f"{destination} {year} 官方文旅 最值得去的旅游景点 推荐 理由",

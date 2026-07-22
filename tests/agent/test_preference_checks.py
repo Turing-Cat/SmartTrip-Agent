@@ -121,7 +121,7 @@ class PreferenceCheckTests(unittest.TestCase):
         self.assertEqual(provider.interpret_calls, 1)
         self.assertEqual(result.requirement.preferences, ("自然风景",))
         self.assertEqual(
-            result.requirement.preference_text,
+            result.requirement.original_preferences,
             ("想要一些规则词库不容易识别的审美体验",),
         )
 

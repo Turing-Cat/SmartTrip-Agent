@@ -26,6 +26,7 @@ _SENSITIVE_KEYS = {
     "authorization",
     "preferences",
     "preferences_text",
+    "original_preferences",
     "tavily_api_key",
     "amap_key",
     "deepseek_api_key",

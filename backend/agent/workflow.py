@@ -436,7 +436,7 @@ def _normalize_requirement(
         ),
         pace=normalize_pace(requirement.pace),
         start_date=requirement.start_date,
-        preference_text=requirement.preference_text or requirement.preferences,
+        original_preferences=requirement.original_preferences or requirement.preferences,
         arrival_window=requirement.arrival_window,
         departure_window=requirement.departure_window,
     )

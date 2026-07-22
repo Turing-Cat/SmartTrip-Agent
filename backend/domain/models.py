@@ -28,7 +28,7 @@ class TravelRequirement:
     start_date: date
     arrival_window: TimeWindow | None = None
     departure_window: TimeWindow | None = None
-    preference_text: tuple[str, ...] = ()
+    original_preferences: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

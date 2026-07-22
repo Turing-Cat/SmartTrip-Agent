@@ -29,6 +29,7 @@ class ObservabilityTests(unittest.TestCase):
                     "test.event",
                     {
                         "preferences_text": "只属于用户的偏好原文",
+                        "original_preferences": ("不想公开的完整旅行意图",),
                         "Authorization": "Bearer secret",
                         "TAVILY_API_KEY": "tvly-secret",
                         "safe": "成都",
@@ -39,6 +40,7 @@ class ObservabilityTests(unittest.TestCase):
         self.assertIn("[REDACTED]", output)
         self.assertIn("成都", output)
         self.assertNotIn("只属于用户", output)
+        self.assertNotIn("不想公开", output)
         self.assertNotIn("tvly-secret", output)
         self.assertNotIn("Bearer secret", output)
 

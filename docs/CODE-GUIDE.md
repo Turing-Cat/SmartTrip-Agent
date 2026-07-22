@@ -4,7 +4,7 @@ Read the code in this order:
 
 1. `backend/domain/models.py`
 
-   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, Stay Segments, structured plans, checks, and workflow results. `TravelRequirement` keeps both normalized `preferences` tags and the original `preference_text`, because search needs the user's nuance while deterministic checks need stable labels. A `StructuredTravelPlan` now owns an ordered `stay_segments` list; the current workflow enforces exactly one segment, whose Travel Anchor, Lodging Base, and days replace the previous global plan fields.
+   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, Stay Segments, structured plans, checks, and workflow results. `TravelRequirement` keeps both normalized `preferences` tags and the tuple of `original_preferences`, because search needs every user-provided nuance while deterministic checks need stable labels. A `StructuredTravelPlan` now owns an ordered `stay_segments` list; the current workflow enforces exactly one segment, whose Travel Anchor, Lodging Base, and days replace the previous global plan fields.
 
 2. `backend/integrations/planning.py`
 

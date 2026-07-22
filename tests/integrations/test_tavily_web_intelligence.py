@@ -78,7 +78,7 @@ class TavilyWebTravelIntelligenceTests(unittest.TestCase):
             travelers=2,
             budget=5000,
             preferences=("美食",),
-            preference_text=("想吃苍蝇馆子，不要网红店",),
+            original_preferences=("想吃苍蝇馆子，不要网红店",),
             pace="轻松",
             start_date=date(2026, 8, 1),
         )
