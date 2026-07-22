@@ -127,8 +127,13 @@ class AmapTravelDataProvider:
         requirement: TravelRequirement,
         plan: StructuredTravelPlan,
     ) -> TravelDataBundle:
-        weather_coverage = self.collect_weather(requirement)
-        return self.collect_with_weather(requirement, plan, weather_coverage)
+        city_data = self._geocode_city(requirement.destination)
+        return self._collect_geographic_evidence(
+            requirement,
+            plan,
+            city=city_data["city"],
+            adcode=city_data["adcode"],
+        )
 
     def collect_weather(self, requirement: TravelRequirement) -> WeatherCoverage:
         city_data = self._geocode_city(requirement.destination)
@@ -143,10 +148,23 @@ class AmapTravelDataProvider:
         plan: StructuredTravelPlan,
         weather_coverage: WeatherCoverage,
     ) -> TravelDataBundle:
-        logger.info("agent.provider.amap.collection_started destination=%s", requirement.destination)
-        city = weather_coverage.city
-        adcode = weather_coverage.adcode
+        return self._collect_geographic_evidence(
+            requirement,
+            plan,
+            city=weather_coverage.city,
+            adcode=weather_coverage.adcode,
+            weather_coverage=weather_coverage,
+        )
 
+    def _collect_geographic_evidence(
+        self,
+        requirement: TravelRequirement,
+        plan: StructuredTravelPlan,
+        city: str,
+        adcode: str,
+        weather_coverage: WeatherCoverage | None = None,
+    ) -> TravelDataBundle:
+        logger.info("agent.provider.amap.collection_started destination=%s", requirement.destination)
         activity_pois = self._collect_activity_pois(plan, city)
         restaurant_pois = self._collect_restaurant_pois(plan, city)
         hotel_candidates = self._search_pois(
@@ -159,13 +177,13 @@ class AmapTravelDataProvider:
         bundle = TravelDataBundle(
             city=city,
             adcode=adcode,
-            weather=_snapshot_from_coverage(weather_coverage),
+            weather=_snapshot_from_coverage(weather_coverage) if weather_coverage else None,
             activity_pois=activity_pois,
             restaurant_pois=restaurant_pois,
             hotel_candidates=hotel_candidates,
             distance_estimates=self._estimate_distances(activity_pois),
-            weather_forecasts=weather_coverage.forecasts,
-            weather_forecast_report_time=weather_coverage.report_time,
+            weather_forecasts=weather_coverage.forecasts if weather_coverage else (),
+            weather_forecast_report_time=weather_coverage.report_time if weather_coverage else None,
             opening_hours_gap=(
                 "营业时间数据缺口: 高德 POI 搜索未稳定返回可用于硬性判断的营业时间，"
                 "当前仅作为 advisory 展示。"
@@ -384,12 +402,40 @@ class AmapTravelDataProvider:
 
 
 def _poi_from_dict(data: dict[object, object], kind: str) -> PoiReference:
+    business = data.get("business")
+    biz_ext = data.get("biz_ext")
+    details = business if isinstance(business, dict) else biz_ext if isinstance(biz_ext, dict) else {}
+    consumption = _optional_float(details.get("cost"))
+    rating = _optional_float(details.get("rating"))
+    evidence_note = None
+    if consumption is not None:
+        evidence_note = (
+            "高德 POI 消费字段，仅作为酒店价格参考，非实时房价或库存。"
+            if kind == "酒店"
+            else "高德 POI 人均消费参考，不代表菜单实时价格。"
+        )
     return PoiReference(
         name=_string_field(data, "name"),
         address=_string_field(data, "address"),
         location=_string_field(data, "location"),
         kind=_string_field(data, "type") or kind,
+        consumption=consumption,
+        rating=rating,
+        provider="amap",
+        evidence_note=evidence_note,
     )
+
+
+def _optional_float(value: object) -> float | None:
+    if isinstance(value, (int, float)):
+        return float(value) if value > 0 else None
+    if isinstance(value, str):
+        try:
+            parsed = float(value)
+        except ValueError:
+            return None
+        return parsed if parsed > 0 else None
+    return None
 
 
 def _string_field(data: dict[object, object], key: str) -> str:

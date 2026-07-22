@@ -316,10 +316,10 @@ def _forecast_risk(forecast: WeatherForecast) -> Literal["blocking", "advisory",
 
 def _weather_coverage_message(forecasts: tuple[WeatherForecast, ...]) -> str:
     if not forecasts:
-        return "高德天气未返回可匹配行程日期的逐日预报"
+        return "Tavily 天气来源未提供可匹配行程日期的逐日证据"
     dates = "、".join(forecast.forecast_date.isoformat() for forecast in forecasts)
     report_time = forecasts[0].report_time if forecasts else "未知"
-    return f"高德天气已覆盖 {dates}，发布时间 {report_time}"
+    return f"Tavily 天气证据已覆盖 {dates}，来源时间 {report_time}"
 
 
 def _is_outdoor_activity(activity: Activity) -> bool:
@@ -333,7 +333,7 @@ def _is_outdoor_activity(activity: Activity) -> bool:
 
 def _weather_message(weather: WeatherSnapshot) -> str:
     return (
-        "高德天气: "
+        "天气证据: "
         f"{weather.city}{weather.weather}，"
         f"{weather.temperature}℃，"
         f"发布时间 {weather.report_time}"

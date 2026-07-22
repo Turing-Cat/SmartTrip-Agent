@@ -53,8 +53,11 @@ class PlanningApiTest(TestCase):
         self.assertEqual(response.plan.stay_segments[0].travel_anchor, "成都")
         self.assertEqual(response.plan.stay_segments[0].lodging_base, "春熙路/太古里或宽窄巷子周边")
         self.assertEqual(response.plan.day_count, 4)
-        self.assertEqual(response.plan.cost_estimate.total_low, 5200)
-        self.assertEqual(response.plan.cost_estimate.total_high, 5900)
+        self.assertEqual(response.plan.cost_estimate.total_low, 2220)
+        self.assertEqual(response.plan.cost_estimate.total_high, 5620)
+        self.assertIn("3 晚 × 1 间", response.plan.cost_estimate.categories[0].calculation_basis)
+        self.assertEqual(response.plan.cost_estimate.categories[0].confidence, "fallback")
+        self.assertIsNotNone(response.travel_intelligence)
         self.assertEqual(response.checks[0].name, "预算")
         self.assertFalse(response.risky_candidate)
         self.assertGreater(len(response.map_presentation.places), 1)
@@ -129,6 +132,7 @@ class PlanningApiTest(TestCase):
             PlanningRunOptions(
                 planning_provider="deepseek",
                 travel_data_provider="amap",
+                web_intelligence_provider="tavily",
             ),
         )
 

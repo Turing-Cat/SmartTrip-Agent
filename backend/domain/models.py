@@ -57,6 +57,9 @@ class CostRange:
     category: str
     low: int
     high: int
+    calculation_basis: str = ""
+    evidence_source: str = "unspecified"
+    confidence: Literal["evidence_backed", "estimated", "fallback"] = "estimated"
 
 
 @dataclass(frozen=True)
@@ -110,6 +113,7 @@ class WeatherForecast:
     day_temperature: str
     night_temperature: str
     report_time: str
+    sources: tuple["SourceProvenance", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,11 +126,56 @@ class WeatherCoverage:
 
 
 @dataclass(frozen=True)
+class SourceProvenance:
+    title: str
+    url: str
+    excerpt: str
+    retrieved_at: str
+    relevance_score: float | None = None
+    published_at: str | None = None
+    source_type: Literal["official", "institution", "editorial", "other"] = "other"
+
+
+@dataclass(frozen=True)
+class DestinationRecommendation:
+    name: str
+    reason: str
+    sources: tuple[SourceProvenance, ...]
+    access_notice: str | None = None
+
+
+@dataclass(frozen=True)
+class WeatherEvidenceGap:
+    forecast_date: date
+    reason: str
+
+
+@dataclass(frozen=True)
+class WebTravelIntelligenceResult:
+    recommendations: tuple[DestinationRecommendation, ...]
+    weather_coverage: WeatherCoverage
+    weather_gaps: tuple[WeatherEvidenceGap, ...]
+    query_count: int
+    elapsed_ms: int
+
+
+@dataclass(frozen=True)
+class PlanningContext:
+    destination_research: tuple[DestinationRecommendation, ...]
+    weather_coverage: WeatherCoverage
+    weather_gaps: tuple[WeatherEvidenceGap, ...]
+
+
+@dataclass(frozen=True)
 class PoiReference:
     name: str
     address: str
     location: str
     kind: str
+    consumption: float | None = None
+    rating: float | None = None
+    provider: str = "amap"
+    evidence_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -210,3 +259,4 @@ class WorkflowResult:
     revision_attempts: int = 0
     risky_candidate: bool = False
     manual_adjustment_suggestions: tuple[str, ...] = ()
+    web_intelligence: WebTravelIntelligenceResult | None = None

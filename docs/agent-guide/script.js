@@ -5,50 +5,56 @@ const nodeContracts = {
     reads: 'requirement · provider', writes: 'requirement（规范化后）',
     why: '后面的模型和规则必须使用同一套词汇，否则“轻松”“悠闲”等近义表达会产生不同结果。',
   },
-  weather: {
-    number: '02', title: '提前收集天气', code: 'collect_weather',
-    summary: '按旅行日期取得天气覆盖；当前适配器不支持时明确记为空。',
-    reads: 'requirement · travel_data_provider', writes: 'weather_coverage?',
-    why: '先把日期对应的天气交给规划模型，能减少生成后才发现户外活动撞上恶劣天气的返工。',
+  'web-intelligence': {
+    number: '02', title: '收集网页旅行情报', code: 'collect_web_intelligence',
+    summary: 'Tavily 收集带来源的目的地推荐、精确日期天气与证据缺口。',
+    reads: 'requirement · web_intelligence_provider', writes: 'web_intelligence · planning_context · weather_coverage',
+    why: '生成前先给模型可归因的候选知识；无日期、冲突或缺失的天气只能成为提示，不能成为通过。',
   },
   generate: {
     number: '03', title: '生成候选计划', code: 'generate_plan',
     summary: '规划 Provider 生成结构化日程；真实模式使用 DeepSeek，Demo 模式使用固定适配器。',
-    reads: 'requirement · provider · weather_coverage?', writes: 'plan · check_plan · revision_attempts = 0',
+    reads: 'requirement · provider · planning_context', writes: 'plan · check_plan · revision_attempts = 0',
     why: '结构化计划才能被代码逐项检查；展示版和核验版分开，首尾日排版不会改变检查证据。',
   },
+  'travel-data': {
+    number: '04', title: '收集高德事实', code: 'collect_travel_data',
+    summary: '高德核实地点并收集酒店、餐厅、消费参考、坐标与距离证据。',
+    reads: 'requirement · check_plan · travel_data_provider · planning_context', writes: 'travel_data?',
+    why: '模型擅长组织方案，不应凭空证明地点存在、当天开放或距离合理。事实交给外部数据源。',
+  },
+  costs: {
+    number: '05', title: '计算费用范围', code: 'estimate_costs',
+    summary: '代码根据人数、房间、晚数、餐数和可用消费证据计算五类费用。',
+    reads: 'requirement · check_plan · travel_data?', writes: 'plan.cost_estimate · check_plan.cost_estimate',
+    why: '生成计划的模型不能用自己写的费用证明预算通过；公式、回退和总额必须可重复验证。',
+  },
   'core-checks': {
-    number: '04', title: '执行核心检查', code: 'run_budget_checks',
-    summary: '用确定性规则检查预算、节奏、偏好覆盖和首尾日时间。',
+    number: '06', title: '执行核心检查', code: 'run_budget_checks',
+    summary: '用确定性规则检查计算后的预算、节奏、偏好覆盖和首尾日时间。',
     reads: 'requirement · check_plan', writes: 'checks（核心检查）',
     why: '不能让生成计划的模型自己宣布“我通过了”。可计算约束由代码独立裁判，结论更稳定。',
   },
-  'travel-data': {
-    number: '05', title: '收集旅行事实', code: 'collect_travel_data',
-    summary: '旅行数据 Provider 补充外部事实；真实模式使用高德，Demo 或无 Provider 时能力不同。',
-    reads: 'requirement · check_plan · travel_data_provider · weather_coverage?', writes: 'travel_data?',
-    why: '模型擅长组织方案，不应凭空证明地点存在、当天开放或距离合理。事实交给外部数据源。',
-  },
   'data-checks': {
-    number: '06', title: '核验外部事实', code: 'run_travel_data_checks',
-    summary: '重新执行核心检查；有旅行数据时，再追加逐日天气和营业状态核验。',
-    reads: 'requirement · check_plan · travel_data?', writes: 'checks（覆盖核心检查；有数据时追加事实检查）',
+    number: '07', title: '核验外部事实', code: 'run_travel_data_checks',
+    summary: '在核心检查后追加逐日 Tavily 天气与营业状态核验。',
+    reads: 'checks · check_plan · travel_data?', writes: 'checks（追加事实检查）',
     why: '外部数据可能只覆盖部分日期或地点；缺失时给 advisory，而不是把“不知道”写成“已通过”。',
   },
   routes: {
-    number: '07', title: '复核关键路线', code: 'review_routes',
+    number: '08', title: '复核关键路线', code: 'review_routes',
     summary: '有 Route Tool 时复核关键行程段；只有产生路线结论时才追加，没有工具则跳过。',
     reads: 'route_tool · check_plan · requirement · checks', writes: 'checks?（有路线结论时追加）',
     why: '查询每两个活动既浪费配额又容易匹配错同名地点；聚焦关键长途段，保留事实与判断的边界。',
   },
   revise: {
-    number: '08', title: '修订候选计划', code: 'revise_plan',
-    summary: '把未通过项交给规划 Provider 修订，然后回到核心检查。',
-    reads: 'checks · requirement · check_plan · provider · weather_coverage? · revision_attempts', writes: 'plan · check_plan · revision_attempts + 1',
-    why: '修订必须重新走检查，不能直接把失败标记改成成功；三次上限避免模型陷入无限循环。',
+    number: '09', title: '修订候选计划', code: 'revise_plan',
+    summary: '把未通过项交给规划 Provider 修订，然后重新收集高德事实并计算费用。',
+    reads: 'checks · requirement · check_plan · provider · planning_context · revision_attempts', writes: 'plan · check_plan · revision_attempts + 1',
+    why: '住宿区域或活动改变后，旧地点和价格证据会过期；三次上限避免模型陷入无限循环。',
   },
   finalize: {
-    number: '09', title: '汇总结果', code: 'finalize',
+    number: '10', title: '汇总结果', code: 'finalize',
     summary: '没有阻塞失败则成功；仍有失败则返回风险候选计划和人工调整建议。',
     reads: 'requirement · checks · plan · travel_data? · revision_attempts', writes: 'result: WorkflowResult',
     why: '“规划结果不满足约束”和“服务崩溃”是两件事。前者仍是一份有解释、可供修改的业务结果。',
@@ -68,7 +74,7 @@ const beginnerSteps = {
         <li><strong>做检查</strong><span>预算、天气、距离等</span></li>
         <li><strong>出结果</strong><span>正式行程，或风险候选</span></li>
       </ol>
-      <p class="beginner-tip">后面的 9 个节点，只是把这 4 步拆细了，不是另一套逻辑。</p>
+      <p class="beginner-tip">后面的 10 个节点，只是把这 4 步拆细了，不是另一套逻辑。</p>
     `,
   },
   roles: {
@@ -103,13 +109,13 @@ const beginnerSteps = {
         <article><span>03</span><strong>检查结果</strong><p>通过 / 建议注意 / 失败</p></article>
         <article><span>04</span><strong>最终答案</strong><p>正式行程，或风险候选</p></article>
       </div>
-      <p class="beginner-tip">天气、高德地点、路线工具，都是帮质检员“取证”的材料，不是第二套产品。</p>
+      <p class="beginner-tip">Tavily 来源、高德地点与消费参考、路线工具，都是帮质检员“取证”的材料，不是第二套产品。</p>
     `,
   },
   example: {
     kicker: 'STEP 04 · 例子',
     heading: '成都 4 天会怎样走',
-    nextLabel: '看完整 9 节点流程 →',
+    nextLabel: '看完整 10 节点流程 →',
     html: `
       <ol class="beginner-example">
         <li><strong>你说</strong><span>成都 4 天，2 人，预算 4000，想吃小吃、看历史文化。</span></li>

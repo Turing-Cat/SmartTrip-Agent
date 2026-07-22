@@ -75,6 +75,11 @@ def main() -> None:
         help="External travel data provider to use.",
     )
     parser.add_argument(
+        "--web-intelligence",
+        choices=("demo", "tavily"),
+        help="Web destination and weather research provider; defaults to Tavily with DeepSeek.",
+    )
+    parser.add_argument(
         "--export",
         type=Path,
         help="Write the final travel plan and check summary to a Markdown file.",
@@ -111,6 +116,10 @@ def main() -> None:
             PlanningRunOptions(
                 planning_provider=args.provider,
                 travel_data_provider=args.travel_data,
+                web_intelligence_provider=(
+                    args.web_intelligence
+                    or ("tavily" if args.provider == "deepseek" else "demo")
+                ),
             ),
         )
     except PlanningRunConfigurationError as exc:

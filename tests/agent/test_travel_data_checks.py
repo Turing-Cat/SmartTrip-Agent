@@ -71,7 +71,7 @@ class RevisingProvider:
         self.revised_plan = revised_plan
         self.revision_calls = 0
 
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(self, requirement: TravelRequirement, context=None) -> StructuredTravelPlan:
         return self.first_plan
 
     def revise_plan(
@@ -80,6 +80,7 @@ class RevisingProvider:
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
+        context=None,
     ) -> StructuredTravelPlan:
         self.revision_calls += 1
         return self.revised_plan

@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from datetime import date
 
 from backend.agent.demo import chengdu_demo_requirement
@@ -50,7 +51,7 @@ class FixedPlanProvider:
         self.plan = plan
         self.revision_calls = 0
 
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(self, requirement: TravelRequirement, context=None) -> StructuredTravelPlan:
         return self.plan
 
     def revise_plan(
@@ -59,6 +60,7 @@ class FixedPlanProvider:
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
+        context=None,
     ) -> StructuredTravelPlan:
         self.revision_calls += 1
         return self.plan
@@ -74,7 +76,7 @@ class RevisingPlanProvider:
         self.revised_plan = revised_plan
         self.revision_calls = 0
 
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(self, requirement: TravelRequirement, context=None) -> StructuredTravelPlan:
         return self.first_plan
 
     def revise_plan(
@@ -83,6 +85,7 @@ class RevisingPlanProvider:
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
+        context=None,
     ) -> StructuredTravelPlan:
         self.revision_calls += 1
         return self.revised_plan
@@ -93,21 +96,21 @@ class BudgetWorkflowTests(unittest.TestCase):
         result = run_planning_workflow(chengdu_demo_requirement())
 
         self.assertIsNotNone(result.plan.cost_estimate)
-        self.assertEqual(result.plan.cost_estimate.total_low, 5200)
-        self.assertEqual(result.plan.cost_estimate.total_high, 5900)
+        self.assertEqual(result.plan.cost_estimate.total_low, 2220)
+        self.assertEqual(result.plan.cost_estimate.total_high, 5620)
         budget_check = next(
             check for check in result.check_summary if check.name == "预算"
         )
         self.assertEqual(budget_check.status, "passed")
         self.assertIn("预算 6000 元", budget_check.message)
-        self.assertIn("估算总额 5200-5900 元", budget_check.message)
+        self.assertIn("估算总额 2220-5620 元", budget_check.message)
         self.assertIn("住宿", budget_check.message)
 
         output = render_cli_output(result)
         self.assertIn("费用估算", output)
-        self.assertIn("住宿: 2200-2500 元", output)
+        self.assertIn("住宿: 900-1500 元", output)
 
-    def test_over_budget_plan_triggers_revision_until_budget_passes(self):
+    def test_model_authored_cost_is_replaced_before_budget_check(self):
         over_budget = _one_day_plan(
             CostEstimate(
                 categories=(
@@ -131,14 +134,14 @@ class BudgetWorkflowTests(unittest.TestCase):
             provider=provider,
         )
 
-        self.assertEqual(provider.revision_calls, 1)
+        self.assertEqual(provider.revision_calls, 0)
         self.assertEqual(result.status, "success")
-        self.assertEqual(result.revision_attempts, 1)
+        self.assertEqual(result.revision_attempts, 0)
         budget_check = next(
             check for check in result.check_summary if check.name == "预算"
         )
         self.assertEqual(budget_check.status, "passed")
-        self.assertIn("估算总额 3500-4200 元", budget_check.message)
+        self.assertIn("估算总额 2220-5620 元", budget_check.message)
 
     def test_budget_revision_stops_after_three_attempts(self):
         over_budget = _one_day_plan(
@@ -152,7 +155,7 @@ class BudgetWorkflowTests(unittest.TestCase):
         provider = FixedPlanProvider(over_budget)
 
         result = run_planning_workflow(
-            chengdu_demo_requirement(),
+            replace(chengdu_demo_requirement(), budget=1000),
             provider=provider,
         )
 
@@ -193,7 +196,7 @@ class BudgetWorkflowTests(unittest.TestCase):
         )
         self.assertIn("缺少有效预算", budget_check.message)
 
-    def test_missing_cost_estimate_fails_after_revision_limit(self):
+    def test_missing_model_cost_is_filled_by_cost_estimation(self):
         provider = FixedPlanProvider(_one_day_plan(cost_estimate=None))
 
         result = run_planning_workflow(
@@ -201,12 +204,12 @@ class BudgetWorkflowTests(unittest.TestCase):
             provider=provider,
         )
 
-        self.assertEqual(provider.revision_calls, 3)
-        self.assertEqual(result.status, "planning_failure")
+        self.assertEqual(provider.revision_calls, 0)
+        self.assertEqual(result.status, "success")
         budget_check = next(
             check for check in result.check_summary if check.name == "预算"
         )
-        self.assertIn("缺少可检查的费用分类范围", budget_check.message)
+        self.assertIn("估算总额 2220-5620 元", budget_check.message)
 
     def test_budget_range_crossing_budget_is_advisory_without_revision(self):
         provider = FixedPlanProvider(
@@ -221,7 +224,7 @@ class BudgetWorkflowTests(unittest.TestCase):
         )
 
         result = run_planning_workflow(
-            chengdu_demo_requirement(),
+            replace(chengdu_demo_requirement(), budget=3000),
             provider=provider,
         )
 

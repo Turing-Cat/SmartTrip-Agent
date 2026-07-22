@@ -1,6 +1,6 @@
 # SmartTrip Agent
 
-SmartTrip Agent 是一个面向中国城市旅行的智能规划应用。它使用 LangGraph 编排规划、校验和修订流程，通过 DeepSeek 生成结构化行程，并用高德 Web Service 补充地点、天气和路线事实。
+SmartTrip Agent 是一个面向中国城市旅行的智能规划应用。它使用 LangGraph 编排规划、校验和修订流程，通过 Tavily 收集带来源的目的地与天气证据、DeepSeek 生成结构化行程，并用高德 Web Service 核实地点、消费参考、坐标和路线事实。
 
 项目采用统一后端结构：
 
@@ -20,7 +20,7 @@ SmartTrip Agent 是一个面向中国城市旅行的智能规划应用。它使�
 ```bash
 cp .env.example .env
 cp .env.qdrant.example .env.qdrant
-# 在 .env 中填写 DEEPSEEK_API_KEY 和 AMAP_KEY
+# 在 .env 中填写 TAVILY_API_KEY、DEEPSEEK_API_KEY 和 AMAP_KEY
 ./scripts/docker-build-run.sh
 ```
 

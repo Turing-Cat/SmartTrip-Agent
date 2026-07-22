@@ -21,7 +21,7 @@ from backend.integrations.travel_data import (
 
 
 class AmapTravelDataTests(unittest.TestCase):
-    def test_amap_provider_fetches_weather_pois_hotels_and_distances(self):
+    def test_amap_provider_fetches_geographic_and_pricing_evidence_without_weather(self):
         calls: list[tuple[str, dict[str, str]]] = []
 
         def fake_http_get(url: str, params: dict[str, str]):
@@ -37,23 +37,6 @@ class AmapTravelDataTests(unittest.TestCase):
                         }
                     ],
                 }
-            if url.endswith("/v3/weather/weatherInfo"):
-                return {
-                    "status": "1",
-                    "forecasts": [
-                        {
-                            "city": "成都市",
-                            "adcode": "510100",
-                            "reporttime": "2026-07-08 10:00:00",
-                            "casts": [
-                                {
-                                    "dayweather": "多云",
-                                    "daytemp": "28",
-                                }
-                            ],
-                        }
-                    ],
-                }
             if url.endswith("/v3/place/text"):
                 keyword = params["keywords"]
                 return {
@@ -64,6 +47,7 @@ class AmapTravelDataTests(unittest.TestCase):
                             "address": f"{keyword}地址",
                             "location": "104.080000,30.660000",
                             "type": "风景名胜",
+                            "biz_ext": {"cost": "88.5", "rating": "4.7"},
                         }
                     ],
                 }
@@ -92,16 +76,19 @@ class AmapTravelDataTests(unittest.TestCase):
 
         self.assertEqual(data.city, "成都市")
         self.assertEqual(data.adcode, "510100")
-        self.assertEqual(data.weather.weather, "多云")
+        self.assertIsNone(data.weather)
         self.assertTrue(data.activity_pois)
         self.assertTrue(data.restaurant_pois)
         self.assertTrue(data.hotel_candidates)
+        self.assertEqual(data.hotel_candidates[0].consumption, 88.5)
+        self.assertEqual(data.hotel_candidates[0].rating, 4.7)
+        self.assertIn("非实时房价", data.hotel_candidates[0].evidence_note)
         self.assertTrue(data.distance_estimates)
         self.assertIn("营业时间", data.opening_hours_gap)
 
         requested_urls = [url for url, _params in calls]
         self.assertIn("https://restapi.amap.com/v3/geocode/geo", requested_urls)
-        self.assertIn("https://restapi.amap.com/v3/weather/weatherInfo", requested_urls)
+        self.assertNotIn("https://restapi.amap.com/v3/weather/weatherInfo", requested_urls)
         self.assertIn("https://restapi.amap.com/v3/place/text", requested_urls)
         self.assertIn("https://restapi.amap.com/v3/distance", requested_urls)
         for _url, params in calls:

@@ -350,7 +350,7 @@ button { font: inherit; }
 .legend-check { background: var(--cyan); }
 .legend-loop { background: var(--amber); }
 .graph-scroll-hint { display: none; margin: -8px 0 16px; color: var(--primary); font-size: 10px; font-weight: 800; }
-.graph-mainline { display: grid; min-width: 930px; grid-template-columns: repeat(8, minmax(90px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.graph-mainline { display: grid; min-width: 1060px; grid-template-columns: repeat(9, minmax(90px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .graph-mainline li { position: relative; }
 .graph-node { width: 100%; height: 160px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.94); color: var(--ink); text-align: left; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
 .graph-node:hover { border-color: var(--primary-light); transform: translateY(-2px); }
@@ -370,9 +370,9 @@ button { font: inherit; }
 .revision-trigger { align-self: start; padding-top: 5px; color: var(--amber); font-size: 10px; text-align: center; }
 .revision-trigger strong, .revision-trigger span { display: block; }
 .revision-trigger span { margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 8px; }
-.revision-trigger-budget { grid-column: 4; }
-.revision-trigger-facts { grid-column: 7; }
-.revision-node { grid-column: 5 / span 2; grid-row: 1; display: grid; min-height: 96px; grid-template-columns: auto 1fr; gap: 8px 16px; padding: 16px; border: 1px solid #e9b876; border-radius: 12px; background: var(--amber-soft); color: #713800; text-align: left; }
+.revision-trigger-budget { grid-column: 6; }
+.revision-trigger-facts { grid-column: 8; }
+.revision-node { grid-column: 6 / span 2; grid-row: 1; display: grid; min-height: 96px; grid-template-columns: auto 1fr; gap: 8px 16px; padding: 16px; border: 1px solid #e9b876; border-radius: 12px; background: var(--amber-soft); color: #713800; text-align: left; }
 .revision-node.is-selected { box-shadow: var(--elevation-2); }
 .revision-node > span { grid-row: 1 / span 2; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 900; }
 .revision-node code { color: #92551b; font-size: 9px; }

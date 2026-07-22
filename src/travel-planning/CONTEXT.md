@@ -162,8 +162,16 @@ Movement that is itself a primary travel experience, such as scenic cycling, hik
 _Avoid_: Transfer Leg, incidental commute
 
 **Cost Estimate**:
-A rough budget check for a travel plan, expressed as totals or ranges when exact prices are not knowable. It is not a guaranteed quote or an itemized invoice.
+A code-computed set of Budget Ranges derived from traveler assumptions, trip shape, Pricing Evidence, and explicit fallbacks. It is not a guaranteed quote or an itemized invoice.
 _Avoid_: Exact quote, itemized cost, live price
+
+**Cost Calculation Basis**:
+The traveler-safe explanation of the quantities, policy, and evidence used to calculate one Budget Category, such as nights, rooms, occupancy, travelers, meals, and reference consumption.
+_Avoid_: Hidden formula, model rationale, raw provider payload
+
+**Pricing Evidence**:
+Optional Provider data such as hotel reference consumption or restaurant per-person consumption used to improve a Cost Estimate. Hotel Pricing Evidence is never a date-specific room quote, inventory result, or booking offer.
+_Avoid_: Live hotel price, guaranteed menu price, commerce offer
 
 **Budget Category**:
 A coarse spending group used to make a cost estimate explainable, such as lodging, meals, tickets and activities, local transport buffer, and miscellaneous buffer.
@@ -177,6 +185,18 @@ _Avoid_: Fixed price, exact cost
 Real data fetched from outside the agent to check or improve a travel plan, such as weather, attraction details, opening hours, location, or distance information.
 _Avoid_: Mock data, static sample data
 
+**Web Travel Intelligence**:
+Source-linked destination and dated weather research collected before plan generation. It supplies candidate knowledge and Forecast Coverage but never trusted coordinates or route facts.
+_Avoid_: Raw Tavily response, geographic authority, model memory
+
+**Destination Research**:
+A set of attributable candidate places, reasons, and access notices shaped by the Travel Anchor and preferences. A candidate becomes geographically trusted only after Provider-backed Place Resolution.
+_Avoid_: Final itinerary, verified POI, unsourced recommendation
+
+**Source Provenance**:
+The title, URL, excerpt, retrieval time, source class, and optional publication date that let a traveler understand where one research claim or forecast came from.
+_Avoid_: Raw search response, generated answer, hidden citation
+
 **Weather Check**:
 A constraint check that uses date-matched forecast data to decide whether activities should be kept, moved, or replaced. Dates outside Forecast Coverage cannot receive a passed weather result.
 _Avoid_: Weather display, current weather used for a future trip
@@ -186,8 +206,12 @@ Date-aware guidance used while generating activities that commonly fit the desti
 _Avoid_: Weather forecast, deterministic weather result
 
 **Forecast Coverage**:
-The subset of the Travel Date Range for which the active travel-data provider actually returns date-matched forecasts. Dates outside it carry an advisory data gap until the traveler reruns planning closer to departure.
+The subset of the Travel Date Range for which Web Travel Intelligence contains exact-date, location-matched, non-conflicting weather evidence. Dates outside it carry a Weather Evidence Gap until the traveler reruns planning closer to departure.
 _Avoid_: Assumed forecast horizon, entire planning horizon
+
+**Weather Evidence Gap**:
+A Travel Date with missing, undated, stale, ambiguous, unparseable, or equally credible conflicting weather sources. It remains advisory and can never produce a passed Weather Check.
+_Avoid_: Provider outage, inferred forecast, passed weather
 
 **Opening-Hours Check**:
 A constraint check that verifies whether a planned attraction, restaurant, or activity is likely to be open at the planned time. If opening-hours data is unavailable, the result is advisory rather than blocking.

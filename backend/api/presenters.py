@@ -7,6 +7,7 @@ from backend.api.schemas import (
     CheckResponse,
     CostEstimateResponse,
     CostRangeResponse,
+    DestinationRecommendationResponse,
     MapPlaceResponse,
     MapPresentationResponse,
     PlanResponse,
@@ -14,7 +15,11 @@ from backend.api.schemas import (
     RequirementResponse,
     StaySegmentResponse,
     TimeBlockResponse,
+    SourceProvenanceResponse,
+    TravelIntelligenceResponse,
     TravelDayResponse,
+    WeatherEvidenceGapResponse,
+    WeatherForecastResponse,
 )
 from backend.domain.activity_filters import is_map_overview_activity
 from backend.domain.models import Activity, MapPlace, PlaceMotif, WorkflowResult
@@ -53,6 +58,9 @@ def planning_response_from_result(
                             category=category.category,
                             low=category.low,
                             high=category.high,
+                            calculation_basis=category.calculation_basis,
+                            evidence_source=category.evidence_source,
+                            confidence=category.confidence,
                         )
                         for category in estimate.categories
                     ],
@@ -99,7 +107,57 @@ def planning_response_from_result(
         risky_candidate=result.risky_candidate,
         manual_adjustment_suggestions=list(result.manual_adjustment_suggestions),
         map_presentation=_map_presentation_from_result(result),
+        travel_intelligence=_travel_intelligence_from_result(result),
         markdown=render_markdown(result),
+    )
+
+
+def _travel_intelligence_from_result(
+    result: WorkflowResult,
+) -> TravelIntelligenceResponse | None:
+    intelligence = result.web_intelligence
+    if intelligence is None:
+        return None
+    return TravelIntelligenceResponse(
+        recommendations=[
+            DestinationRecommendationResponse(
+                name=item.name,
+                reason=item.reason,
+                access_notice=item.access_notice,
+                sources=[_source_response(source) for source in item.sources],
+            )
+            for item in intelligence.recommendations
+        ],
+        weather_forecasts=[
+            WeatherForecastResponse(
+                forecast_date=forecast.forecast_date,
+                day_weather=forecast.day_weather,
+                night_weather=forecast.night_weather,
+                day_temperature=forecast.day_temperature,
+                night_temperature=forecast.night_temperature,
+                report_time=forecast.report_time,
+                sources=[_source_response(source) for source in forecast.sources],
+            )
+            for forecast in intelligence.weather_coverage.forecasts
+        ],
+        weather_gaps=[
+            WeatherEvidenceGapResponse(
+                forecast_date=gap.forecast_date,
+                reason=gap.reason,
+            )
+            for gap in intelligence.weather_gaps
+        ],
+    )
+
+
+def _source_response(source) -> SourceProvenanceResponse:
+    return SourceProvenanceResponse(
+        title=source.title,
+        url=source.url,
+        excerpt=source.excerpt,
+        retrieved_at=source.retrieved_at,
+        published_at=source.published_at,
+        source_type=source.source_type,
     )
 
 

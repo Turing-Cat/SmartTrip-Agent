@@ -23,9 +23,10 @@ cp .env.example .env
 SMARTTRIP_MODE=real
 DEEPSEEK_API_KEY=你的_DeepSeek_密钥
 AMAP_KEY=你的_高德_Web_Service_密钥
+TAVILY_API_KEY=你的_Tavily_密钥
 ```
 
-`AMAP_KEY` 只在后端调用高德 Web Service，用于地点、天气和路线事实。前端空间图不加载高德 JavaScript SDK，也不需要浏览器 Key 或 JS 安全密钥；不要把 `AMAP_KEY` 放进 `web/.env.local` 或任何前端构建变量。
+`TAVILY_API_KEY` 只在后端用于目的地研究和日期天气搜索；`AMAP_KEY` 只在后端用于地点、酒店/餐厅参考、坐标和路线事实。前端空间图不加载高德 JavaScript SDK，也不接收任何 Provider 密钥；不要把这些密钥放进 `web/.env.local` 或前端构建变量。
 
 ## 2. 本地启动 Web 工作台
 
@@ -59,7 +60,7 @@ SMARTTRIP_MODE=demo uv run uvicorn backend.api.app:create_app --factory
 用真实 DeepSeek 和高德服务交互收集需求并生成计划：
 
 ```bash
-uv run python -m backend.cli --demo none --provider deepseek --travel-data amap
+uv run python -m backend.cli --demo none --provider deepseek --travel-data amap --web-intelligence tavily
 ```
 
 运行内置离线场景，不需要密钥：
@@ -72,7 +73,7 @@ uv run python -m backend.cli --demo difficult
 
 ## 4. 使用 Docker Compose 启动完整应用
 
-日常本地使用可以在项目根目录执行一键脚本。它会校验 `.env` 中的 DeepSeek 与高德密钥、`.env.qdrant` 中的 Qdrant 服务端与客户端密钥，然后构建并启动前端、后端和 Qdrant：
+日常本地使用可以在项目根目录执行一键脚本。它会校验 `.env` 中的 Tavily、DeepSeek 与高德密钥、`.env.qdrant` 中的 Qdrant 服务端与客户端密钥，然后构建并启动前端、后端和 Qdrant：
 
 ```bash
 ./scripts/docker-build-run.sh
@@ -153,7 +154,7 @@ uv run python -m backend.cli.route_smoke --origin 宽窄巷子 --destination 人
 
 ## 6. 看日志与排查慢请求
 
-默认 `INFO` 日志会记录 API 生命周期、Agent 每个阶段耗时、DeepSeek 响应耗时和每次高德请求耗时：
+默认 `INFO` 日志会记录 API 生命周期、Agent 每个阶段耗时、Tavily 查询数量/覆盖摘要、DeepSeek 响应耗时和每次高德请求耗时，但不记录密钥、完整偏好或原始 Provider 响应：
 
 ```bash
 SMARTTRIP_LOG_LEVEL=INFO uv run uvicorn backend.api.app:create_app --factory
@@ -176,7 +177,7 @@ SMARTTRIP_LOG_LEVEL=DEBUG uv run uvicorn backend.api.app:create_app --factory
 ## 7. 常见情况
 
 - `Address already in use`：已有服务占用 8000 或 5173，先停止旧进程，或为 Uvicorn/Vite 指定其他端口。
-- `configuration_error`：检查 `.env` 是否有 `DEEPSEEK_API_KEY` 和 `AMAP_KEY`，并确认 `SMARTTRIP_MODE=real`。
+- `configuration_error`：检查 `.env` 是否有 `TAVILY_API_KEY`、`DEEPSEEK_API_KEY` 和 `AMAP_KEY`，并确认 `SMARTTRIP_MODE=real`。
 - 高德返回配额或限流错误：稍后重试；必要时在 `.env` 增大 `AMAP_REQUEST_INTERVAL_SECONDS`。
 - Web 页面无法请求 API：确认后端正在 `127.0.0.1:8000` 运行；如果后端使用其他地址，在启动 Vite 前设置 `SMARTTRIP_API_PROXY`。
 - Docker 首次构建会下载基础镜像与 Python 依赖；后续构建复用本地镜像和 BuildKit 的 uv 缓存。一键脚本会自动重试最多 3 次短暂的镜像仓库或依赖下载失败；连续失败时检查 Docker 网络或代理。依赖层不会尝试安装尚未复制的本地项目。

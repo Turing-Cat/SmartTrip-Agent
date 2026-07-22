@@ -14,7 +14,33 @@ def log_json(logger: logging.Logger, event: str, payload: Mapping[str, object]) 
     """Emit an opt-in, server-side JSON snapshot for local debugging."""
     if os.environ.get("SMARTTRIP_LOG_PAYLOADS") != "1":
         return
-    logger.info("%s %s", event, json.dumps(payload, ensure_ascii=False, default=str))
+    logger.info(
+        "%s %s",
+        event,
+        json.dumps(_redact(payload), ensure_ascii=False, default=str),
+    )
+
+
+_SENSITIVE_KEYS = {
+    "api_key",
+    "authorization",
+    "preferences",
+    "preferences_text",
+    "tavily_api_key",
+    "amap_key",
+    "deepseek_api_key",
+}
+
+
+def _redact(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {
+            str(key): "[REDACTED]" if str(key).casefold() in _SENSITIVE_KEYS else _redact(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_redact(item) for item in value]
+    return value
 
 
 def configure_logging() -> None:

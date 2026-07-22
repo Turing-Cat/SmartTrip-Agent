@@ -135,6 +135,9 @@ class CostRangeResponse(BaseModel):
     category: str
     low: int
     high: int
+    calculation_basis: str
+    evidence_source: str
+    confidence: Literal["evidence_backed", "estimated", "fallback"]
 
 
 class CostEstimateResponse(BaseModel):
@@ -182,6 +185,43 @@ class MapPresentationResponse(BaseModel):
     omitted_activity_names: list[str]
 
 
+class SourceProvenanceResponse(BaseModel):
+    title: str
+    url: str
+    excerpt: str
+    retrieved_at: str
+    published_at: str | None
+    source_type: Literal["official", "institution", "editorial", "other"]
+
+
+class DestinationRecommendationResponse(BaseModel):
+    name: str
+    reason: str
+    access_notice: str | None
+    sources: list[SourceProvenanceResponse]
+
+
+class WeatherForecastResponse(BaseModel):
+    forecast_date: date
+    day_weather: str
+    night_weather: str
+    day_temperature: str
+    night_temperature: str
+    report_time: str
+    sources: list[SourceProvenanceResponse]
+
+
+class WeatherEvidenceGapResponse(BaseModel):
+    forecast_date: date
+    reason: str
+
+
+class TravelIntelligenceResponse(BaseModel):
+    recommendations: list[DestinationRecommendationResponse]
+    weather_forecasts: list[WeatherForecastResponse]
+    weather_gaps: list[WeatherEvidenceGapResponse]
+
+
 class PlanningResponse(BaseModel):
     status: Literal["success", "planning_failure"]
     requirement: RequirementResponse
@@ -191,6 +231,7 @@ class PlanningResponse(BaseModel):
     risky_candidate: bool
     manual_adjustment_suggestions: list[str]
     map_presentation: MapPresentationResponse | None
+    travel_intelligence: TravelIntelligenceResponse | None
     markdown: str
 
 

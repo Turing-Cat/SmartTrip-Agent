@@ -1,0 +1,136 @@
+from datetime import date
+import unittest
+
+from backend.domain.models import TravelRequirement
+from backend.integrations.web_intelligence import (
+    TavilyConfigurationError,
+    TavilyWebTravelIntelligence,
+)
+
+
+class TavilyWebTravelIntelligenceTests(unittest.TestCase):
+    def test_collect_uses_focused_queries_retains_sources_and_exact_weather_dates(self) -> None:
+        calls: list[tuple[str, dict[str, str], dict[str, object]]] = []
+
+        def fake_post(url, headers, body):
+            calls.append((url, headers, body))
+            query = str(body["query"])
+            if "天气预报" in query:
+                return {
+                    "results": [
+                        {
+                            "title": "成都天气预报",
+                            "url": "https://www.nmc.cn/weather/chengdu",
+                            "content": "2026-08-01 成都 小雨 24℃至30℃；2026-08-02 成都 多云 25℃至32℃",
+                            "score": 0.91,
+                            "published_date": "2026-07-31",
+                        }
+                    ]
+                }
+            return {
+                "results": [
+                    {
+                        "title": "宽窄巷子 - 成都文旅",
+                        "url": "https://cdwglj.chengdu.gov.cn/kuanzhai",
+                        "content": "宽窄巷子保留清代街巷格局，适合历史文化步行体验。",
+                        "score": 0.88,
+                    }
+                ],
+                "answer": "这个模型生成字段不能作为证据",
+            }
+
+        adapter = TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            http_post=fake_post,
+            sleeper=lambda _seconds: None,
+        )
+        requirement = _requirement()
+
+        first = adapter.collect(requirement)
+        second = adapter.collect(requirement)
+
+        self.assertIs(first, second)
+        self.assertEqual(len(calls), 5)
+        self.assertTrue(all(call[1]["Authorization"] == "Bearer tvly-secret" for call in calls))
+        self.assertTrue(all(call[2]["include_answer"] is False for call in calls))
+        self.assertTrue(any("官方" in str(call[2]["query"]) for call in calls))
+        self.assertTrue(any("美食" in str(call[2]["query"]) for call in calls))
+        self.assertEqual(first.recommendations[0].name, "宽窄巷子")
+        self.assertEqual(first.recommendations[0].sources[0].source_type, "official")
+        self.assertEqual(
+            [forecast.forecast_date for forecast in first.weather_coverage.forecasts],
+            [date(2026, 8, 1), date(2026, 8, 2)],
+        )
+        self.assertEqual(first.weather_gaps, ())
+        self.assertEqual(first.query_count, 5)
+
+    def test_undated_weather_does_not_create_coverage(self) -> None:
+        def fake_post(_url, _headers, body):
+            if "天气预报" in str(body["query"]):
+                return {
+                    "results": [
+                        {
+                            "title": "成都天气",
+                            "url": "https://example.com/weather",
+                            "content": "成都未来天气晴朗，适合出行。",
+                            "score": 0.8,
+                        }
+                    ]
+                }
+            return {"results": []}
+
+        result = TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            http_post=fake_post,
+            sleeper=lambda _seconds: None,
+        ).collect(_requirement())
+
+        self.assertEqual(result.weather_coverage.forecasts, ())
+        self.assertEqual([gap.forecast_date for gap in result.weather_gaps], [date(2026, 8, 1), date(2026, 8, 2)])
+        self.assertTrue(all("缺少精确日期" in gap.reason for gap in result.weather_gaps))
+
+    def test_missing_key_has_clear_configuration_error(self) -> None:
+        with self.assertRaisesRegex(TavilyConfigurationError, "TAVILY_API_KEY"):
+            TavilyWebTravelIntelligence(api_key="")
+
+    def test_equally_authoritative_conflicting_weather_becomes_a_gap(self) -> None:
+        def fake_post(_url, _headers, body):
+            if "天气预报" not in str(body["query"]):
+                return {"results": []}
+            return {
+                "results": [
+                    {
+                        "title": "官方预报甲",
+                        "url": "https://a.gov.cn/weather",
+                        "content": "2026-08-01 成都 晴 24℃至31℃",
+                        "score": 0.9,
+                    },
+                    {
+                        "title": "官方预报乙",
+                        "url": "https://b.gov.cn/weather",
+                        "content": "2026-08-01 成都 暴雨 22℃至26℃",
+                        "score": 0.8,
+                    },
+                ]
+            }
+
+        result = TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            http_post=fake_post,
+            sleeper=lambda _seconds: None,
+        ).collect(_requirement())
+
+        self.assertNotIn(date(2026, 8, 1), [item.forecast_date for item in result.weather_coverage.forecasts])
+        self.assertIn("互相冲突", result.weather_gaps[0].reason)
+
+
+def _requirement() -> TravelRequirement:
+    return TravelRequirement(
+        destination="成都",
+        days=2,
+        travelers=2,
+        budget=5000,
+        preferences=("美食", "历史文化"),
+        pace="轻松",
+        start_date=date(2026, 8, 1),
+    )

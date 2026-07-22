@@ -1,11 +1,14 @@
 import subprocess
 import sys
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from backend.domain.models import TravelRequirement
 from backend.domain.requirements import collect_travel_requirement
 from backend.agent.workflow import run_planning_workflow
+
+
+FUTURE_START = (date.today() + timedelta(days=2)).isoformat()
 
 
 class ClarificationWorkflowTests(unittest.TestCase):
@@ -84,6 +87,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
             start_date=date(2026, 7, 15),
             arrival_window="上午",
             departure_window="晚上",
+            today=date(2026, 7, 11),
             input_fn=lambda prompt: prompts.append(prompt) or "",
         )
 
@@ -97,7 +101,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "成都",
                     "4",
-                    "2026-07-15",
+                    FUTURE_START,
                     "2",
                     "6000",
                     "想吃地道小吃，也想看历史文化",
@@ -134,7 +138,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "成都",
                     "4天",
-                    "2026-07-15",
+                    FUTURE_START,
                     "2人",
                     "6000元",
                     "想吃地道小吃，也想看历史文化",
@@ -162,7 +166,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "武汉",
                     "3天",
-                    "2026-07-15",
+                    FUTURE_START,
                     "2人",
                     "6000元",
                     "想吃热干面，也想看历史文化",
@@ -197,7 +201,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                     "武汉",
                     "3天",
-                    "2026-07-15",
+                    FUTURE_START,
                     "2人",
                     "6000元",
                     "想吃热干面，也想看历史文化",
@@ -226,7 +230,7 @@ class ClarificationWorkflowTests(unittest.TestCase):
                 [
                 "成都",
                 "4",
-                "2026-07-15",
+                FUTURE_START,
                 "2",
                     "6000",
                     "想吃地道小吃，也想看历史文化",

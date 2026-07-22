@@ -44,6 +44,7 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             secrets = {
                 "DEEPSEEK_API_KEY": "deepseek-secret",
                 "AMAP_KEY": "amap-web-secret",
+                "TAVILY_API_KEY": "tavily-secret",
             }
             env_file.write_text(
                 "SMARTTRIP_MODE=real\n"
@@ -73,6 +74,7 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             env_file.write_text(
                 "DEEPSEEK_API_KEY=deepseek-secret\n"
                 "AMAP_KEY=amap-web-secret\n"
+                "TAVILY_API_KEY=tavily-secret\n"
                 f"UNRELATED=$(touch {marker})\n",
                 encoding="utf-8",
             )
@@ -89,7 +91,8 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             env_file = temp / ".env"
             env_file.write_text(
                 "DEEPSEEK_API_KEY=deepseek-secret\n"
-                "AMAP_KEY=amap-web-secret\n",
+                "AMAP_KEY=amap-web-secret\n"
+                "TAVILY_API_KEY=tavily-secret\n",
                 encoding="utf-8",
             )
             qdrant_env_file = self._write_qdrant_env(temp)
@@ -111,7 +114,8 @@ class DockerBuildRunScriptTests(unittest.TestCase):
             env_file = temp / ".env"
             env_file.write_text(
                 "DEEPSEEK_API_KEY=deepseek-secret\n"
-                "AMAP_KEY=amap-web-secret\n",
+                "AMAP_KEY=amap-web-secret\n"
+                "TAVILY_API_KEY=tavily-secret\n",
                 encoding="utf-8",
             )
             qdrant_env_file = self._write_qdrant_env(temp)

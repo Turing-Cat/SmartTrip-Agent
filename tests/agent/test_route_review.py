@@ -68,7 +68,7 @@ class RevisingProvider:
         self.revised = revised
         self.revision_calls = 0
 
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(self, requirement: TravelRequirement, context=None) -> StructuredTravelPlan:
         return self.first
 
     def revise_plan(self, *args) -> StructuredTravelPlan:

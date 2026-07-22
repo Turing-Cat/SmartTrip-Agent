@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from time import perf_counter
 from functools import lru_cache
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any, Literal, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -21,14 +21,17 @@ from backend.domain.checks.travel_data_checks import (
     run_route_review,
 )
 from backend.domain.plan_shaping import constrain_boundary_days, date_plan
+from backend.domain.cost_estimation import estimate_costs
 from backend.domain.models import (
     CheckResult,
+    PlanningContext,
     PlaceReference,
     RouteEvidence,
     StructuredTravelPlan,
     TravelDataBundle,
     TravelRequirement,
     WeatherCoverage,
+    WebTravelIntelligenceResult,
     WorkflowResult,
 )
 from backend.domain.preferences import (
@@ -38,6 +41,7 @@ from backend.domain.preferences import (
 from backend.integrations.planning import DemoPlanningProvider, PlanningProvider
 from backend.integrations.route_tool import AmapRouteIntelligenceTool
 from backend.integrations.travel_data import AmapTravelDataProvider
+from backend.integrations.web_intelligence import DemoWebTravelIntelligence
 from backend.domain.requirements import normalize_pace
 from backend.runtime.logging import log_json
 
@@ -54,6 +58,11 @@ class TravelDataProvider(Protocol):
         """Collect external travel data for downstream plan checks."""
 
 
+class WebTravelIntelligence(Protocol):
+    def collect(self, requirement: TravelRequirement) -> WebTravelIntelligenceResult:
+        """Collect source-linked destination research and dated weather evidence."""
+
+
 class RouteTool(Protocol):
     def route(self, origin: PlaceReference, destination: PlaceReference, mode: str) -> RouteEvidence: ...
 
@@ -62,10 +71,13 @@ class PlanningWorkflowState(TypedDict, total=False):
     requirement: TravelRequirement
     provider: PlanningProvider
     travel_data_provider: TravelDataProvider | None
+    web_intelligence_provider: WebTravelIntelligence
     route_tool: RouteTool | None
     plan: StructuredTravelPlan
     check_plan: StructuredTravelPlan
     weather_coverage: WeatherCoverage | None
+    web_intelligence: WebTravelIntelligenceResult
+    planning_context: PlanningContext
     checks: tuple[CheckResult, ...]
     travel_data: TravelDataBundle | None
     revision_attempts: int
@@ -76,9 +88,11 @@ def run_planning_workflow(
     requirement: TravelRequirement,
     provider: PlanningProvider | None = None,
     travel_data_provider: TravelDataProvider | None = None,
+    web_intelligence_provider: WebTravelIntelligence | None = None,
     route_tool: RouteTool | None = None,
 ) -> WorkflowResult:
     active_provider = provider or DemoPlanningProvider()
+    active_web_intelligence = web_intelligence_provider or DemoWebTravelIntelligence()
     active_route_tool = route_tool or (
         AmapRouteIntelligenceTool(travel_data_provider)
         if isinstance(travel_data_provider, AmapTravelDataProvider)
@@ -102,6 +116,7 @@ def run_planning_workflow(
                 "requirement": requirement,
                 "provider": active_provider,
                 "travel_data_provider": travel_data_provider,
+                "web_intelligence_provider": active_web_intelligence,
                 "route_tool": active_route_tool,
             }
         )
@@ -121,28 +136,30 @@ def run_planning_workflow(
 def build_planning_graph() -> Any:
     graph = StateGraph(PlanningWorkflowState)
     graph.add_node("normalize_requirement", _timed_node("normalize_requirement", _normalize_requirement_node))
-    graph.add_node("collect_weather", _timed_node("collect_weather", _collect_weather_node))
+    graph.add_node("collect_web_intelligence", _timed_node("collect_web_intelligence", _collect_web_intelligence_node))
     graph.add_node("generate_plan", _timed_node("generate_plan", _generate_plan_node))
-    graph.add_node("run_budget_checks", _timed_node("run_budget_checks", _run_budget_checks_node))
     graph.add_node("collect_travel_data", _timed_node("collect_travel_data", _collect_travel_data_node))
+    graph.add_node("estimate_costs", _timed_node("estimate_costs", _estimate_costs_node))
+    graph.add_node("run_budget_checks", _timed_node("run_budget_checks", _run_budget_checks_node))
     graph.add_node("run_travel_data_checks", _timed_node("run_travel_data_checks", _run_travel_data_checks_node))
     graph.add_node("review_routes", _timed_node("review_routes", _review_routes_node))
     graph.add_node("revise_plan", _timed_node("revise_plan", _revise_plan_node))
     graph.add_node("finalize", _timed_node("finalize", _finalize_node))
 
     graph.add_edge(START, "normalize_requirement")
-    graph.add_edge("normalize_requirement", "collect_weather")
-    graph.add_edge("collect_weather", "generate_plan")
-    graph.add_edge("generate_plan", "run_budget_checks")
+    graph.add_edge("normalize_requirement", "collect_web_intelligence")
+    graph.add_edge("collect_web_intelligence", "generate_plan")
+    graph.add_edge("generate_plan", "collect_travel_data")
+    graph.add_edge("collect_travel_data", "estimate_costs")
+    graph.add_edge("estimate_costs", "run_budget_checks")
     graph.add_conditional_edges(
         "run_budget_checks",
         _route_after_budget_checks,
         {
             "revise": "revise_plan",
-            "continue": "collect_travel_data",
+            "continue": "run_travel_data_checks",
         },
     )
-    graph.add_edge("collect_travel_data", "run_travel_data_checks")
     graph.add_edge("run_travel_data_checks", "review_routes")
     graph.add_conditional_edges(
         "review_routes",
@@ -152,7 +169,7 @@ def build_planning_graph() -> Any:
             "finalize": "finalize",
         },
     )
-    graph.add_edge("revise_plan", "run_budget_checks")
+    graph.add_edge("revise_plan", "collect_travel_data")
     graph.add_edge("finalize", END)
     return graph.compile()
 
@@ -191,11 +208,7 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     logger.info("agent.plan.generation_started destination=%s", requirement.destination)
     check_plan = date_plan(
         requirement,
-        _create_plan_with_weather(
-            provider,
-            requirement,
-            state.get("weather_coverage"),
-        ),
+        provider.create_plan(requirement, state["planning_context"]),
     )
     plan = constrain_boundary_days(requirement, check_plan)
     segment = plan.current_segment
@@ -209,21 +222,26 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     return {"plan": plan, "check_plan": check_plan, "revision_attempts": 0}
 
 
-def _collect_weather_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
-    travel_data_provider = state.get("travel_data_provider")
-    collect_weather = getattr(travel_data_provider, "collect_weather", None)
-    if not callable(collect_weather):
-        logger.info("agent.weather.collection_skipped reason=no_weather_capability")
-        return {"weather_coverage": None}
-
-    coverage = collect_weather(state["requirement"])
+def _collect_web_intelligence_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    intelligence = state["web_intelligence_provider"].collect(state["requirement"])
+    coverage = intelligence.weather_coverage
     logger.info(
-        "agent.weather.collected city=%s forecast_days=%s",
+        "agent.web_intelligence.collected city=%s recommendations=%s forecast_days=%s gaps=%s",
         coverage.city,
+        len(intelligence.recommendations),
         len(coverage.forecasts),
+        len(intelligence.weather_gaps),
     )
     log_json(logger, "agent.state.weather_json", {"weather": asdict(coverage)})
-    return {"weather_coverage": coverage}
+    return {
+        "weather_coverage": coverage,
+        "web_intelligence": intelligence,
+        "planning_context": PlanningContext(
+            destination_research=intelligence.recommendations,
+            weather_coverage=coverage,
+            weather_gaps=intelligence.weather_gaps,
+        ),
+    }
 
 
 def _run_budget_checks_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
@@ -241,23 +259,36 @@ def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowS
     travel_data_provider = state.get("travel_data_provider")
     if not travel_data_provider:
         logger.info("agent.travel_data.skipped reason=no_provider")
-        return {"travel_data": None}
+        coverage = state["planning_context"].weather_coverage
+        return {
+            "travel_data": TravelDataBundle(
+                city=coverage.city,
+                adcode=coverage.adcode,
+                weather=None,
+                activity_pois=(),
+                restaurant_pois=(),
+                hotel_candidates=(),
+                distance_estimates=(),
+                weather_forecasts=coverage.forecasts,
+                weather_forecast_report_time=coverage.report_time,
+            )
+        }
     logger.info(
         "agent.travel_data.collection_started provider=%s destination=%s",
         type(travel_data_provider).__name__,
         state["requirement"].destination,
     )
-    collect_with_weather = getattr(travel_data_provider, "collect_with_weather", None)
-    if callable(collect_with_weather) and state.get("weather_coverage"):
-        travel_data = collect_with_weather(
-            state["requirement"],
-            state["check_plan"],
-            state["weather_coverage"],
-        )
-    else:
-        travel_data = travel_data_provider.collect(
-            state["requirement"],
-            state["check_plan"],
+    travel_data = travel_data_provider.collect(
+        state["requirement"],
+        state["check_plan"],
+    )
+    coverage = state["planning_context"].weather_coverage
+    if coverage.forecasts or coverage.report_time or travel_data.weather is None:
+        travel_data = replace(
+            travel_data,
+            weather=None,
+            weather_forecasts=coverage.forecasts,
+            weather_forecast_report_time=coverage.report_time,
         )
     logger.info(
         "agent.travel_data.collected city=%s activity_pois=%s restaurant_pois=%s distances=%s",
@@ -269,11 +300,32 @@ def _collect_travel_data_node(state: PlanningWorkflowState) -> PlanningWorkflowS
     return {"travel_data": travel_data}
 
 
+def _estimate_costs_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
+    estimate = estimate_costs(
+        state["requirement"],
+        state["check_plan"],
+        state.get("travel_data"),
+    )
+    budget_estimate = f"约 {estimate.total_low}-{estimate.total_high} 元"
+    return {
+        "check_plan": replace(
+            state["check_plan"],
+            cost_estimate=estimate,
+            budget_estimate=budget_estimate,
+        ),
+        "plan": replace(
+            state["plan"],
+            cost_estimate=estimate,
+            budget_estimate=budget_estimate,
+        ),
+    }
+
+
 def _run_travel_data_checks_node(
     state: PlanningWorkflowState,
 ) -> PlanningWorkflowState:
     checks = append_travel_data_checks(
-        run_skeleton_checks(state["requirement"], state["check_plan"]),
+        state["checks"],
         state["check_plan"],
         state.get("travel_data"),
     )
@@ -302,13 +354,12 @@ def _revise_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     )
     check_plan = date_plan(
         state["requirement"],
-        _revise_plan_with_weather(
-            state["provider"],
+        state["provider"].revise_plan(
             state["requirement"],
             state["check_plan"],
             failed_messages,
             attempt,
-            state.get("weather_coverage"),
+            state["planning_context"],
         ),
     )
     return {
@@ -337,6 +388,7 @@ def _finalize_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
             revision_attempts=state.get("revision_attempts", 0),
             risky_candidate=bool(failures),
             manual_adjustment_suggestions=manual_adjustment_suggestions(failures),
+            web_intelligence=state.get("web_intelligence"),
         )
     }
 
@@ -362,37 +414,6 @@ def _route_after_travel_data_checks(
     ):
         return "revise"
     return "finalize"
-
-
-def _create_plan_with_weather(
-    provider: PlanningProvider,
-    requirement: TravelRequirement,
-    weather_coverage: WeatherCoverage | None,
-) -> StructuredTravelPlan:
-    create_with_weather = getattr(provider, "create_plan_with_weather", None)
-    if callable(create_with_weather):
-        return create_with_weather(requirement, weather_coverage)
-    return provider.create_plan(requirement)
-
-
-def _revise_plan_with_weather(
-    provider: PlanningProvider,
-    requirement: TravelRequirement,
-    plan: StructuredTravelPlan,
-    check_messages: tuple[str, ...],
-    attempt: int,
-    weather_coverage: WeatherCoverage | None,
-) -> StructuredTravelPlan:
-    revise_with_weather = getattr(provider, "revise_plan_with_weather", None)
-    if callable(revise_with_weather):
-        return revise_with_weather(
-            requirement,
-            plan,
-            check_messages,
-            attempt,
-            weather_coverage,
-        )
-    return provider.revise_plan(requirement, plan, check_messages, attempt)
 
 
 def _normalize_requirement(

@@ -18,7 +18,14 @@ export type PlanningResponse = {
     cost_estimate: {
       total_low: number
       total_high: number
-      categories: Array<{ category: string; low: number; high: number }>
+      categories: Array<{
+        category: string
+        low: number
+        high: number
+        calculation_basis: string
+        evidence_source: string
+        confidence: 'evidence_backed' | 'estimated' | 'fallback'
+      }>
     } | null
     stay_segments: Array<{
       travel_anchor: string
@@ -48,6 +55,38 @@ export type PlanningResponse = {
       motif: 'culture' | 'urban_landmark' | 'mountain' | 'water' | 'nature' | 'generic'
     }>
     omitted_activity_names: string[]
+  } | null
+  travel_intelligence: {
+    recommendations: Array<{
+      name: string
+      reason: string
+      access_notice: string | null
+      sources: Array<{
+        title: string
+        url: string
+        excerpt: string
+        retrieved_at: string
+        published_at: string | null
+        source_type: 'official' | 'institution' | 'editorial' | 'other'
+      }>
+    }>
+    weather_forecasts: Array<{
+      forecast_date: string
+      day_weather: string
+      night_weather: string
+      day_temperature: string
+      night_temperature: string
+      report_time: string
+      sources: Array<{
+        title: string
+        url: string
+        excerpt: string
+        retrieved_at: string
+        published_at: string | null
+        source_type: 'official' | 'institution' | 'editorial' | 'other'
+      }>
+    }>
+    weather_gaps: Array<{ forecast_date: string; reason: string }>
   } | null
   markdown: string
 }

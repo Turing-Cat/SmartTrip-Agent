@@ -13,6 +13,7 @@ from backend.domain.models import (
     Activity,
     CostEstimate,
     CostRange,
+    PlanningContext,
     StaySegment,
     StructuredTravelPlan,
     TimeBlock,
@@ -45,7 +46,11 @@ HttpPost = Callable[[str, dict[str, str], dict[str, object]], dict[str, object]]
 
 
 class PlanningProvider(Protocol):
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(
+        self,
+        requirement: TravelRequirement,
+        context: PlanningContext,
+    ) -> StructuredTravelPlan:
         """Create a structured travel plan for downstream checks."""
 
     def revise_plan(
@@ -54,12 +59,17 @@ class PlanningProvider(Protocol):
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
+        context: PlanningContext,
     ) -> StructuredTravelPlan:
         """Revise a plan after blocking checks fail."""
 
 
 class DemoPlanningProvider:
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(
+        self,
+        requirement: TravelRequirement,
+        context: PlanningContext | None = None,
+    ) -> StructuredTravelPlan:
         if requirement.destination == "成都":
             return _chengdu_plan(requirement)
         if requirement.destination == "上海":
@@ -75,6 +85,7 @@ class DemoPlanningProvider:
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
+        context: PlanningContext | None = None,
     ) -> StructuredTravelPlan:
         return self.create_plan(requirement)
 
@@ -439,16 +450,13 @@ class DeepSeekPlanningProvider:
             model=values.get("DEEPSEEK_MODEL", "deepseek-v4-pro"),
         )
 
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
-        return self._create_plan_from_messages(_build_messages(requirement))
-
-    def create_plan_with_weather(
+    def create_plan(
         self,
         requirement: TravelRequirement,
-        weather_coverage: WeatherCoverage | None,
+        context: PlanningContext | None = None,
     ) -> StructuredTravelPlan:
         return self._create_plan_from_messages(
-            _build_messages(requirement, weather_coverage)
+            _build_messages(requirement, context)
         )
 
     def interpret_preferences(self, preferences: tuple[str, ...]) -> tuple[str, ...]:
@@ -470,18 +478,7 @@ class DeepSeekPlanningProvider:
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
-    ) -> StructuredTravelPlan:
-        return self._create_plan_from_messages(
-            _build_revision_messages(requirement, plan, check_messages, attempt)
-        )
-
-    def revise_plan_with_weather(
-        self,
-        requirement: TravelRequirement,
-        plan: StructuredTravelPlan,
-        check_messages: tuple[str, ...],
-        attempt: int,
-        weather_coverage: WeatherCoverage | None,
+        context: PlanningContext | None = None,
     ) -> StructuredTravelPlan:
         return self._create_plan_from_messages(
             _build_revision_messages(
@@ -489,7 +486,7 @@ class DeepSeekPlanningProvider:
                 plan,
                 check_messages,
                 attempt,
-                weather_coverage,
+                context,
             )
         )
 
@@ -564,30 +561,22 @@ class DeepSeekPlanningProvider:
 
 def _build_messages(
     requirement: TravelRequirement,
-    weather_coverage: WeatherCoverage | None = None,
+    context: PlanningContext | None = None,
 ) -> list[dict[str, str]]:
     return [
         {
             "role": "system",
             "content": (
                 "你是智慧旅行计划 Agent。必须只输出 json，不要输出 Markdown。"
-                "JSON 结构必须包含 stay_segments、budget_estimate、cost_estimate。"
+                "JSON 结构必须包含 stay_segments、budget_estimate；cost_estimate 可省略，"
+                "最终费用将由确定性成本模块计算。"
                 "stay_segments 必须是只包含一个对象的数组；该对象包含 travel_anchor、lodging_base、days。"
-                "cost_estimate 包含 categories 数组，每项包含 category、low、high，金额为整数人民币。"
-                "预算分类必须覆盖住宿、餐饮、门票活动、市内交通、杂项缓冲。"
                 "days 每项包含 number、theme、time_blocks。"
                 "time_blocks 必须是数组，不要写成对象或字符串。"
                 "time_blocks 必须包含上午、下午、晚上，每项包含 name、main_activity、可选 meal_suggestion。"
                 "main_activity 包含 name、kind、rationale。"
                 "示例 json: {"
-                '"budget_estimate":"约 5200-5900 元",'
-                '"cost_estimate":{"categories":['
-                '{"category":"住宿","low":2200,"high":2500},'
-                '{"category":"餐饮","low":1200,"high":1400},'
-                '{"category":"门票活动","low":600,"high":700},'
-                '{"category":"市内交通","low":400,"high":500},'
-                '{"category":"杂项缓冲","low":800,"high":800}'
-                "]},"
+                '"budget_estimate":"由系统依据地点证据计算",'
                 '"stay_segments":[{"travel_anchor":"成都","lodging_base":"春熙路周边",'
                 '"days":[{"number":1,"theme":"美食与历史",'
                 '"time_blocks":[{"name":"上午","main_activity":{'
@@ -605,7 +594,8 @@ def _build_messages(
                 f"离开时间段：{requirement.departure_window or '未提供'}。"
                 "首日必须预留抵达、入住和行李安置；末日必须预留整理行李和返程。"
                 "未提供抵离时间时，首尾日只安排本地、低强度、易调整的活动。"
-                f"{_weather_context_text(weather_coverage)}"
+                f"{_destination_research_context_text(context)}"
+                f"{_weather_context_text(context.weather_coverage if context else None)}"
                 "只输出符合要求的 json。"
             ),
         },
@@ -638,8 +628,8 @@ def _build_plan_repair_messages(content: str) -> list[dict[str, str]]:
             "content": (
                 "你是旅行计划 JSON 结构修复器。必须只输出修复后的完整 json，"
                 "不要输出 Markdown、解释或代码围栏。保留原计划的目的地、预算、"
-                "费用分类和活动含义。JSON 必须包含 stay_segments、budget_estimate、"
-                "cost_estimate；stay_segments 必须是只包含一个对象的数组，例如 "
+                "活动含义。JSON 必须包含 stay_segments、budget_estimate；"
+                "stay_segments 必须是只包含一个对象的数组，例如 "
                 '[{"travel_anchor":"成都","lodging_base":"春熙路周边","days":[]}];days 中每项的 '
                 "time_blocks 必须是平铺数组，每个元素必须包含 name 和 main_activity。"
                 "main_activity 必须包含 name、kind、rationale。"
@@ -657,9 +647,9 @@ def _build_revision_messages(
     plan: StructuredTravelPlan,
     check_messages: tuple[str, ...],
     attempt: int,
-    weather_coverage: WeatherCoverage | None = None,
+    context: PlanningContext | None = None,
 ) -> list[dict[str, str]]:
-    messages = _build_messages(requirement, weather_coverage)
+    messages = _build_messages(requirement, context)
     messages.append(
         {
             "role": "assistant",
@@ -673,7 +663,7 @@ def _build_revision_messages(
                 f"第 {attempt} 次 revision。以下检查失败："
                 f"{'；'.join(check_messages)}。"
                 "请在保持目的地、天数、人数、偏好和节奏的前提下修正计划，"
-                "让新版计划避开失败约束，并保留可检查的费用分类范围。"
+                "让新版计划避开失败约束；费用会在生成后由系统重新计算。"
                 "重新输出完整 json。"
             ),
         }
@@ -685,7 +675,7 @@ def _weather_context_text(weather_coverage: WeatherCoverage | None) -> str:
     if weather_coverage is None:
         return "暂未获得可用天气预报；不要把季节经验描述为已核验天气。"
     if not weather_coverage.forecasts:
-        return "高德暂未返回可匹配行程日期的天气预报；不要声称天气已核验。"
+        return "Tavily 搜索未获得可匹配行程日期的天气证据；不要声称天气已核验。"
     details = "；".join(
         (
             f"{forecast.forecast_date.isoformat()} 白天{forecast.day_weather}"
@@ -695,8 +685,22 @@ def _weather_context_text(weather_coverage: WeatherCoverage | None) -> str:
         for forecast in weather_coverage.forecasts
     )
     return (
-        f"高德已返回以下逐日天气事实：{details}。"
+        f"Tavily 来源已提供以下逐日天气证据：{details}。"
         "仅对这些日期安排天气敏感活动；未覆盖日期保持可调整并说明预报缺口。"
+    )
+
+
+def _destination_research_context_text(context: PlanningContext | None) -> str:
+    if context is None or not context.destination_research:
+        return "暂未获得可归因的目的地研究；不要虚构来源或开放状态。"
+    details = "；".join(
+        f"{item.name}：{item.reason[:180]}（来源：{item.sources[0].title} {item.sources[0].url}）"
+        for item in context.destination_research[:8]
+        if item.sources
+    )
+    return (
+        f"可归因的候选目的地研究：{details}。"
+        "这些只是候选知识，选入计划后仍须由高德核实地点身份和坐标。"
     )
 
 

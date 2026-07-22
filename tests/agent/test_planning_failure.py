@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from backend.agent.demo import chengdu_demo_requirement
+from backend.agent.demo import chengdu_demo_requirement, difficult_demo_requirement
 from backend.domain.models import (
     Activity,
     CostEstimate,
@@ -57,7 +57,7 @@ class AlwaysFailingProvider:
     def __init__(self) -> None:
         self.revision_calls = 0
 
-    def create_plan(self, requirement: TravelRequirement) -> StructuredTravelPlan:
+    def create_plan(self, requirement: TravelRequirement, context=None) -> StructuredTravelPlan:
         return _over_budget_plan()
 
     def revise_plan(
@@ -66,6 +66,7 @@ class AlwaysFailingProvider:
         plan: StructuredTravelPlan,
         check_messages: tuple[str, ...],
         attempt: int,
+        context=None,
     ) -> StructuredTravelPlan:
         self.revision_calls += 1
         return _over_budget_plan()
@@ -76,7 +77,7 @@ class PlanningFailureTests(unittest.TestCase):
         provider = AlwaysFailingProvider()
 
         result = run_planning_workflow(
-            chengdu_demo_requirement(),
+            difficult_demo_requirement(),
             provider=provider,
         )
 
@@ -94,7 +95,7 @@ class PlanningFailureTests(unittest.TestCase):
 
     def test_failure_rendering_marks_risky_candidate_and_suggestions(self):
         result = run_planning_workflow(
-            chengdu_demo_requirement(),
+            difficult_demo_requirement(),
             provider=AlwaysFailingProvider(),
         )
 
@@ -108,7 +109,7 @@ class PlanningFailureTests(unittest.TestCase):
 
     def test_markdown_failure_export_marks_candidate_as_not_passing(self):
         result = run_planning_workflow(
-            chengdu_demo_requirement(),
+            difficult_demo_requirement(),
             provider=AlwaysFailingProvider(),
         )
 

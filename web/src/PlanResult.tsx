@@ -12,6 +12,12 @@ const checkLabel: Record<string, string> = {
   failed: '未通过',
 }
 
+const confidenceLabel: Record<string, string> = {
+  evidence_backed: '有数据依据',
+  estimated: '规则估算',
+  fallback: '缺数回退',
+}
+
 function printPlan(filename: string) {
   const previousTitle = document.title
   const printableFilename = Array.from(filename, (character) => (
@@ -30,6 +36,7 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
   const { plan, requirement } = result
   const segment = plan.stay_segments[0]
   const estimate = plan.cost_estimate
+  const intelligence = result.travel_intelligence
   const isRiskyCandidate = result.status === 'planning_failure' || result.risky_candidate
   const firstScheduledActivities = segment.days.flatMap((day) => {
     const firstActivity = day.time_blocks[0]?.activity
@@ -146,6 +153,40 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
             <p className="muted">已识别为：{requirement.preference_tags.join('、')}</p>
           </section>
 
+          {intelligence && (intelligence.recommendations.length > 0 || intelligence.weather_forecasts.length > 0 || intelligence.weather_gaps.length > 0) ? (
+            <section className="evidence-panel" aria-label="旅行情报来源">
+              <p className="result-kicker">来源可核对</p>
+              <h3>目的地研究与天气证据</h3>
+              {intelligence.recommendations.length > 0 ? (
+                <ul className="research-list">
+                  {intelligence.recommendations.map((item) => (
+                    <li key={`${item.name}-${item.sources[0]?.url ?? ''}`}>
+                      <strong>{item.name}</strong>
+                      <p>{item.reason}</p>
+                      {item.sources.map((source) => (
+                        <a key={source.url} href={source.url} target="_blank" rel="noreferrer">
+                          {source.title} · {source.source_type === 'official' ? '官方来源' : '参考来源'}
+                        </a>
+                      ))}
+                      {item.access_notice ? <p className="evidence-warning">出行提醒：{item.access_notice}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="weather-evidence">
+                {intelligence.weather_forecasts.map((forecast) => (
+                  <p key={forecast.forecast_date}>
+                    <strong>{forecast.forecast_date}</strong>：白天 {forecast.day_weather} {forecast.day_temperature}℃，夜间 {forecast.night_weather} {forecast.night_temperature}℃
+                    {forecast.sources[0] ? <> · <a href={forecast.sources[0].url} target="_blank" rel="noreferrer">{forecast.sources[0].title}</a></> : null}
+                  </p>
+                ))}
+                {intelligence.weather_gaps.map((gap) => (
+                  <p className="evidence-warning" key={gap.forecast_date}>{gap.forecast_date}：{gap.reason}</p>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {segment.days.map((day) => (
             <article className="day-card" key={day.number} aria-label={`第 ${day.number} 天行程`}>
               <header>
@@ -187,10 +228,12 @@ export function PlanResult({ result, onCopySummary }: PlanResultProps) {
                 <ul className="cost-list">
                   {estimate.categories.map((category) => (
                     <li key={category.category}>
-                      <span>{category.category}</span>
-                      <strong>
-                        {category.low}-{category.high} 元
-                      </strong>
+                      <div>
+                        <span>{category.category}</span>
+                        {category.calculation_basis ? <small>{category.calculation_basis}</small> : null}
+                        {category.confidence ? <em>{confidenceLabel[category.confidence] ?? category.confidence}</em> : null}
+                      </div>
+                      <strong>{category.low}-{category.high} 元</strong>
                     </li>
                   ))}
                 </ul>

@@ -23,24 +23,34 @@ class PlanningRunTests(unittest.TestCase):
     def test_runtime_modes_select_complete_adapter_profiles(self) -> None:
         self.assertEqual(
             options_for_mode("demo"),
-            PlanningRunOptions(planning_provider="demo", travel_data_provider="demo"),
+            PlanningRunOptions(
+                planning_provider="demo",
+                travel_data_provider="demo",
+                web_intelligence_provider="demo",
+            ),
         )
         self.assertEqual(
             options_for_mode("real"),
-            PlanningRunOptions(planning_provider="deepseek", travel_data_provider="amap"),
+            PlanningRunOptions(
+                planning_provider="deepseek",
+                travel_data_provider="amap",
+                web_intelligence_provider="tavily",
+            ),
         )
 
     def test_run_assembles_adapters_before_invoking_workflow(self) -> None:
         planning_provider = object()
         travel_data_provider = object()
+        web_intelligence_provider = object()
         captured: dict[str, object] = {}
         expected_result = object()
 
-        def workflow_runner(requirement, provider, travel_data_provider):
+        def workflow_runner(requirement, provider, travel_data_provider, web_intelligence_provider):
             captured.update(
                 requirement=requirement,
                 provider=provider,
                 travel_data_provider=travel_data_provider,
+                web_intelligence_provider=web_intelligence_provider,
             )
             return expected_result
 
@@ -53,6 +63,10 @@ class PlanningRunTests(unittest.TestCase):
                 "backend.runtime.planning_run.AmapTravelDataProvider.from_env",
                 return_value=travel_data_provider,
             ),
+            patch(
+                "backend.runtime.planning_run.TavilyWebTravelIntelligence.from_env",
+                return_value=web_intelligence_provider,
+            ),
         ):
             result = run_planning(
                 chengdu_demo_requirement(),
@@ -63,6 +77,7 @@ class PlanningRunTests(unittest.TestCase):
         self.assertIs(result, expected_result)
         self.assertIs(captured["provider"], planning_provider)
         self.assertIs(captured["travel_data_provider"], travel_data_provider)
+        self.assertIs(captured["web_intelligence_provider"], web_intelligence_provider)
 
     def test_configuration_errors_use_runtime_taxonomy(self) -> None:
         with patch(

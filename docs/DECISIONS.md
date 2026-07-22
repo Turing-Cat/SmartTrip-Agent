@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-07-21: Split Tavily Web Evidence From Amap Geographic Evidence
+
+Decision: Tavily now supplies source-linked Destination Research and exact-date Weather Coverage before generation. Amap remains authoritative for place identity, hotel/restaurant POIs, coordinates and routes. Search snippets never supply trusted coordinates, and missing or conflicting date evidence remains advisory.
+
+Reasoning: Discovery, weather evidence, and geographic identity fail differently. One broad Provider interface made a successful search look stronger than it was and encouraged Amap weather wording throughout the workflow. Separate interfaces let each source own only the facts it can support.
+
+Lesson: Provider boundaries should follow evidence semantics, not the convenience of having one API client.
+
+## 2026-07-21: Recompute Explainable Costs After Geographic Collection
+
+Decision: The Planning Provider no longer owns the authoritative Cost Estimate. A pure Cost Estimation module derives rooms, nights, meal assumptions, five category ranges, calculation bases, evidence types, and confidence/fallback labels from the requirement and Amap consumption evidence. Every revision recollects plan-dependent Amap data and recomputes costs before budget checking.
+
+Reasoning: A model-written total cannot prove its own budget compliance, and a revised lodging area cannot be checked with the old area's price evidence. Central formulas make odd traveler counts, one-day trips, outliers, and missing samples testable without network access.
+
+Lesson: Generation proposes; evidence informs; deterministic code calculates and judges.
+
 ## 2026-07-19: Split Check Rules Out of `backend/agent/workflow.py`
 
 Decision: Move the six deterministic check rules (budget, pace, preference, boundary-time, weather, route review, opening hours) and the boundary-day/date-plan shaping helpers out of `backend/agent/workflow.py` into `backend/domain/checks/core_checks.py`, `backend/domain/checks/travel_data_checks.py`, and `backend/domain/plan_shaping.py`. `workflow.py` keeps only the LangGraph `StateGraph` definition and thin node functions that read/write State and call these pure functions.

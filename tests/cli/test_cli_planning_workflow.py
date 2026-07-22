@@ -132,7 +132,7 @@ class CliPlanningWorkflowTests(unittest.TestCase):
         self.assertIsNotNone(result.travel_data)
         self.assertEqual(result.travel_data.weather.city, "成都")
         messages = "\n".join(check.message for check in result.check_summary)
-        self.assertIn("高德天气", messages)
+        self.assertIn("天气证据", messages)
         self.assertIn("营业时间", messages)
 
 

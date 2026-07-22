@@ -21,7 +21,7 @@ The current runnable flow supports Chengdu, Shanghai, and intentionally difficul
 
 Free-text preferences are normalized into project preference tags before planning checks and rendering. For example, "想吃地道小吃，也想看历史文化" becomes "美食" and "历史文化". When the active planning provider can interpret preferences, such as `DeepSeekPlanningProvider`, the workflow asks the model to map the user's natural wording to the supported tag list. Code still validates those tags and falls back to keyword rules when model interpretation fails. The workflow then inspects planned activities to see whether those tags are actually represented; weak preference coverage is shown as advisory instead of pretending the match is perfect.
 
-The workflow can also attach external travel data through `AmapTravelDataProvider`. This provider collects city adcode, weather, activity POIs, restaurant POIs, hotel candidates, and distance estimates. Restaurant and hotel candidates remain internal data in the first web phase because the project cannot yet verify price, inventory, complete opening hours, or ranking quality; the page shows only the lodging area and itinerary meal suggestions. The provider also filters out non-POI itinerary actions such as arrival, return, hotel rest, and transit before building the activity POI distance chain. Opening-hours data is treated carefully: if the provider does not return reliable hours, the workflow records an advisory data gap instead of claiming a hard pass or hard fail.
+The workflow collects source-linked destination and weather evidence through `TavilyWebTravelIntelligence`, then attaches geographic facts through `AmapTravelDataProvider`. Amap collects city adcode, activity POIs, restaurant POIs, hotel candidates, optional consumption/rating evidence, and distance estimates. Specific businesses still are not booking offers, and opening-hours gaps remain advisory. Non-POI itinerary actions such as arrival, return, hotel rest, and transit are filtered before POI searches.
 
 Budget is now the first real deterministic check. The model may estimate category ranges such as lodging, meals, tickets, local transport, and buffer, but code decides whether the total range passes the user's budget. If the low end of the estimate already exceeds the budget, the workflow asks the provider to revise the plan up to three times.
 
@@ -105,6 +105,22 @@ In the Web Client, the Itinerary Spatial Diagram is a stable full-width result b
 
 ## Key Learning Point
 
+### Tavily 负责“网上有什么证据”，高德负责“这个地点在哪里”
+
+一次真实 Planning Run 现在先用 Tavily 做 Web Travel Intelligence。它会用基准城市、年份、偏好标签和精确行程日期发出 5 个有上限的搜索：官方景点、偏好相关地点、本地体验、关闭/预约通知和天气预报。搜索结果必须保留标题、URL、摘要和获取时间；Tavily 的生成式 `answer` 不能单独成为事实。
+
+这并不让 Tavily 变成地图。DeepSeek 可以参考候选景点与天气安排活动，但计划选中的地点仍由高德解析名称、地址和坐标；只有高德坐标能进入空间示意图和路线工具。天气也有更严格的规则：来源正文必须同时出现正确城市和确切日期，同级可信来源冲突时该日期留空并显示 Weather Evidence Gap，绝不把“搜到了页面”写成“天气已通过”。
+
+### 费用不是模型猜出的一个总数
+
+`backend/domain/cost_estimation.py` 在每次高德数据采集后重新计算五类费用。住宿晚数是 `max(行程天数 - 1, 0)`，房间数按 2 人/间向上取整；有至少 3 个可用酒店消费样本时，使用过滤异常值后的中位参考价及其 80%–120% 区间，否则明确标为每间每晚 300–500 元的缺数回退。高德酒店消费字段只是参考信号，不是日期房价、库存或可预订报价。
+
+餐饮同样要求至少 3 个有效餐厅人均消费样本，先过滤远离中位数的极端值，再按每人每天 2–3 餐和基准价 80%–120% 计算范围；缺数时使用每人每餐 35–80 元回退。门票活动和市内交通使用透明的人天政策，杂项是前四类小计的 8%–12%。每一类都返回 Calculation Basis、Evidence Source 和 Confidence，最后的总额由代码求和，DeepSeek 输出的费用不会参加权威预算检查。
+
+### 为什么修订后要重新查高德，但不重复查 Tavily
+
+目的地研究、行程日期和偏好在同一次 Planning Run 中没有变化，所以 Tavily 结果缓存并复用。修订可能改变住宿区域和活动地点，因此高德 POI、消费样本、坐标和路线事实必须重新收集，Cost Estimate 也必须重新计算。这个顺序让预算失败真的能通过改变计划被修正，而不是拿旧酒店价格检查新住宿区域。
+
 ### 近期日期与首尾日
 
 一次旅行计划不仅有目的地和天数，还必须有“第 1 天实际开始活动的日期”。它不是从家出发的时刻；夜间火车或飞机到达后，真正的 Day 1 仍以在目的地开始活动的日期计算。当前版本只接受今天起未来 30 个自然日内、且整段行程都不越界的日期。这样做不是限制旅行本身，而是避免系统把超出可验证范围的天气和行程说得过于确定。
@@ -115,7 +131,7 @@ In the Web Client, the Itinerary Spatial Diagram is a stable full-width result b
 
 ### 逐日天气覆盖
 
-高德的天气接口会返回一组按日期排列的预报，而不是“这座城市永远只有一种天气”。因此系统先在生成候选行程前收集这些日期：模型能依据已覆盖日期避开明显恶劣天气，但对未覆盖日期只能保守安排，不能把季节经验写成已核验预报。
+Tavily 会返回网页来源，而不是稳定的气象数据结构。因此系统在生成候选行程前搜索包含城市与精确行程日期的天气资料，再把可解析且不冲突的日期规范化为 Forecast Coverage：模型能依据已覆盖日期避开明显恶劣天气，但对未覆盖日期只能保守安排，不能把季节经验或无日期摘要写成已核验预报。
 
 生成后，工作流再把每个 `TravelDay.calendar_date` 与同日期预报配对。只有每一天都有对应预报且没有冲突时，天气检查才是 `passed`；部分或没有覆盖是 `advisory`，暴雨等风险只会影响同一天的户外活动。这就是“事实覆盖范围”和“旅行计划范围”不能混为一谈的原因。
 
@@ -159,7 +175,7 @@ RAG 不是把整个 `data/knowledge/` 直接塞进一次模型请求。离线入
 
 容器化后，浏览器请求先到 Nginx 前端容器，`/api` 再通过 Compose 内部网络进入 FastAPI 后端容器。Qdrant 是独立数据库服务；SQLite 则不同，它只是记录“哪份源文档何时成功入库”的单个文件，因此挂载 `data/runtime/` 给后端和入库工具即可，不需要为了看起来完整而启动一个空壳 SQLite 服务。向量卷和 SQLite 文件都在容器生命周期之外，重建应用镜像不会重置知识状态。基础镜像仓库属于外部网络依赖：一次连接超时不说明业务代码损坏，因此一键启动脚本会有限重试，连续失败才要求检查 Docker 网络或代理。
 
-Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。当前索引是可重建的本地运行数据，不是知识来源；真正的来源仍是 `data/knowledge/`。后续在线规划只应通过一个知识检索 interface 获取 Top-K Chunk，并继续让高德或最新官方渠道核验天气、道路、营业和价格。
+Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。当前索引是可重建的本地运行数据，不是知识来源；真正的来源仍是 `data/knowledge/`。后续在线规划只应通过一个知识检索 interface 获取 Top-K Chunk，并继续让 Tavily 来源核验天气与访问通知、让高德核验地点、道路和消费参考。
 
 “知识内容”和“入库状态”也要分开。每个 Qdrant Payload 只保存它自己的 Chunk 内容与来源路径；整份 Markdown 的 SHA-256、最后成功入库时间和预期 Chunk 数集中保存在本地 SQLite manifest。检查状态时同时比较 Markdown hash、SQLite 记录和 Qdrant 实际点数，才能区分“已经入库”“源文件后来修改过”和“向量数量不完整”。
 
@@ -171,7 +187,7 @@ Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换�
 
 ### 给第一次接触项目的人看的 Agent 讲解页
 
-旅行工作台回答“我怎样生成一份计划”，独立的 `docs/agent-guide/index.html` 则回答“这个 Agent 到底怎样工作”。它是原生 HTML/CSS/JavaScript 文档，不依赖 React、API 或 Docker；讲解页先区分旅行者、Web/API、LangGraph、DeepSeek/高德和最终结果的职责，再用九个真实节点画出共享 State 的变化。选择节点时看到的“读取”和“写回”不是模拟运行日志，而是该节点在 `PlanningWorkflowState` 上的静态契约；真实运行目前仍通过一个同步 API 请求完成。
+旅行工作台回答“我怎样生成一份计划”，独立的 `docs/agent-guide/index.html` 则回答“这个 Agent 到底怎样工作”。它是原生 HTML/CSS/JavaScript 文档，不依赖 React、API 或 Docker；讲解页先区分旅行者、Web/API、LangGraph、Tavily/DeepSeek/高德和最终结果的职责，再用十个真实节点画出共享 State 的变化。选择节点时看到的“读取”和“写回”不是模拟运行日志，而是该节点在 `PlanningWorkflowState` 上的静态契约；真实运行目前仍通过一个同步 API 请求完成。
 
 这份页面还必须解释设计理由和未完成边界。模型负责提出结构化候选，代码负责可计算的约束，外部 Provider 负责地点与天气事实；检查失败最多修订三次，之后诚实返回风险候选。目前只支持一个住宿基地、RAG 尚未接入在线生成、路线不是导航级、外部数据可能缺失，并且公开互联网部署的成本与滥用防护仍待完成。把这些问题与已完成能力放在同一页面，是为了让“能演示”不被误读成“已经是商业产品”。
 

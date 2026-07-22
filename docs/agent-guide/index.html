@@ -35,7 +35,7 @@
           </div>
           <p class="guide-hero-cta">
             <a class="guide-primary-link" href="#beginner">从「5 分钟入门」开始 →</a>
-            <span>觉得复杂？先看主线，再看完整 9 节点。</span>
+            <span>觉得复杂？先看主线，再看完整 10 节点。</span>
           </p>
         </div>
         <div class="guide-hero-machine" aria-label="SmartTrip 的核心工作方式">
@@ -82,7 +82,7 @@
                 <li><strong>做检查</strong><span>预算、天气、距离等</span></li>
                 <li><strong>出结果</strong><span>正式行程，或风险候选</span></li>
               </ol>
-              <p class="beginner-tip">后面的 9 个节点，只是把这 4 步拆细了，不是另一套逻辑。</p>
+              <p class="beginner-tip">后面的 10 个节点，只是把这 4 步拆细了，不是另一套逻辑。</p>
             </div>
             <div class="beginner-nav">
               <button type="button" class="beginner-prev" data-beginner-nav="prev" disabled>上一步</button>
@@ -93,7 +93,7 @@
 
         <p class="beginner-bridge">
           读完 4 步后，再往下看完整 LangGraph。
-          <a href="#graph">跳到完整 9 节点流程 →</a>
+          <a href="#graph">跳到完整 10 节点流程 →</a>
         </p>
       </section>
 
@@ -121,19 +121,20 @@
             <p class="graph-scroll-hint">横向滑动查看全部节点 →</p>
             <ol class="graph-mainline">
               <li><button class="graph-node is-selected" type="button" data-node-id="normalize" aria-pressed="true"><span><b>01</b><i>输入</i></span><strong>标准化需求</strong><code>normalize_requirement</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
-              <li><button class="graph-node" type="button" data-node-id="weather" aria-pressed="false"><span><b>02</b><i>事实</i></span><strong>提前收集天气</strong><code>collect_weather</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node" type="button" data-node-id="web-intelligence" aria-pressed="false"><span><b>02</b><i>事实</i></span><strong>收集网页旅行情报</strong><code>collect_web_intelligence</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
               <li><button class="graph-node graph-node-plan" type="button" data-node-id="generate" aria-pressed="false"><span><b>03</b><i>生成</i></span><strong>生成候选计划</strong><code>generate_plan</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
-              <li><button class="graph-node graph-node-check" type="button" data-node-id="core-checks" aria-pressed="false"><span><b>04</b><i>核验</i></span><strong>执行核心检查</strong><code>run_budget_checks</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
-              <li><button class="graph-node" type="button" data-node-id="travel-data" aria-pressed="false"><span><b>05</b><i>事实</i></span><strong>收集旅行事实</strong><code>collect_travel_data</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
-              <li><button class="graph-node graph-node-check" type="button" data-node-id="data-checks" aria-pressed="false"><span><b>06</b><i>核验</i></span><strong>核验外部事实</strong><code>run_travel_data_checks</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
-              <li><button class="graph-node graph-node-check" type="button" data-node-id="routes" aria-pressed="false"><span><b>07</b><i>核验</i></span><strong>复核关键路线</strong><code>review_routes</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
-              <li><button class="graph-node graph-node-finish" type="button" data-node-id="finalize" aria-pressed="false"><span><b>09</b><i>输出</i></span><strong>汇总结果</strong><code>finalize</code></button></li>
+              <li><button class="graph-node" type="button" data-node-id="travel-data" aria-pressed="false"><span><b>04</b><i>事实</i></span><strong>收集高德事实</strong><code>collect_travel_data</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="costs" aria-pressed="false"><span><b>05</b><i>计算</i></span><strong>计算费用范围</strong><code>estimate_costs</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="core-checks" aria-pressed="false"><span><b>06</b><i>核验</i></span><strong>执行核心检查</strong><code>run_budget_checks</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="data-checks" aria-pressed="false"><span><b>07</b><i>核验</i></span><strong>核验外部事实</strong><code>run_travel_data_checks</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-check" type="button" data-node-id="routes" aria-pressed="false"><span><b>08</b><i>核验</i></span><strong>复核关键路线</strong><code>review_routes</code></button><span class="graph-arrow" aria-hidden="true">→</span></li>
+              <li><button class="graph-node graph-node-finish" type="button" data-node-id="finalize" aria-pressed="false"><span><b>10</b><i>输出</i></span><strong>汇总结果</strong><code>finalize</code></button></li>
             </ol>
             <div class="revision-rail">
               <div class="revision-trigger revision-trigger-budget"><strong>预算 &gt; 0、检查失败且修订 &lt; 3 次？</strong><span>是 ↓ · 否 → 收集事实</span></div>
-              <button class="revision-node" type="button" data-node-id="revise" aria-pressed="false"><span>08</span><strong>修订候选计划</strong><code>revise_plan</code></button>
+              <button class="revision-node" type="button" data-node-id="revise" aria-pressed="false"><span>09</span><strong>修订候选计划</strong><code>revise_plan</code></button>
               <div class="revision-trigger revision-trigger-facts"><strong>可修订失败且修订 &lt; 3 次？</strong><span>是 ↓ · 否 → 汇总结果</span></div>
-              <div class="revision-return"><span>最多修订 3 次</span><strong>重新回到核心检查</strong><i>↰</i></div>
+              <div class="revision-return"><span>最多修订 3 次</span><strong>重新收集高德事实并计算费用</strong><i>↰</i></div>
             </div>
             <p class="graph-note"><strong>两条出口：</strong>没有阻塞失败 → <code>success</code>；存在不可修订的阻塞失败，或达到三次上限后仍失败 → <code>planning_failure</code>，保留风险候选与人工调整建议。</p>
           </div>
@@ -174,7 +175,7 @@
           <article><span>体验 · 01</span><h3>Displayed Planning Stage 不是真实节点事件</h3><p>当前 Planning API 是同步请求。Web Client 显示的是解释性阶段，不是 LangGraph 的实时流式 trace。</p><strong>下一步：增加事件流或持久化运行记录。</strong></article>
           <article><span>范围 · 02</span><h3>只支持一个住宿基地</h3><p>数据模型预留了 Stay Segment，但当前工作流仍要求恰好一个 Segment，不适合跨区域多晚迁移。</p><strong>下一步：实现多基地分段与 Transfer Day。</strong></article>
           <article><span>知识 · 03</span><h3>RAG 尚未进入在线规划链路</h3><p>Markdown 已可通过 ModelScope Embedding 写入 Qdrant，但生成计划时还没有调用知识检索接口。</p><strong>下一步：生成前检索 Top-K，并保留来源。</strong></article>
-          <article><span>证据 · 04</span><h3>外部数据仍可能缺失</h3><p>高德可能没有营业时间、坐标含糊或天气未覆盖全部日期；此时只能给建议，无法完成强核验。</p><strong>下一步：扩展权威数据源并显示覆盖率。</strong></article>
+          <article><span>证据 · 04</span><h3>外部数据仍可能缺失</h3><p>Tavily 可能没有精确日期天气，高德可能没有营业时间或坐标含糊；此时只能给建议，无法完成强核验。</p><strong>下一步：扩展权威数据源并显示覆盖率。</strong></article>
           <article><span>路线 · 05</span><h3>不是导航级路线规划</h3><p>系统只复核影响可行性的关键路线，不生成逐段公交换乘、实时拥堵或转向导航。</p><strong>下一步：先补全路线证据模型。</strong></article>
           <article><span>部署 · 06</span><h3>还不是公开互联网服务</h3><p>当前适合本地作品演示；匿名访问的限流、配额、账号与滥用防护仍未实现。</p><strong>下一步：公开部署前补齐成本和安全边界。</strong></article>
         </div>
