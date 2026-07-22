@@ -1,14 +1,88 @@
 from datetime import date, datetime, timezone
 import unittest
+import urllib.error
+from unittest.mock import patch
 
 from backend.domain.models import TravelRequirement
 from backend.integrations.web_intelligence import (
     TavilyConfigurationError,
+    TavilyDataError,
     TavilyWebTravelIntelligence,
 )
 
 
 class TavilyWebTravelIntelligenceTests(unittest.TestCase):
+    def test_malformed_results_fail_with_stable_data_error(self) -> None:
+        adapter = TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            http_post=lambda _url, _headers, _body: {"results": "not-a-list"},
+            sleeper=lambda _seconds: None,
+        )
+
+        with self.assertRaisesRegex(TavilyDataError, "malformed results"):
+            adapter.collect(_requirement())
+
+    def test_timeout_retries_once_then_remains_a_timeout(self) -> None:
+        attempts = 0
+        sleeps: list[float] = []
+
+        def timeout_post(_url, _headers, _body):
+            nonlocal attempts
+            attempts += 1
+            raise TimeoutError("provider timeout")
+
+        adapter = TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            http_post=timeout_post,
+            max_retries=1,
+            sleeper=sleeps.append,
+        )
+
+        with self.assertRaises(TimeoutError):
+            adapter.collect(_requirement())
+
+        self.assertEqual(attempts, 2)
+        self.assertEqual(sleeps, [0.5])
+
+    def test_transient_request_failure_is_retried(self) -> None:
+        calls = 0
+        sleeps: list[float] = []
+
+        def flaky_post(_url, _headers, _body):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise OSError("temporary network failure")
+            return {"results": []}
+
+        TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            http_post=flaky_post,
+            max_retries=1,
+            sleeper=sleeps.append,
+        ).collect(_requirement())
+
+        self.assertEqual(calls, 6)
+        self.assertEqual(sleeps, [0.5])
+
+    def test_http_quota_error_retains_status_after_retries_are_exhausted(self) -> None:
+        quota_error = urllib.error.HTTPError(
+            "https://api.tavily.com/search",
+            429,
+            "Too Many Requests",
+            hdrs=None,
+            fp=None,
+        )
+        adapter = TavilyWebTravelIntelligence(
+            api_key="tvly-secret",
+            max_retries=0,
+            sleeper=lambda _seconds: None,
+        )
+
+        with patch("urllib.request.urlopen", side_effect=quota_error):
+            with self.assertRaisesRegex(TavilyDataError, "429"):
+                adapter.collect(_requirement())
+
     def test_collect_uses_focused_queries_retains_sources_and_exact_weather_dates(self) -> None:
         calls: list[tuple[str, dict[str, str], dict[str, object]]] = []
 

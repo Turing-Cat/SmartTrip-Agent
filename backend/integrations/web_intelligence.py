@@ -197,6 +197,10 @@ class TavilyWebTravelIntelligence:
                 if attempt >= self._max_retries:
                     raise
                 self._sleeper(0.5 * (attempt + 1))
+            except _TavilyRetryableError as exc:
+                if attempt >= self._max_retries:
+                    raise TavilyDataError(str(exc)) from exc
+                self._sleeper(0.5 * (attempt + 1))
             except TavilyDataError:
                 raise
             except Exception as exc:

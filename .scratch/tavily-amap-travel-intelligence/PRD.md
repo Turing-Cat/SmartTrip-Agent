@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Implementation: committed as `3bc2f75`; final review follow-up in progress.
+Implementation: complete on the `workflow` branch; two-axis code review passed.
 
 ## Problem Statement
 
