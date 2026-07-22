@@ -21,6 +21,40 @@ from backend.integrations.travel_data import (
 
 
 class AmapTravelDataTests(unittest.TestCase):
+    def test_activity_place_requires_exact_identity_and_city_limited_search(self):
+        place_calls: list[dict[str, str]] = []
+
+        def fake_http_get(url: str, params: dict[str, str]):
+            if not url.endswith("/v3/place/text"):
+                raise AssertionError(f"unexpected URL: {url}")
+            place_calls.append(params)
+            return {
+                "status": "1",
+                "pois": [
+                    {
+                        "name": "宽窄巷子古镇",
+                        "cityname": "乐山市",
+                        "address": "同名景区地址",
+                        "location": "103.7,29.6",
+                        "type": "风景名胜",
+                    }
+                ],
+            }
+
+        requirement = chengdu_demo_requirement()
+        plan = DemoPlanningProvider().create_plan(requirement)
+        provider = AmapTravelDataProvider(
+            api_key="test-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+        )
+
+        pois = provider._collect_activity_pois(plan, "成都市")
+
+        self.assertEqual(pois, ())
+        self.assertTrue(place_calls)
+        self.assertTrue(all(call["citylimit"] == "true" for call in place_calls))
+
     def test_amap_provider_fetches_geographic_and_pricing_evidence_without_weather(self):
         calls: list[tuple[str, dict[str, str]]] = []
 
@@ -243,7 +277,8 @@ class AmapTravelDataTests(unittest.TestCase):
                 return {
                     "status": "1",
                     "pois": [{
-                        "name": keyword.removeprefix("成都") + "（高德名称）",
+                        "name": keyword,
+                        "cityname": "成都市",
                         "address": "地址",
                         "location": "104.08,30.66",
                         "type": "风景名胜",

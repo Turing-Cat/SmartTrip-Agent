@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlparse
 
@@ -32,6 +33,18 @@ Clock = Callable[[], datetime]
 _OFFICIAL_DOMAINS = (".gov.cn", "nmc.cn", "cma.gov.cn")
 _INSTITUTION_HINTS = ("museum", "museums", "org.cn", "edu.cn")
 _WEATHER_WORDS = ("暴雨", "大雨", "中雨", "小雨", "阵雨", "雷雨", "大雪", "中雪", "小雪", "多云", "阴", "晴")
+_MAX_WEATHER_SOURCE_AGE_DAYS = 7
+
+
+@dataclass(frozen=True)
+class _ParsedWeather:
+    condition: str
+    low_temperature: str
+    high_temperature: str
+
+    @property
+    def signature(self) -> tuple[str, str, str]:
+        return self.condition, self.low_temperature, self.high_temperature
 
 
 class TavilyConfigurationError(RuntimeError):
@@ -123,6 +136,7 @@ class TavilyWebTravelIntelligence:
             requirement.start_date,
             requirement.days,
             requirement.preferences,
+            requirement.preference_text,
         )
         cached = self._cache.get(key)
         if cached is not None:
@@ -227,10 +241,11 @@ def _focused_queries(requirement: TravelRequirement) -> tuple[str, ...]:
     destination = requirement.destination
     year = requirement.start_date.year
     tags = "、".join(requirement.preferences) or "经典旅行"
+    preference_text = "、".join(requirement.preference_text or requirement.preferences)
     end_date = requirement.start_date + timedelta(days=requirement.days - 1)
     return (
         f"{destination} {year} 官方文旅 最值得去的旅游景点 推荐 理由",
-        f"{destination} {year} {tags} 旅游地点 推荐 理由",
+        f"{destination} {year} 原始旅行偏好 {preference_text} 偏好标签 {tags} 旅游地点 推荐 理由",
         f"{destination} {year} 当地人体验 美食 文化 自然 推荐",
         f"{destination} {year} 景点 闭馆 施工 预约 限流 最新通知",
         f"{destination} {requirement.start_date.isoformat()} 至 {end_date.isoformat()} 天气预报",
@@ -301,7 +316,7 @@ def _weather_from_sources(
     gaps: list[WeatherEvidenceGap] = []
     for offset in range(requirement.days):
         forecast_date = requirement.start_date + timedelta(days=offset)
-        candidates = [
+        dated_candidates = [
             (source, parsed)
             for source in sources
             if (
@@ -312,8 +327,18 @@ def _weather_from_sources(
                 )
             ) is not None
         ]
+        candidates = [
+            (source, parsed)
+            for source, parsed in dated_candidates
+            if _is_fresh_weather_source(source)
+        ]
         if not candidates:
-            gaps.append(WeatherEvidenceGap(forecast_date, "缺少精确日期且地点明确的天气来源。"))
+            reason = (
+                "天气来源缺少可用发布时间，或发布时间距抓取已超过 7 天。"
+                if dated_candidates
+                else "缺少精确日期且地点明确的天气来源。"
+            )
+            gaps.append(WeatherEvidenceGap(forecast_date, reason))
             continue
         best_authority = max(_source_authority(source) for source, _ in candidates)
         best = [
@@ -321,19 +346,19 @@ def _weather_from_sources(
             for source, parsed in candidates
             if _source_authority(source) == best_authority
         ]
-        signatures = {parsed[:3] for _, parsed in best}
+        signatures = {parsed.signature for _, parsed in best}
         if len(signatures) > 1:
             gaps.append(WeatherEvidenceGap(forecast_date, "同等可信天气来源互相冲突。"))
             continue
-        source, (weather, low_temp, high_temp) = best[0]
+        source, parsed_weather = best[0]
         forecasts.append(
             WeatherForecast(
                 forecast_date=forecast_date,
-                day_weather=weather,
-                night_weather=weather,
-                day_temperature=high_temp,
-                night_temperature=low_temp,
-                report_time=source.published_at or source.retrieved_at,
+                day_weather=parsed_weather.condition,
+                night_weather=parsed_weather.condition,
+                day_temperature=parsed_weather.high_temperature,
+                night_temperature=parsed_weather.low_temperature,
+                report_time=source.published_at or "",
                 sources=(source,),
             )
         )
@@ -353,7 +378,7 @@ def _parse_dated_weather(
     source: SourceProvenance,
     forecast_date: date,
     destination: str,
-) -> tuple[str, str, str] | None:
+) -> _ParsedWeather | None:
     if destination not in source.excerpt:
         return None
     date_tokens = (
@@ -372,7 +397,25 @@ def _parse_dated_weather(
     low, high = (temperatures + ["", ""])[:2]
     if low and high and int(low) > int(high):
         low, high = high, low
-    return weather, low, high
+    return _ParsedWeather(weather, low, high)
+
+
+def _is_fresh_weather_source(source: SourceProvenance) -> bool:
+    published = _iso_date(source.published_at)
+    retrieved = _iso_date(source.retrieved_at)
+    if published is None or retrieved is None:
+        return False
+    age_days = (retrieved - published).days
+    return 0 <= age_days <= _MAX_WEATHER_SOURCE_AGE_DAYS
+
+
+def _iso_date(value: str | None) -> date | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
 
 
 def _source_type(url: str) -> str:

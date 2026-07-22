@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -278,9 +279,19 @@ class AmapTravelDataProvider:
                 keywords=name,
                 city=city,
                 kind="活动",
-                limit=1,
+                limit=5,
             )
-            pois.extend(replace(match, name=name) for match in matches)
+            verified = next(
+                (
+                    match
+                    for match in matches
+                    if _same_place_identity(match.name, name)
+                    if not match.city or _same_city(match.city, city)
+                ),
+                None,
+            )
+            if verified is not None:
+                pois.append(replace(verified, name=name))
         return tuple(pois)
 
     def _collect_restaurant_pois(
@@ -318,6 +329,7 @@ class AmapTravelDataProvider:
             {
                 "keywords": keywords,
                 "city": city,
+                "citylimit": "true",
                 "offset": str(limit),
                 "page": "1",
                 "extensions": "all",
@@ -423,7 +435,22 @@ def _poi_from_dict(data: dict[object, object], kind: str) -> PoiReference:
         rating=rating,
         provider="amap",
         evidence_note=evidence_note,
+        city=_string_field(data, "cityname"),
     )
+
+
+def _same_place_identity(provider_name: str, planned_name: str) -> bool:
+    return _identity_text(provider_name) == _identity_text(planned_name)
+
+
+def _same_city(provider_city: str, requested_city: str) -> bool:
+    return _identity_text(provider_city).removesuffix("市") == _identity_text(
+        requested_city
+    ).removesuffix("市")
+
+
+def _identity_text(value: str) -> str:
+    return re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]+", "", value).casefold()
 
 
 def _optional_float(value: object) -> float | None:

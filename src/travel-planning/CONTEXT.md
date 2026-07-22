@@ -190,7 +190,7 @@ Source-linked destination and dated weather research collected before plan gener
 _Avoid_: Raw Tavily response, geographic authority, model memory
 
 **Destination Research**:
-A set of attributable candidate places, reasons, and access notices shaped by the Travel Anchor and preferences. A candidate becomes geographically trusted only after Provider-backed Place Resolution.
+A set of attributable candidate places, reasons, and access notices shaped by the Travel Anchor, original User Preference, and normalized Preference Tags. A candidate becomes geographically trusted only after Provider-backed Place Resolution.
 _Avoid_: Final itinerary, verified POI, unsourced recommendation
 
 **Source Provenance**:
@@ -206,7 +206,7 @@ Date-aware guidance used while generating activities that commonly fit the desti
 _Avoid_: Weather forecast, deterministic weather result
 
 **Forecast Coverage**:
-The subset of the Travel Date Range for which Web Travel Intelligence contains exact-date, location-matched, non-conflicting weather evidence. Dates outside it carry a Weather Evidence Gap until the traveler reruns planning closer to departure.
+The subset of the Travel Date Range for which Web Travel Intelligence contains exact-date, location-matched, recently published, non-conflicting weather evidence. Dates outside it carry a Weather Evidence Gap until the traveler reruns planning closer to departure.
 _Avoid_: Assumed forecast horizon, entire planning horizon
 
 **Weather Evidence Gap**:
@@ -286,7 +286,7 @@ An explicit Multi-Base Trip day whose primary purpose is moving from one Lodging
 _Avoid_: Day trip, long-distance attraction hop, hidden lodging change
 
 **Travel Requirement**:
-Information the user gives the agent to shape a travel plan, including Travel Anchor, Trip Start Date, trip length, traveler count, budget, preferences, and pace, with optional arrival and departure windows.
+Information the user gives the agent to shape a travel plan, including Travel Anchor, Trip Start Date, trip length, traveler count, budget, original User Preference, derived Preference Tags, and pace, with optional arrival and departure windows. Normalization adds tags without deleting the original text.
 _Avoid_: Form field, query parameter
 
 **Trip Start Date**:

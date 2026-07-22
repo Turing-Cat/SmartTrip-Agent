@@ -28,6 +28,7 @@ class TravelRequirement:
     start_date: date
     arrival_window: TimeWindow | None = None
     departure_window: TimeWindow | None = None
+    preference_text: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -176,6 +177,7 @@ class PoiReference:
     rating: float | None = None
     provider: str = "amap"
     evidence_note: str | None = None
+    city: str = ""
 
 
 @dataclass(frozen=True)

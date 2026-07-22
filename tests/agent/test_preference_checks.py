@@ -120,6 +120,10 @@ class PreferenceCheckTests(unittest.TestCase):
 
         self.assertEqual(provider.interpret_calls, 1)
         self.assertEqual(result.requirement.preferences, ("自然风景",))
+        self.assertEqual(
+            result.requirement.preference_text,
+            ("想要一些规则词库不容易识别的审美体验",),
+        )
 
     def test_workflow_falls_back_to_rule_preferences_when_interpreter_fails(self):
         provider = BrokenPreferenceInterpreterProvider(

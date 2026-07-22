@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-07-22: Preserve Preference Nuance and Reject Weak Provider Identity
+
+Decision: The normalized Travel Requirement keeps the user's original preference text beside Preference Tags. Tavily searches use both. Weather evidence requires a parseable publication date no more than seven days old at retrieval. Amap activity resolution limits search to the requested city and accepts only an exact normalized place-name match; otherwise the activity stays off the spatial diagram.
+
+Reasoning: Review found three ways precise-looking output could outrun its evidence: normalization erased dislikes and nuance, a first fuzzy POI match could inherit the planned name and coordinates, and an old or undated weather page could become a forecast. Each fix preserves uncertainty rather than manufacturing certainty.
+
+Lesson: Normalization should add a stable interpretation without destroying user input, and Provider evidence needs identity and freshness checks before presentation.
+
 ## 2026-07-21: Split Tavily Web Evidence From Amap Geographic Evidence
 
 Decision: Tavily now supplies source-linked Destination Research and exact-date Weather Coverage before generation. Amap remains authoritative for place identity, hotel/restaurant POIs, coordinates and routes. Search snippets never supply trusted coordinates, and missing or conflicting date evidence remains advisory.

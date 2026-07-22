@@ -1,3 +1,12 @@
+export type SourceProvenance = {
+  title: string
+  url: string
+  excerpt: string
+  retrieved_at: string
+  published_at: string | null
+  source_type: 'official' | 'institution' | 'editorial' | 'other'
+}
+
 export type PlanningResponse = {
   status: 'success' | 'planning_failure'
   requirement: {
@@ -61,14 +70,7 @@ export type PlanningResponse = {
       name: string
       reason: string
       access_notice: string | null
-      sources: Array<{
-        title: string
-        url: string
-        excerpt: string
-        retrieved_at: string
-        published_at: string | null
-        source_type: 'official' | 'institution' | 'editorial' | 'other'
-      }>
+      sources: SourceProvenance[]
     }>
     weather_forecasts: Array<{
       forecast_date: string
@@ -77,14 +79,7 @@ export type PlanningResponse = {
       day_temperature: string
       night_temperature: string
       report_time: string
-      sources: Array<{
-        title: string
-        url: string
-        excerpt: string
-        retrieved_at: string
-        published_at: string | null
-        source_type: 'official' | 'institution' | 'editorial' | 'other'
-      }>
+      sources: SourceProvenance[]
     }>
     weather_gaps: Array<{ forecast_date: string; reason: string }>
   } | null

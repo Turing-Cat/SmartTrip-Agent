@@ -24,6 +24,7 @@ from backend.domain.plan_shaping import constrain_boundary_days, date_plan
 from backend.domain.cost_estimation import estimate_costs
 from backend.domain.models import (
     CheckResult,
+    CostEstimate,
     PlanningContext,
     PlaceReference,
     RouteEvidence,
@@ -308,17 +309,21 @@ def _estimate_costs_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     )
     budget_estimate = f"约 {estimate.total_low}-{estimate.total_high} 元"
     return {
-        "check_plan": replace(
-            state["check_plan"],
-            cost_estimate=estimate,
-            budget_estimate=budget_estimate,
-        ),
-        "plan": replace(
-            state["plan"],
-            cost_estimate=estimate,
-            budget_estimate=budget_estimate,
-        ),
+        "check_plan": _replace_cost_estimate(state["check_plan"], estimate, budget_estimate),
+        "plan": _replace_cost_estimate(state["plan"], estimate, budget_estimate),
     }
+
+
+def _replace_cost_estimate(
+    plan: StructuredTravelPlan,
+    estimate: CostEstimate,
+    budget_estimate: str,
+) -> StructuredTravelPlan:
+    return replace(
+        plan,
+        cost_estimate=estimate,
+        budget_estimate=budget_estimate,
+    )
 
 
 def _run_travel_data_checks_node(
@@ -431,6 +436,7 @@ def _normalize_requirement(
         ),
         pace=normalize_pace(requirement.pace),
         start_date=requirement.start_date,
+        preference_text=requirement.preference_text or requirement.preferences,
         arrival_window=requirement.arrival_window,
         departure_window=requirement.departure_window,
     )

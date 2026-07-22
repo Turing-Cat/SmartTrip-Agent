@@ -4,7 +4,7 @@ Read the code in this order:
 
 1. `backend/domain/models.py`
 
-   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, Stay Segments, structured plans, checks, and workflow results. A `StructuredTravelPlan` now owns an ordered `stay_segments` list; the current workflow enforces exactly one segment, whose Travel Anchor, Lodging Base, and days replace the previous global plan fields.
+   Defines the project data shapes: travel requirements, activities, time blocks, travel days, budget ranges, opening-hours findings, Stay Segments, structured plans, checks, and workflow results. `TravelRequirement` keeps both normalized `preferences` tags and the original `preference_text`, because search needs the user's nuance while deterministic checks need stable labels. A `StructuredTravelPlan` now owns an ordered `stay_segments` list; the current workflow enforces exactly one segment, whose Travel Anchor, Lodging Base, and days replace the previous global plan fields.
 
 2. `backend/integrations/planning.py`
 
@@ -24,7 +24,7 @@ Read the code in this order:
 
 6. `backend/integrations/web_intelligence.py`
 
-   Defines the small Web Travel Intelligence seam. `TavilyWebTravelIntelligence` owns the Bearer-authenticated `/search` calls, five focused queries, source ranking, exact-date/location weather parsing, conflict gaps, bounded retries, request limits, safe summary logging, and per-run cache. `DemoWebTravelIntelligence` provides the deterministic offline contract without network quota. Tavily result fields do not leak into workflow code.
+   Defines the small Web Travel Intelligence seam. `TavilyWebTravelIntelligence` owns the Bearer-authenticated `/search` calls, five focused queries shaped by both original preference text and normalized tags, source ranking, exact-date/location weather parsing, publication-freshness filtering, conflict gaps, bounded retries, request limits, safe summary logging, and per-run cache. `DemoWebTravelIntelligence` provides the deterministic offline contract without network quota. Tavily result fields do not leak into workflow code.
 
 7. `backend/domain/cost_estimation.py`
 
@@ -40,11 +40,11 @@ Read the code in this order:
 
    `domain/checks/travel_data_checks.py` holds the checks that need collected external data: date-matched weather (advisory on forecast gaps), opening hours, and Route Review, which selects at most two explicitly long-distance legs, treats missing route evidence as advisory, and revises only verified routes over four hours.
 
-   This split exists so the graph topology (9 small, linear nodes) stays easy to read separately from the check rules (six independently testable domains); see `docs/DECISIONS.md` for the reasoning.
+   This split exists so the graph topology (10 small nodes plus one bounded revision loop) stays easy to read separately from the check rules (six independently testable domains); see `docs/DECISIONS.md` for the reasoning.
 
 9. `backend/integrations/travel_data.py`
 
-   Owns geographic evidence. The active Amap path geocodes the Travel Anchor, resolves plan activities, collects restaurants and hotels, retains optional consumption/rating evidence, and computes distance facts. Hotel consumption is labeled as reference-only, never live room price or inventory. Weather is no longer collected from Amap in the Planning Workflow. `DemoTravelDataProvider` supplies fixed Major Place coordinates for offline runs.
+   Owns geographic evidence. The active Amap path geocodes the Travel Anchor, resolves plan activities with city-limited search plus exact normalized identity checks, collects restaurants and hotels, retains optional consumption/rating evidence, and computes distance facts. Similar-name or wrong-city activity POIs are omitted rather than relabeled with the planned name. Hotel consumption is labeled as reference-only, never live room price or inventory. Weather is no longer collected from Amap in the Planning Workflow. `DemoTravelDataProvider` supplies fixed Major Place coordinates for offline runs.
 
 10. `backend/integrations/route_tool.py`
 
@@ -87,8 +87,8 @@ Read the code in this order:
 - `tests/domain/test_stay_segment_contract.py` verifies the exactly-one Stay Segment domain invariant.
 - `tests/cli/test_cli_planning_workflow.py` verifies the visible CLI and structured workflow skeleton.
 - `tests/integrations/test_deepseek_generation.py` verifies the DeepSeek request shape, one-shot structure repair, clear configuration failures, DeepSeek-backed preference interpretation, and preference normalization through the workflow.
-- `tests/integrations/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, structured travel data collection, and non-POI activity filtering before Amap distance estimation.
-- `tests/integrations/test_tavily_web_intelligence.py` verifies bounded focused searches, Bearer authentication, cache reuse, source retention/ranking, exact-date weather parsing, undated gaps, and equally authoritative conflicts.
+- `tests/integrations/test_amap_travel_data.py` verifies fake Amap responses, clear Amap configuration failures, structured travel data collection, city-limited exact activity identity, and non-POI activity filtering before Amap distance estimation.
+- `tests/integrations/test_tavily_web_intelligence.py` verifies bounded focused searches, original-text/tag retention, Bearer authentication, cache reuse, source retention/ranking, exact-date weather parsing, missing/stale publication gaps, and equally authoritative conflicts.
 - `tests/domain/test_cost_estimation.py` verifies occupancy/night arithmetic, local consumption baselines, outlier filtering, one-day lodging, fallbacks, provenance, confidence, and total arithmetic.
 - `tests/agent/test_travel_intelligence_workflow.py` verifies the full evidence order, Tavily reuse, plan-dependent Amap recollection, model-cost replacement, and cost recomputation across revision.
 - `tests/agent/test_budget_workflow.py` verifies budget ranges, over-budget revision, retry limits, missing budget, missing estimates, and range-crossing advisory behavior.

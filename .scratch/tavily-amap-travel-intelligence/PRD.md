@@ -1,6 +1,8 @@
 # Tavily and Amap Travel Intelligence Execution PRD
 
-Status: ready-for-human
+Status: ready-for-agent
+
+Implementation: committed as `3bc2f75`; final review follow-up in progress.
 
 ## Problem Statement
 
