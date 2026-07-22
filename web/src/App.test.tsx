@@ -129,6 +129,42 @@ test('traveler can generate a demo plan and see its title', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('计划摘要已复制。')
 })
 
+test('traveler does not see the internal travel-intelligence source panel', async () => {
+  const plan = {
+    ...successfulPlan(),
+    travel_intelligence: {
+      recommendations: [
+        {
+          name: '宽窄巷子',
+          reason: '可了解成都老街区。',
+          access_notice: null,
+          sources: [
+            {
+              title: '成都文旅资料',
+              url: 'https://example.com/chengdu',
+              source_type: 'official',
+            },
+          ],
+        },
+      ],
+      weather_forecasts: [],
+      weather_gaps: [],
+    },
+  }
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(plan), { status: 200 }),
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '生成并核验计划' }))
+
+  expect(await screen.findByRole('heading', { name: '成都 4 日计划' })).toBeInTheDocument()
+  expect(screen.queryByText('来源可核对')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('旅行情报来源')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /成都文旅资料/ })).not.toBeInTheDocument()
+})
+
 test('traveler cannot submit a trip that starts before today', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch')
   const user = userEvent.setup()

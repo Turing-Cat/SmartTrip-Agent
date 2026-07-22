@@ -231,14 +231,6 @@ button:disabled { cursor: wait; opacity: .68; }
 .cost-list div { display: grid; gap: 4px; }
 .cost-list small { max-width: 220px; color: var(--muted); line-height: 1.45; }
 .cost-list em { width: fit-content; border-radius: 999px; background: #edf4ec; color: var(--forest-deep); font-size: 10px; font-style: normal; padding: 2px 7px; }
-.evidence-panel { padding: 22px; border: 1px solid var(--line); border-radius: 20px; background: #fffdf8; }
-.evidence-panel h3 { margin: 3px 0 14px; }
-.research-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.research-list li { padding: 13px; border-radius: 14px; background: #f5f2e9; }
-.research-list p, .weather-evidence p { margin: 5px 0; line-height: 1.55; }
-.research-list a, .weather-evidence a { color: var(--forest-deep); font-size: 11px; }
-.weather-evidence { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.evidence-warning { color: #945129; }
 .check-list li { display: block; }
 .check-list p { margin: 0 0 3px; color: var(--ink); font-weight: 800; }
 .check-list span { color: var(--muted); font-size: 11px; line-height: 1.5; }

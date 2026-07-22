@@ -671,3 +671,11 @@ Decision: Replace the complete Organic workbench and booklet styling with the re
 Reasoning: The Organic theme was internally coherent but no longer matched the explicit product direction. Material Design requires more than recoloring: spacing, component geometry, interaction feedback, shadow levels, map graphics, responsive behavior, and the exported artifact must all use the same system. Keeping the deterministic coordinate projection and shared SVG preserves factual and testing boundaries while allowing the presentation layer to change completely.
 
 Lesson: A theme migration is complete only when every state and exported surface changes together. Tokens prevent random spacing and shadows; shared semantic content and deterministic map layout allow visual redesign without creating a second planning truth.
+
+## 2026-07-22: Keep Travel Intelligence Sources Internal to the Result Page
+
+Decision: Remove the traveler-facing “来源可核对” Destination Research and weather-source panel from the Web result. Continue collecting, retaining, and using Tavily evidence in the Planning Workflow, API contract, generation context, and deterministic checks; keep the visible result focused on the itinerary, cost estimate, and concise Check Summary.
+
+Reasoning: The full source list duplicated internal evidence detail inside an already long itinerary and competed with the user's primary task of reading the plan. Removing its presentation is narrower than removing evidence: weather coverage and recommendation provenance still protect planning quality and remain available to other trusted consumers of the API.
+
+Lesson: Evidence collection and evidence presentation are separate product decisions. A UI can reduce cognitive load without weakening verification, provided the evidence boundary remains intact and tests prove that only the presentation changed.
