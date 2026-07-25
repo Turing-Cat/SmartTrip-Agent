@@ -25,9 +25,11 @@ from backend.domain.cost_estimation import estimate_costs
 from backend.domain.models import (
     CheckResult,
     CostEstimate,
+    DestinationKnowledgeResult,
     PlanningContext,
     PlaceReference,
     RouteEvidence,
+    RetrievedKnowledgeChunk,
     StructuredTravelPlan,
     TravelDataBundle,
     TravelRequirement,
@@ -64,6 +66,24 @@ class WebTravelIntelligence(Protocol):
         """Collect source-linked destination research and dated weather evidence."""
 
 
+class DestinationKnowledgeRetriever(Protocol):
+    def retrieve(
+        self,
+        requirement: TravelRequirement,
+        region_key: str,
+    ) -> DestinationKnowledgeResult:
+        """Retrieve reviewed knowledge after a hard region filter."""
+
+
+class KnowledgeRelevanceEvaluator(Protocol):
+    def evaluate_knowledge_relevance(
+        self,
+        requirement: TravelRequirement,
+        candidates: tuple[RetrievedKnowledgeChunk, ...],
+    ) -> tuple[RetrievedKnowledgeChunk, ...]:
+        """Keep only candidates relevant to this destination and travel intent."""
+
+
 class RouteTool(Protocol):
     def route(self, origin: PlaceReference, destination: PlaceReference, mode: str) -> RouteEvidence: ...
 
@@ -73,11 +93,15 @@ class PlanningWorkflowState(TypedDict, total=False):
     provider: PlanningProvider
     travel_data_provider: TravelDataProvider | None
     web_intelligence_provider: WebTravelIntelligence
+    knowledge_retriever: DestinationKnowledgeRetriever | None
+    knowledge_relevance_evaluator: KnowledgeRelevanceEvaluator | None
     route_tool: RouteTool | None
     plan: StructuredTravelPlan
     check_plan: StructuredTravelPlan
     weather_coverage: WeatherCoverage | None
     web_intelligence: WebTravelIntelligenceResult
+    destination_knowledge_candidates: DestinationKnowledgeResult
+    destination_knowledge: DestinationKnowledgeResult
     planning_context: PlanningContext
     checks: tuple[CheckResult, ...]
     travel_data: TravelDataBundle | None
@@ -90,6 +114,8 @@ def run_planning_workflow(
     provider: PlanningProvider | None = None,
     travel_data_provider: TravelDataProvider | None = None,
     web_intelligence_provider: WebTravelIntelligence | None = None,
+    knowledge_retriever: DestinationKnowledgeRetriever | None = None,
+    knowledge_relevance_evaluator: KnowledgeRelevanceEvaluator | None = None,
     route_tool: RouteTool | None = None,
 ) -> WorkflowResult:
     active_provider = provider or DemoPlanningProvider()
@@ -118,6 +144,10 @@ def run_planning_workflow(
                 "provider": active_provider,
                 "travel_data_provider": travel_data_provider,
                 "web_intelligence_provider": active_web_intelligence,
+                "knowledge_retriever": knowledge_retriever,
+                "knowledge_relevance_evaluator": (
+                    knowledge_relevance_evaluator or active_provider
+                ),
                 "route_tool": active_route_tool,
             }
         )
@@ -136,20 +166,33 @@ def run_planning_workflow(
 @lru_cache(maxsize=1)
 def build_planning_graph() -> Any:
     graph = StateGraph(PlanningWorkflowState)
-    graph.add_node("normalize_requirement", _timed_node("normalize_requirement", _normalize_requirement_node))
-    graph.add_node("collect_web_intelligence", _timed_node("collect_web_intelligence", _collect_web_intelligence_node))
-    graph.add_node("generate_plan", _timed_node("generate_plan", _generate_plan_node))
-    graph.add_node("collect_travel_data", _timed_node("collect_travel_data", _collect_travel_data_node))
-    graph.add_node("estimate_costs", _timed_node("estimate_costs", _estimate_costs_node))
-    graph.add_node("run_budget_checks", _timed_node("run_budget_checks", _run_budget_checks_node))
-    graph.add_node("run_travel_data_checks", _timed_node("run_travel_data_checks", _run_travel_data_checks_node))
-    graph.add_node("review_routes", _timed_node("review_routes", _review_routes_node))
-    graph.add_node("revise_plan", _timed_node("revise_plan", _revise_plan_node))
-    graph.add_node("finalize", _timed_node("finalize", _finalize_node))
+    nodes = (
+        ("normalize_requirement", _normalize_requirement_node),
+        ("retrieve_destination_knowledge", _retrieve_destination_knowledge_node),
+        ("evaluate_knowledge_relevance", _evaluate_knowledge_relevance_node),
+        ("collect_web_intelligence", _collect_web_intelligence_node),
+        ("prepare_planning_context", _prepare_planning_context_node),
+        ("generate_plan", _generate_plan_node),
+        ("collect_travel_data", _collect_travel_data_node),
+        ("estimate_costs", _estimate_costs_node),
+        ("run_budget_checks", _run_budget_checks_node),
+        ("run_travel_data_checks", _run_travel_data_checks_node),
+        ("review_routes", _review_routes_node),
+        ("revise_plan", _revise_plan_node),
+        ("finalize", _finalize_node),
+    )
+    for name, node in nodes:
+        graph.add_node(name, _timed_node(name, node))
 
     graph.add_edge(START, "normalize_requirement")
     graph.add_edge("normalize_requirement", "collect_web_intelligence")
-    graph.add_edge("collect_web_intelligence", "generate_plan")
+    graph.add_edge("normalize_requirement", "retrieve_destination_knowledge")
+    graph.add_edge("retrieve_destination_knowledge", "evaluate_knowledge_relevance")
+    graph.add_edge(
+        ["collect_web_intelligence", "evaluate_knowledge_relevance"],
+        "prepare_planning_context",
+    )
+    graph.add_edge("prepare_planning_context", "generate_plan")
     graph.add_edge("generate_plan", "collect_travel_data")
     graph.add_edge("collect_travel_data", "estimate_costs")
     graph.add_edge("estimate_costs", "run_budget_checks")
@@ -223,6 +266,102 @@ def _generate_plan_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     return {"plan": plan, "check_plan": check_plan, "revision_attempts": 0}
 
 
+def _retrieve_destination_knowledge_node(
+    state: PlanningWorkflowState,
+) -> PlanningWorkflowState:
+    retriever = state.get("knowledge_retriever")
+    if retriever is None:
+        return {
+            "destination_knowledge_candidates": _knowledge_without_chunks(
+                "not_covered"
+            )
+        }
+    resolve_region = getattr(
+        state.get("travel_data_provider"),
+        "resolve_destination_region",
+        None,
+    )
+    if not callable(resolve_region):
+        raise RuntimeError(
+            "Destination knowledge retrieval requires a destination region resolver."
+        )
+    region_key = resolve_region(state["requirement"].destination)
+    result = retriever.retrieve(state["requirement"], region_key)
+    logger.info(
+        "agent.knowledge.retrieved status=%s region=%s candidates=%s",
+        result.status,
+        result.region_key,
+        len(result.chunks),
+    )
+    return {"destination_knowledge_candidates": result}
+
+
+def _evaluate_knowledge_relevance_node(
+    state: PlanningWorkflowState,
+) -> PlanningWorkflowState:
+    candidates = state["destination_knowledge_candidates"]
+    if not candidates.chunks:
+        return {"destination_knowledge": candidates}
+    evaluator = state.get("knowledge_relevance_evaluator")
+    evaluate = getattr(evaluator, "evaluate_knowledge_relevance", None)
+    if not callable(evaluate):
+        return {
+            "destination_knowledge": _knowledge_without_chunks(
+                "evaluation_failed",
+                candidates.region_key,
+            )
+        }
+    try:
+        relevant = tuple(evaluate(state["requirement"], candidates.chunks))
+    except Exception as exc:
+        logger.warning(
+            "agent.knowledge.evaluation_failed error_type=%s",
+            type(exc).__name__,
+        )
+        return {
+            "destination_knowledge": _knowledge_without_chunks(
+                "evaluation_failed",
+                candidates.region_key,
+            )
+        }
+    approved = _approved_candidate_chunks(candidates.chunks, relevant)
+    result = DestinationKnowledgeResult(
+        status="retrieved" if approved else "no_relevant_match",
+        region_key=candidates.region_key,
+        chunks=approved,
+    )
+    logger.info(
+        "agent.knowledge.evaluated status=%s approved=%s",
+        result.status,
+        len(result.chunks),
+    )
+    return {"destination_knowledge": result}
+
+
+def _knowledge_without_chunks(
+    status: Literal["not_covered", "no_relevant_match", "evaluation_failed"],
+    region_key: str = "",
+) -> DestinationKnowledgeResult:
+    return DestinationKnowledgeResult(
+        status=status,
+        region_key=region_key,
+        chunks=(),
+    )
+
+
+def _approved_candidate_chunks(
+    candidates: tuple[RetrievedKnowledgeChunk, ...],
+    relevant: tuple[RetrievedKnowledgeChunk, ...],
+) -> tuple[RetrievedKnowledgeChunk, ...]:
+    candidate_by_id = {chunk.id: chunk for chunk in candidates}
+    approved_ids = {chunk.id for chunk in relevant}
+    return tuple(
+        chunk
+        for chunk_id, chunk in candidate_by_id.items()
+        if chunk_id in approved_ids
+    )
+
+
 def _collect_web_intelligence_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
     intelligence = state["web_intelligence_provider"].collect(state["requirement"])
     coverage = intelligence.weather_coverage
@@ -237,11 +376,21 @@ def _collect_web_intelligence_node(state: PlanningWorkflowState) -> PlanningWork
     return {
         "weather_coverage": coverage,
         "web_intelligence": intelligence,
+    }
+
+
+def _prepare_planning_context_node(
+    state: PlanningWorkflowState,
+) -> PlanningWorkflowState:
+    intelligence = state["web_intelligence"]
+    knowledge = state["destination_knowledge"]
+    return {
         "planning_context": PlanningContext(
             destination_research=intelligence.recommendations,
-            weather_coverage=coverage,
+            weather_coverage=intelligence.weather_coverage,
             weather_gaps=intelligence.weather_gaps,
-        ),
+            destination_knowledge=knowledge.chunks,
+        )
     }
 
 
@@ -394,6 +543,7 @@ def _finalize_node(state: PlanningWorkflowState) -> PlanningWorkflowState:
             risky_candidate=bool(failures),
             manual_adjustment_suggestions=manual_adjustment_suggestions(failures),
             web_intelligence=state.get("web_intelligence"),
+            destination_knowledge=state.get("destination_knowledge"),
         )
     }
 

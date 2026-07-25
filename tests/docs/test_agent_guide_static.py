@@ -18,7 +18,7 @@ class StandaloneAgentGuideTests(unittest.TestCase):
         self.assertIn('href="./styles.css"', html)
         self.assertIn('src="./script.js"', html)
         self.assertNotRegex(html, r'https?://')
-        self.assertEqual(len(re.findall(r'data-node-id="[^"]+"', html)), 10)
+        self.assertEqual(len(re.findall(r'data-node-id="[^"]+"', html)), 13)
         self.assertIn("5 分钟入门：先别看代码", html)
         self.assertIn("data-beginner-step", html)
         self.assertIn("LangGraph 怎样处理一次请求？", html)

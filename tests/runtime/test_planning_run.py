@@ -9,6 +9,9 @@ from backend.integrations.planning import (
     DeepSeekConfigurationError,
     DeepSeekGenerationError,
 )
+from backend.integrations.destination_knowledge import (
+    DestinationKnowledgeConfigurationError,
+)
 from backend.runtime.planning_run import (
     PlanningRunConfigurationError,
     PlanningRunOptions,
@@ -27,6 +30,7 @@ class PlanningRunTests(unittest.TestCase):
                 planning_provider="demo",
                 travel_data_provider="demo",
                 web_intelligence_provider="demo",
+                knowledge_provider="none",
             ),
         )
         self.assertEqual(
@@ -35,6 +39,7 @@ class PlanningRunTests(unittest.TestCase):
                 planning_provider="deepseek",
                 travel_data_provider="amap",
                 web_intelligence_provider="tavily",
+                knowledge_provider="qdrant",
             ),
         )
 
@@ -42,15 +47,25 @@ class PlanningRunTests(unittest.TestCase):
         planning_provider = object()
         travel_data_provider = object()
         web_intelligence_provider = object()
+        knowledge_retriever = object()
         captured: dict[str, object] = {}
         expected_result = object()
 
-        def workflow_runner(requirement, provider, travel_data_provider, web_intelligence_provider):
+        def workflow_runner(
+            requirement,
+            provider,
+            travel_data_provider,
+            web_intelligence_provider,
+            knowledge_retriever,
+            knowledge_relevance_evaluator,
+        ):
             captured.update(
                 requirement=requirement,
                 provider=provider,
                 travel_data_provider=travel_data_provider,
                 web_intelligence_provider=web_intelligence_provider,
+                knowledge_retriever=knowledge_retriever,
+                knowledge_relevance_evaluator=knowledge_relevance_evaluator,
             )
             return expected_result
 
@@ -67,6 +82,10 @@ class PlanningRunTests(unittest.TestCase):
                 "backend.runtime.planning_run.TavilyWebTravelIntelligence.from_env",
                 return_value=web_intelligence_provider,
             ),
+            patch(
+                "backend.runtime.planning_run.QdrantDestinationKnowledgeRetriever.from_env",
+                return_value=knowledge_retriever,
+            ),
         ):
             result = run_planning(
                 chengdu_demo_requirement(),
@@ -78,6 +97,8 @@ class PlanningRunTests(unittest.TestCase):
         self.assertIs(captured["provider"], planning_provider)
         self.assertIs(captured["travel_data_provider"], travel_data_provider)
         self.assertIs(captured["web_intelligence_provider"], web_intelligence_provider)
+        self.assertIs(captured["knowledge_retriever"], knowledge_retriever)
+        self.assertIs(captured["knowledge_relevance_evaluator"], planning_provider)
 
     def test_configuration_errors_use_runtime_taxonomy(self) -> None:
         with patch(
@@ -85,6 +106,27 @@ class PlanningRunTests(unittest.TestCase):
             side_effect=DeepSeekConfigurationError("missing key"),
         ):
             with self.assertRaises(PlanningRunConfigurationError):
+                run_planning(chengdu_demo_requirement(), options_for_mode("real"))
+
+        with patch(
+            "backend.runtime.planning_run.QdrantDestinationKnowledgeRetriever.from_env",
+            side_effect=DestinationKnowledgeConfigurationError("missing qdrant key"),
+        ):
+            with (
+                patch(
+                    "backend.runtime.planning_run.DeepSeekPlanningProvider.from_env",
+                    return_value=object(),
+                ),
+                patch(
+                    "backend.runtime.planning_run.AmapTravelDataProvider.from_env",
+                    return_value=object(),
+                ),
+                patch(
+                    "backend.runtime.planning_run.TavilyWebTravelIntelligence.from_env",
+                    return_value=object(),
+                ),
+                self.assertRaises(PlanningRunConfigurationError),
+            ):
                 run_planning(chengdu_demo_requirement(), options_for_mode("real"))
 
     def test_provider_and_timeout_errors_use_runtime_taxonomy(self) -> None:

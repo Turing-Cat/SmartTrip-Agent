@@ -161,10 +161,34 @@ class WebTravelIntelligenceResult:
 
 
 @dataclass(frozen=True)
+class RetrievedKnowledgeChunk:
+    id: str
+    title: str
+    content: str
+    source_path: str
+    region: str
+    region_key: str
+    score: float
+
+
+@dataclass(frozen=True)
+class DestinationKnowledgeResult:
+    status: Literal[
+        "retrieved",
+        "not_covered",
+        "no_relevant_match",
+        "evaluation_failed",
+    ]
+    region_key: str
+    chunks: tuple[RetrievedKnowledgeChunk, ...]
+
+
+@dataclass(frozen=True)
 class PlanningContext:
     destination_research: tuple[DestinationRecommendation, ...]
     weather_coverage: WeatherCoverage
     weather_gaps: tuple[WeatherEvidenceGap, ...]
+    destination_knowledge: tuple[RetrievedKnowledgeChunk, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -262,3 +286,4 @@ class WorkflowResult:
     risky_candidate: bool = False
     manual_adjustment_suggestions: tuple[str, ...] = ()
     web_intelligence: WebTravelIntelligenceResult | None = None
+    destination_knowledge: DestinationKnowledgeResult | None = None

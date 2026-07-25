@@ -1,0 +1,429 @@
+<mxfile host="Electron" pages="2">
+  <diagram id="agent-main-flow" name="01 Agent 总流程">
+    <mxGraphModel dx="1867" dy="1389" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="3900" pageHeight="1250" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p1-title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#1f2937;" value="Smart Travel Planning Agent · 完整执行流程" vertex="1">
+          <mxGeometry height="40" width="780" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#4b5563;" value="真实代码基准：backend/runtime/planning_run.py → backend/agent/workflow.py。节点内的「调用」表示该 LangGraph 节点实际执行的 Provider / Tool / 领域函数。" vertex="1">
+          <mxGeometry height="30" width="1150" x="40" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-legend" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9ca3af;verticalAlign=top;fontStyle=1;fontSize=12;container=1;pointerEvents=0;" value="图例" vertex="1">
+          <mxGeometry height="100" width="780" x="3070" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-blue" parent="p1-legend" style="rounded=1;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="18" width="34" x="20" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-blue-t" parent="p1-legend" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" value="工作流节点" vertex="1">
+          <mxGeometry height="26" width="90" x="62" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-purple" parent="p1-legend" style="rounded=1;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="" vertex="1">
+          <mxGeometry height="18" width="34" x="170" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-purple-t" parent="p1-legend" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" value="模型调用" vertex="1">
+          <mxGeometry height="26" width="80" x="212" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-orange" parent="p1-legend" style="rounded=1;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="" vertex="1">
+          <mxGeometry height="18" width="34" x="310" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-orange-t" parent="p1-legend" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" value="外部取证" vertex="1">
+          <mxGeometry height="26" width="80" x="352" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-yellow" parent="p1-legend" style="rhombus;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="" vertex="1">
+          <mxGeometry height="26" width="34" x="450" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-yellow-t" parent="p1-legend" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" value="分支判断" vertex="1">
+          <mxGeometry height="26" width="80" x="492" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-green" parent="p1-legend" style="rounded=1;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="" vertex="1">
+          <mxGeometry height="18" width="34" x="590" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-leg-green-t" parent="p1-legend" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" value="输入 / 输出" vertex="1">
+          <mxGeometry height="26" width="100" x="632" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-entry" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="&lt;b&gt;用户发起规划&lt;/b&gt;&#xa;Web Planning Console / CLI" vertex="1">
+          <mxGeometry height="80" width="220" x="40" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-runtime" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" value="&lt;b&gt;Runtime 组装适配器&lt;/b&gt;&#xa;run_planning()&#xa;Real：DeepSeek + Amap + Tavily + Qdrant&#xa;Demo：固定本地 Provider" vertex="1">
+          <mxGeometry height="120" width="260" x="310" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-invoke" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;启动 LangGraph&lt;/b&gt;&#xa;run_planning_workflow()&#xa;graph.invoke(initial State)" vertex="1">
+          <mxGeometry height="100" width="230" x="620" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n01" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;01 标准化需求&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;normalize_requirement&lt;/font&gt;&#xa;调用：provider.interpret_preferences()&#xa;回退：normalize_preference_tags() + normalize_pace()" vertex="1">
+          <mxGeometry height="140" width="290" x="900" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-parallel-note" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#7c3aed;" value="并行执行" vertex="1">
+          <mxGeometry height="30" width="80" x="1200" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n02" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" value="&lt;b&gt;02 检索目的地知识&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;retrieve_destination_knowledge&lt;/font&gt;&#xa;调用：Amap.resolve_destination_region()&#xa;QdrantRetriever.retrieve()&#xa;内部：count → Embedding → query_points" vertex="1">
+          <mxGeometry height="150" width="310" x="1280" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n03" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="&lt;b&gt;03 复核知识相关性&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;evaluate_knowledge_relevance&lt;/font&gt;&#xa;调用：DeepSeekPlanningProvider.&#xa;evaluate_knowledge_relevance()&#xa;失败：fail-closed，知识为空" vertex="1">
+          <mxGeometry height="150" width="310" x="1640" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n04" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" value="&lt;b&gt;04 收集网页旅行情报&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;collect_web_intelligence&lt;/font&gt;&#xa;调用：TavilyWebTravelIntelligence.collect()&#xa;产出：推荐、Forecast Coverage、Weather Gaps" vertex="1">
+          <mxGeometry height="140" width="310" x="1280" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n05" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;05 准备规划上下文&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;prepare_planning_context&lt;/font&gt;&#xa;调用：PlanningContext(...)&#xa;汇合：审核知识 + Tavily 推荐 + 天气证据" vertex="1">
+          <mxGeometry height="130" width="290" x="2020" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n06" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="&lt;b&gt;06 生成候选计划&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;generate_plan&lt;/font&gt;&#xa;调用：provider.create_plan()&#xa;随后：date_plan()&#xa;+ constrain_boundary_days()" vertex="1">
+          <mxGeometry height="130" width="270" x="2360" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n07" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" value="&lt;b&gt;07 收集高德事实&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;collect_travel_data&lt;/font&gt;&#xa;调用：AmapTravelDataProvider.collect()&#xa;地点、POI、消费参考、距离&#xa;修订后会重新调用" vertex="1">
+          <mxGeometry height="150" width="290" x="2680" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n08" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;08 计算费用范围&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;estimate_costs&lt;/font&gt;&#xa;调用：domain.estimate_costs()&#xa;纯代码计算，无网络请求&#xa;写回 plan / check_plan" vertex="1">
+          <mxGeometry height="150" width="270" x="3020" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n09" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;09 执行核心检查&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;run_budget_checks&lt;/font&gt;&#xa;调用：run_skeleton_checks()&#xa;预算、节奏、偏好、首尾日&#xa;纯代码裁判" vertex="1">
+          <mxGeometry height="150" width="250" x="3340" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-d-budget" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;fontStyle=1;" value="预算 &gt; 0&#xa;且阻塞失败&#xa;且修订 &lt; 3？" vertex="1">
+          <mxGeometry height="140" width="190" x="3650" y="165" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;10 核验外部事实&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;run_travel_data_checks&lt;/font&gt;&#xa;调用：append_travel_data_checks()&#xa;天气、营业状态、距离证据&#xa;缺证据通常为 advisory" vertex="1">
+          <mxGeometry height="150" width="270" x="3340" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" value="&lt;b&gt;11 复核关键路线&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;review_routes&lt;/font&gt;&#xa;调用：run_route_review()&#xa;→ AmapRouteIntelligenceTool.route()&#xa;仅查询 Route-Critical Legs" vertex="1">
+          <mxGeometry height="150" width="290" x="3000" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-d-revise" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;fontStyle=1;" value="存在可修订的&#xa;阻塞失败&#xa;且修订 &lt; 3？" vertex="1">
+          <mxGeometry height="140" width="190" x="2720" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="&lt;b&gt;12 修订候选计划&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;revise_plan&lt;/font&gt;&#xa;调用：provider.revise_plan()&#xa;输入：失败消息 + 原 Planning Context&#xa;随后：date_plan() + 首尾日约束" vertex="1">
+          <mxGeometry height="160" width="310" x="2940" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-loop-note" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#9673a6;dashed=1;fontSize=12;" value="修订后不重新做 RAG / Tavily；复用 Planning Context，&#xa;但必须重新调用高德取证与费用计算。" vertex="1">
+          <mxGeometry height="70" width="410" x="2570" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-n13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;13 汇总结果&lt;/b&gt;&#xa;&lt;font color=&quot;#4b5563&quot;&gt;finalize&lt;/font&gt;&#xa;调用：blocking_failures()&#xa;+ manual_adjustment_suggestions()&#xa;构造 WorkflowResult" vertex="1">
+          <mxGeometry height="150" width="270" x="2380" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-result" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;WorkflowResult&lt;/b&gt;&#xa;success：Checked Plan&#xa;planning_failure：Risky Candidate&#xa;+ 检查摘要 + 人工调整建议" vertex="1">
+          <mxGeometry height="150" width="280" x="2040" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-output" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;对外呈现&lt;/b&gt;&#xa;API：planning_response_from_result()&#xa;CLI：render_result()&#xa;Web Client：结构化行程 / 检查 / 导出" vertex="1">
+          <mxGeometry height="150" width="310" x="1670" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-error" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;dashed=1;fontSize=12;" value="&lt;b&gt;异常不是 Risky Candidate&lt;/b&gt;&#xa;Runtime 将配置 / Provider / Timeout&#xa;分别映射为稳定错误类型；API 再返回稳定错误体。" vertex="1">
+          <mxGeometry height="120" width="330" x="310" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e01" edge="1" parent="1" source="p1-entry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-runtime" value="PlanningRequest / CLI requirement">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e02" edge="1" parent="1" source="p1-runtime" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-invoke" value="构造 Provider / Tool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e03" edge="1" parent="1" source="p1-invoke" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n01" value="initial State">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e04" edge="1" parent="1" source="p1-n01" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.75;exitY=0;entryX=0;entryY=0.5;" target="p1-n02" value="规范化 requirement">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e05" edge="1" parent="1" source="p1-n01" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.75;exitY=1;entryX=0;entryY=0.5;" target="p1-n04" value="规范化 requirement">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e06" edge="1" parent="1" source="p1-n02" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n03" value="region-filtered candidates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e07" edge="1" parent="1" source="p1-n03" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.65;entryX=0;entryY=0.25;" target="p1-n05" value="approved knowledge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e08" edge="1" parent="1" source="p1-n04" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.4;entryX=0;entryY=0.75;" target="p1-n05" value="web intelligence + weather">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e09" edge="1" parent="1" source="p1-n05" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n06" value="Planning Context">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e10" edge="1" parent="1" source="p1-n06" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n07" value="plan + check_plan">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e11" edge="1" parent="1" source="p1-n07" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n08" value="TravelDataBundle">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e12" edge="1" parent="1" source="p1-n08" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n09" value="CostEstimate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e13" edge="1" parent="1" source="p1-n09" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-d-budget" value="checks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e14" edge="1" parent="1" source="p1-d-budget" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.75;exitY=1;entryX=1;entryY=0.35;" target="p1-n10" value="否：继续取证检查">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3790" y="440" />
+              <mxPoint x="3670" y="440" />
+              <mxPoint x="3670" y="570" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1-e15" edge="1" parent="1" source="p1-d-budget" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.7;entryX=1;entryY=0.5;" target="p1-n12" value="是：预算修订">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3860" y="930" />
+              <mxPoint x="3290" y="930" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1-e16" edge="1" parent="1" source="p1-n10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n11" value="追加 checks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e17" edge="1" parent="1" source="p1-n11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-d-revise" value="路线结论（可选）">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e18" edge="1" parent="1" source="p1-d-revise" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-n13" value="否：成功或已到上限">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e19" edge="1" parent="1" source="p1-d-revise" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" target="p1-n12" value="是：按失败项修订">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2815" y="930" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1-e20" edge="1" parent="1" source="p1-n12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;strokeColor=#9673a6;strokeWidth=2;exitX=0.25;exitY=0;entryX=0.5;entryY=1;" target="p1-n07" value="重新 collect_travel_data">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3300" y="800" />
+              <mxPoint x="3300" y="360" />
+              <mxPoint x="2825" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1-e21" edge="1" parent="1" source="p1-n13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-result" value="result">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e22" edge="1" parent="1" source="p1-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" target="p1-output" value="稳定输出契约">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-e23" edge="1" parent="1" source="p1-runtime" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;dashed=1;strokeColor=#b85450;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="p1-error" value="配置 / Provider / Timeout 异常">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="agent-call-map" name="02 调用与外部依赖">
+    <mxGraphModel dx="1800" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="3300" pageHeight="1700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p2-title" value="Real API Mode · 每个节点到底调用了什么" style="text;html=1;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="850" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-subtitle" value="从左到右读取：LangGraph 节点 → Python 方法 / 领域函数 → Provider 边界 → 外部服务。虚线表示可选或降级路径；绿色行表示纯代码，不访问网络。" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#4b5563;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="1500" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-mode" value="&lt;b&gt;Runtime Mode&lt;/b&gt;&#xa;Real：下面这些外部调用全部启用&#xa;Demo：替换为 DemoPlanningProvider / DemoTravelDataProvider / DemoWebTravelIntelligence；knowledge_provider = none" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2060" y="20" width="1190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-head-node" value="① LangGraph 节点" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="60" y="130" width="360" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-head-code" value="② Python 调用" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="650" y="130" width="560" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-head-adapter" value="③ Adapter 内部边界" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="130" width="650" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-head-external" value="④ 外部服务 / 数据" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="130" width="850" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r1-n" value="01 normalize_requirement" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="220" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r1-c" value="DeepSeekPlanningProvider.interpret_preferences(preferences)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="220" width="560" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r1-a" value="_post_chat_messages()&#xa;解析 preference_tags；失败回退本地 normalize_preference_tags()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="210" width="650" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r1-x" value="DeepSeek Chat Completions API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="220" width="850" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r2-n" value="02 retrieve_destination_knowledge&#xa;地区解析" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="350" width="360" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r2-c" value="AmapTravelDataProvider.resolve_destination_region(destination)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="350" width="560" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r2-a" value="_geocode_city()&#xa;读取 province → normalize_region_key()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="350" width="650" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r2-x" value="高德 Web 服务：/v3/geocode/geo" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="350" width="850" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r3-n" value="02 retrieve_destination_knowledge&#xa;知识检索" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="480" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r3-c" value="QdrantDestinationKnowledgeRetriever.retrieve(requirement, region_key)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="480" width="560" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r3-a" value="① collection_exists + count(region_key, agent_reviewed)&#xa;② ModelScopeEmbeddingClient.embed_documents()&#xa;③ query_points(same filter, Top-K)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="470" width="650" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r3-x" value="Qdrant：覆盖 count + 向量检索&#xa;ModelScope API-Inference：Qwen3 Embedding&#xa;未覆盖地区：不调用 Embedding" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="470" width="850" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r4-n" value="03 evaluate_knowledge_relevance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="630" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r4-c" value="DeepSeekPlanningProvider.evaluate_knowledge_relevance(requirement, candidates)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="620" width="560" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r4-a" value="_build_knowledge_relevance_messages() → _post_chat_messages()&#xa;只接受原 candidate id；异常时 fail-closed" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="620" width="650" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r4-x" value="DeepSeek Chat Completions API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="630" width="850" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r5-n" value="04 collect_web_intelligence" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="760" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r5-c" value="TavilyWebTravelIntelligence.collect(requirement)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="760" width="560" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r5-a" value="生成有界查询 → _search()&#xa;来源归一化 / 排序 / 精确日期天气解析 / Gap 判定" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="750" width="650" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r5-x" value="Tavily Search API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="760" width="850" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r6-n" value="06 generate_plan&#xa;12 revise_plan" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="890" width="360" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r6-c" value="DeepSeekPlanningProvider.create_plan(requirement, context)&#xa;DeepSeekPlanningProvider.revise_plan(...)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="880" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r6-a" value="_build_messages() / _build_revision_messages()&#xa;_post_chat_messages() → JSON 解析；结构错误允许一次 repair" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="880" width="650" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r6-x" value="DeepSeek Chat Completions API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="890" width="850" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r7-n" value="07 collect_travel_data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1030" width="360" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r7-c" value="AmapTravelDataProvider.collect(requirement, check_plan)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1030" width="560" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r7-a" value="地理编码缓存 + POI 搜索 + 酒店/餐饮消费参考 + 地点距离&#xa;Tavily Forecast Coverage 覆盖旧式天气字段" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="1020" width="650" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r7-x" value="高德 Web 服务：geocode / place-text / distance 等接口" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="1030" width="850" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r8-n" value="11 review_routes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1170" width="360" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r8-c" value="run_route_review(plan, requirement, route_tool)&#xa;→ AmapRouteIntelligenceTool.route(origin, destination, mode)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1160" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r8-a" value="解析可信端点 → 按 mode 查询路线&#xa;返回 distance / duration / availability；工具只给证据，不判定通过" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="1160" width="650" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r8-x" value="高德 Web 服务：POI / 驾车 / 步行 / 骑行路线接口" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="1170" width="850" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r9-n" value="05 / 08 / 09 / 10 / 13&#xa;Context、费用、检查、汇总" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1310" width="360" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r9-c" value="PlanningContext(...)&#xa;estimate_costs() / run_skeleton_checks()&#xa;append_travel_data_checks() / blocking_failures()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1300" width="560" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r9-a" value="确定性领域代码&#xa;只消费已收集的 State / Provider 证据&#xa;不允许模型给自己盖“通过”章" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="1300" width="650" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-r9-x" value="无网络调用&#xa;行为可由单元测试重复验证" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2340" y="1310" width="850" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-foot" value="证据边界：Tavily 负责带来源的网页研究与日期天气；Amap 负责地点、区域与路线事实；Qdrant + ModelScope 负责审核知识检索；DeepSeek 负责解释偏好、生成计划和语义相关性。确定性代码负责约束、费用和最终裁判。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9ca3af;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1490" width="3130" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e11" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r1-n" target="p2-r1-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e12" value="构造消息 / 解析" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r1-c" target="p2-r1-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e13" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r1-a" target="p2-r1-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e21" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r2-n" target="p2-r2-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e22" value="地理解析" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r2-c" target="p2-r2-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e23" value="HTTP GET" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r2-a" target="p2-r2-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e31" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r3-n" target="p2-r3-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e32" value="硬过滤后向量检索" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r3-c" target="p2-r3-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e33" value="Qdrant RPC + HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r3-a" target="p2-r3-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e41" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r4-n" target="p2-r4-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e42" value="语义审核" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r4-c" target="p2-r4-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e43" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r4-a" target="p2-r4-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e51" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r5-n" target="p2-r5-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e52" value="研究与天气解析" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r5-c" target="p2-r5-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e53" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r5-a" target="p2-r5-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e61" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r6-n" target="p2-r6-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e62" value="生成 / 修订 JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r6-c" target="p2-r6-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e63" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r6-a" target="p2-r6-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e71" value="调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r7-n" target="p2-r7-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e72" value="采集结构化事实" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r7-c" target="p2-r7-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e73" value="HTTP GET" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r7-a" target="p2-r7-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e81" value="仅关键路线" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r8-n" target="p2-r8-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e82" value="RouteEvidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r8-c" target="p2-r8-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e83" value="HTTP GET" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="p2-r8-a" target="p2-r8-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e91" value="直接调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;strokeColor=#82b366;" edge="1" parent="1" source="p2-r9-n" target="p2-r9-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e92" value="确定性规则" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;strokeColor=#82b366;" edge="1" parent="1" source="p2-r9-c" target="p2-r9-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2-e93" value="不出进程" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;strokeColor=#82b366;" edge="1" parent="1" source="p2-r9-a" target="p2-r9-x">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

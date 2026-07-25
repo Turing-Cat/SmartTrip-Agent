@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 
 from backend.agent.demo import chengdu_demo_requirement
-from backend.domain.models import TravelRequirement
+from backend.domain.models import RetrievedKnowledgeChunk, TravelRequirement
 from backend.integrations.planning import DeepSeekConfigurationError, DeepSeekPlanningProvider
 from backend.agent.workflow import run_planning_workflow
 
@@ -139,6 +139,68 @@ class DeepSeekGenerationTests(unittest.TestCase):
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertIn("允许标签只有", payload["messages"][0]["content"])
         self.assertIn("路途中的美景", payload["messages"][1]["content"])
+
+    def test_deepseek_provider_keeps_only_known_relevant_knowledge_chunks(self):
+        captured: dict[str, object] = {}
+
+        def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):
+            captured["payload"] = payload
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "relevant_chunk_ids": [
+                                        "xinjiang:kashgar",
+                                        "hallucinated:id",
+                                    ]
+                                }
+                            )
+                        }
+                    }
+                ]
+            }
+
+        provider = DeepSeekPlanningProvider(api_key="test-key", http_post=fake_http_post)
+        candidates = (
+            RetrievedKnowledgeChunk(
+                id="xinjiang:kashgar",
+                title="喀什古城",
+                content="适合观察街巷与历史文化。",
+                source_path="data/knowledge/新疆.md",
+                region="新疆维吾尔自治区",
+                region_key="新疆",
+                score=0.82,
+            ),
+            RetrievedKnowledgeChunk(
+                id="xinjiang:food",
+                title="喀什饮食",
+                content="介绍当地饮食。",
+                source_path="data/knowledge/新疆.md",
+                region="新疆维吾尔自治区",
+                region_key="新疆",
+                score=0.75,
+            ),
+        )
+
+        relevant = provider.evaluate_knowledge_relevance(
+            TravelRequirement(
+                "喀什",
+                3,
+                2,
+                5000,
+                ("历史文化",),
+                "轻松",
+                date(2026, 8, 1),
+            ),
+            candidates,
+        )
+
+        self.assertEqual(tuple(chunk.id for chunk in relevant), ("xinjiang:kashgar",))
+        payload = captured["payload"]
+        self.assertEqual(payload["max_tokens"], 800)
+        self.assertIn("喀什古城", payload["messages"][1]["content"])
 
     def test_deepseek_provider_accepts_named_time_block_object(self):
         def fake_http_post(url: str, headers: dict[str, str], payload: dict[str, object]):

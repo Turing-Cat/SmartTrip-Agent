@@ -23,6 +23,7 @@ from backend.domain.models import (
     WeatherForecast,
     WeatherSnapshot,
 )
+from backend.knowledge.geography import normalize_region_key
 
 
 class AmapConfigurationError(RuntimeError):
@@ -110,6 +111,7 @@ class AmapTravelDataProvider:
         self._retry_sleep_seconds = retry_sleep_seconds
         self._max_retries = max_retries
         self._sleeper = sleeper or time.sleep
+        self._geocode_cache: dict[str, dict[str, str]] = {}
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "AmapTravelDataProvider":
@@ -135,6 +137,14 @@ class AmapTravelDataProvider:
             city=city_data["city"],
             adcode=city_data["adcode"],
         )
+
+    def resolve_destination_region(self, destination: str) -> str:
+        region = self._geocode_city(destination).get("region", "")
+        if not region:
+            raise AmapDataError(
+                f"Amap geocode did not include a province for {destination}."
+            )
+        return normalize_region_key(region)
 
     def collect_weather(self, requirement: TravelRequirement) -> WeatherCoverage:
         city_data = self._geocode_city(requirement.destination)
@@ -199,6 +209,9 @@ class AmapTravelDataProvider:
         return bundle
 
     def _geocode_city(self, destination: str) -> dict[str, str]:
+        cached = self._geocode_cache.get(destination)
+        if cached is not None:
+            return cached
         response = self._get(
             "/v3/geocode/geo",
             {
@@ -218,7 +231,13 @@ class AmapTravelDataProvider:
         adcode = _string_field(first, "adcode")
         if not adcode:
             raise AmapDataError("Amap geocode result did not include adcode.")
-        return {"city": city, "adcode": adcode}
+        result = {
+            "city": city,
+            "adcode": adcode,
+            "region": _string_field(first, "province"),
+        }
+        self._geocode_cache[destination] = result
+        return result
 
     def _fetch_weather(self, city: str, adcode: str) -> WeatherCoverage:
         response = self._get(

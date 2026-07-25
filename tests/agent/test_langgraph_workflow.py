@@ -10,6 +10,9 @@ class LangGraphWorkflowTests(unittest.TestCase):
         graph_nodes = set(graph.get_graph().nodes)
 
         self.assertIn("normalize_requirement", graph_nodes)
+        self.assertIn("retrieve_destination_knowledge", graph_nodes)
+        self.assertIn("evaluate_knowledge_relevance", graph_nodes)
+        self.assertIn("prepare_planning_context", graph_nodes)
         self.assertIn("generate_plan", graph_nodes)
         self.assertIn("run_budget_checks", graph_nodes)
         self.assertIn("collect_travel_data", graph_nodes)

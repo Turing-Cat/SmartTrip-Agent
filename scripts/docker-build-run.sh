@@ -38,6 +38,7 @@ required_variables=(
   DEEPSEEK_API_KEY
   AMAP_KEY
   TAVILY_API_KEY
+  MODEL_SCOPE_API_KEY
 )
 
 for variable in "${required_variables[@]}"; do

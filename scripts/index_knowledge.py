@@ -17,6 +17,7 @@ from backend.runtime.config import load_dotenv
 COLLECTION_NAME = "smarttrip_destination_knowledge"
 EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 EMBEDDING_DIMENSION = 1024
+CHUNK_SCHEMA_VERSION = 2
 INDEX_MANIFEST_PATH = Path("data/runtime/knowledge-index.sqlite3")
 DEFAULT_SOURCES = (
     Path("data/knowledge/新疆目的地特色知识库.md"),
@@ -39,6 +40,11 @@ def main() -> None:
         action="store_true",
         help="Compare source files with the SQLite manifest and Qdrant point counts.",
     )
+    operation.add_argument(
+        "--recreate",
+        action="store_true",
+        help="Delete and rebuild only the configured knowledge collection for a schema upgrade.",
+    )
     parser.add_argument(
         "sources",
         nargs="*",
@@ -60,7 +66,7 @@ def main() -> None:
         _print_source_statuses(client, collection_name, sources, manifest)
         return
 
-    _ensure_collection(client, collection_name)
+    _ensure_collection(client, collection_name, recreate=args.recreate)
     print(f"Qdrant collection ready: {collection_name}")
 
     if args.create_only:
@@ -109,10 +115,18 @@ def _qdrant_client():
     )
 
 
-def _ensure_collection(client, collection_name: str) -> None:
+def _ensure_collection(
+    client,
+    collection_name: str,
+    recreate: bool = False,
+) -> None:
     from qdrant_client import models
 
-    if client.collection_exists(collection_name):
+    collection_exists = client.collection_exists(collection_name)
+    if recreate and collection_exists:
+        client.delete_collection(collection_name)
+        collection_exists = False
+    if collection_exists:
         _validate_existing_collection(client.get_collection(collection_name))
         return
     client.create_collection(
@@ -124,7 +138,7 @@ def _ensure_collection(client, collection_name: str) -> None:
         metadata={
             "embedding_model": EMBEDDING_MODEL,
             "embedding_dimension": EMBEDDING_DIMENSION,
-            "chunk_schema_version": 1,
+            "chunk_schema_version": CHUNK_SCHEMA_VERSION,
         },
     )
 
@@ -140,12 +154,13 @@ def _validate_existing_collection(info) -> None:
         and vectors.distance == models.Distance.COSINE
         and metadata.get("embedding_model") == EMBEDDING_MODEL
         and metadata.get("embedding_dimension") == EMBEDDING_DIMENSION
-        and metadata.get("chunk_schema_version") == 1
+        and metadata.get("chunk_schema_version") == CHUNK_SCHEMA_VERSION
     )
     if not compatible:
         raise RuntimeError(
             f"Existing Qdrant collection is incompatible with {EMBEDDING_MODEL} "
-            f"({EMBEDDING_DIMENSION}-dimensional Cosine vectors, schema 1). "
+            f"({EMBEDDING_DIMENSION}-dimensional Cosine vectors, "
+            f"schema {CHUNK_SCHEMA_VERSION}). "
             "Use a different QDRANT_COLLECTION or recreate the local collection."
         )
 
@@ -175,17 +190,7 @@ def _replace_documents(
             models.PointStruct(
                 id=str(uuid5(NAMESPACE_URL, chunk.id)),
                 vector=list(vector),
-                payload={
-                    "chunk_id": chunk.id,
-                    "title": chunk.title,
-                    "content": chunk.content,
-                    "source_path": chunk.source_path,
-                    "region": chunk.region,
-                    "knowledge_type": chunk.knowledge_type,
-                    "review_status": chunk.review_status,
-                    "captured_at": chunk.captured_at,
-                    "requires_realtime_verification": True,
-                },
+                payload=_point_payload(chunk),
             )
         )
 
@@ -200,6 +205,21 @@ def _replace_documents(
             content_hash=document.content_hash,
             chunk_count=len(points),
         )
+
+
+def _point_payload(chunk) -> dict[str, object]:
+    return {
+        "chunk_id": chunk.id,
+        "title": chunk.title,
+        "content": chunk.content,
+        "source_path": chunk.source_path,
+        "region": chunk.region,
+        "region_key": chunk.region_key,
+        "knowledge_type": chunk.knowledge_type,
+        "review_status": chunk.review_status,
+        "captured_at": chunk.captured_at,
+        "requires_realtime_verification": True,
+    }
 
 
 def _print_source_statuses(
@@ -225,18 +245,9 @@ def _print_source_statuses(
 
 
 def _source_point_count(client, collection_name: str, source: Path) -> int:
-    from qdrant_client import models
-
     result = client.count(
         collection_name=collection_name,
-        count_filter=models.Filter(
-            must=[
-                models.FieldCondition(
-                    key="source_path",
-                    match=models.MatchValue(value=source.as_posix()),
-                )
-            ]
-        ),
+        count_filter=_source_filter(source),
         exact=True,
     )
     return result.count
@@ -247,17 +258,21 @@ def _delete_source_points(client, collection_name: str, source: Path) -> None:
 
     client.delete(
         collection_name=collection_name,
-        points_selector=models.FilterSelector(
-            filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="source_path",
-                        match=models.MatchValue(value=source.as_posix()),
-                    )
-                ]
-            )
-        ),
+        points_selector=models.FilterSelector(filter=_source_filter(source)),
         wait=True,
+    )
+
+
+def _source_filter(source: Path):
+    from qdrant_client import models
+
+    return models.Filter(
+        must=[
+            models.FieldCondition(
+                key="source_path",
+                match=models.MatchValue(value=source.as_posix()),
+            )
+        ]
     )
 
 

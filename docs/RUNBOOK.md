@@ -24,9 +24,10 @@ SMARTTRIP_MODE=real
 DEEPSEEK_API_KEY=你的_DeepSeek_密钥
 AMAP_KEY=你的_高德_Web_Service_密钥
 TAVILY_API_KEY=你的_Tavily_密钥
+MODEL_SCOPE_API_KEY=你的_ModelScope_密钥
 ```
 
-`TAVILY_API_KEY` 只在后端用于目的地研究和日期天气搜索；`AMAP_KEY` 只在后端用于地点、酒店/餐厅参考、坐标和路线事实。前端空间图不加载高德 JavaScript SDK，也不接收任何 Provider 密钥；不要把这些密钥放进 `web/.env.local` 或前端构建变量。
+`TAVILY_API_KEY` 只在后端用于目的地研究和日期天气搜索；`AMAP_KEY` 只在后端用于目的地区域解析、地点、酒店/餐厅参考、坐标和路线事实；`MODEL_SCOPE_API_KEY` 用于在线 RAG 查询向量和离线知识入库。前端空间图不加载高德 JavaScript SDK，也不接收任何 Provider 密钥；不要把这些密钥放进 `web/.env.local` 或前端构建变量。
 
 ## 2. 本地启动 Web 工作台
 
@@ -204,13 +205,19 @@ docker compose --profile tools run --rm knowledge-indexer --create-only
 docker compose --profile tools run --rm knowledge-indexer
 ```
 
+如果现有 collection 是旧的 schema 1，普通入库会拒绝继续，避免缺少 `region_key` 的记录绕过在线硬过滤。使用下面的显式命令只删除并重建配置中的知识 collection；Markdown 仍是来源真相，SQLite manifest 会在成功入库后更新：
+
+```bash
+docker compose --profile tools run --rm knowledge-indexer --recreate
+```
+
 默认命令要求 `data/knowledge/新疆目的地特色知识库.md` 与 `data/knowledge/西藏目的地特色知识库.md` 已存在；如果知识文件来自本地研究、尚未提交，必须保留这两份文件，或在命令末尾显式传入一个或多个 Markdown 路径。每次入库会先替换这些来源原有的 Chunk，避免已删除或改名的章节残留：
 
 ```bash
 docker compose --profile tools run --rm knowledge-indexer data/knowledge/我的知识库.md
 ```
 
-成功输出应包含 `Indexed 36 destination knowledge chunks from 2 files.`。Web 管理界面位于 `http://127.0.0.1:6333/dashboard`。本地 Qdrant 使用 HTTP 但只绑定 loopback；若部署到其他机器或开放网络，必须更换 API Key、放在私有网络并启用 TLS。`docker compose down` 保留 named volume，`docker compose down -v` 会永久删除本地索引。
+成功输出应包含 `Indexed 36 destination knowledge chunks from 2 files.`。schema 2 Payload 的 `region_key` 用于在线省级硬过滤；Real API Mode 还需要 `.env` 中的 `MODEL_SCOPE_API_KEY` 和 `.env.qdrant` 中的 `QDRANT_API_KEY`。Web 管理界面位于 `http://127.0.0.1:6333/dashboard`。本地 Qdrant 使用 HTTP 但只绑定 loopback；若部署到其他机器或开放网络，必须更换 API Key、放在私有网络并启用 TLS。`docker compose down` 保留 named volume，`docker compose down -v` 会永久删除本地索引。
 
 每个来源文档的 SHA-256、成功入库时间和 Chunk 数保存在本地 SQLite 文件 `data/runtime/knowledge-index.sqlite3`，该文件是可重建运行状态，不提交 Git。用下面的只读命令同时比较当前 Markdown、SQLite manifest 和 Qdrant 实际点数：
 

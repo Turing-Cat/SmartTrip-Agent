@@ -5,6 +5,8 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
+from backend.knowledge.geography import normalize_region_key
+
 
 _EXCLUDED_SECTION_TITLES = {
     "不进入推荐的材料",
@@ -24,6 +26,10 @@ class KnowledgeChunk:
     knowledge_type: str
     review_status: str
     captured_at: str
+
+    @property
+    def region_key(self) -> str:
+        return normalize_region_key(self.region)
 
     @property
     def embedding_text(self) -> str:

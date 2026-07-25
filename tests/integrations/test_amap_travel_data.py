@@ -21,6 +21,32 @@ from backend.integrations.travel_data import (
 
 
 class AmapTravelDataTests(unittest.TestCase):
+    def test_resolves_normalized_region_and_caches_geocode(self) -> None:
+        requests: list[str] = []
+
+        def fake_http_get(url: str, params: dict[str, str]):
+            requests.append(url)
+            return {
+                "status": "1",
+                "geocodes": [
+                    {
+                        "city": "喀什地区",
+                        "province": "新疆维吾尔自治区",
+                        "adcode": "653100",
+                    }
+                ],
+            }
+
+        provider = AmapTravelDataProvider(
+            api_key="test-key",
+            http_get=fake_http_get,
+            request_interval_seconds=0,
+        )
+
+        self.assertEqual(provider.resolve_destination_region("喀什"), "新疆")
+        self.assertEqual(provider.resolve_destination_region("喀什"), "新疆")
+        self.assertEqual(len(requests), 1)
+
     def test_activity_place_requires_exact_identity_and_city_limited_search(self):
         place_calls: list[dict[str, str]] = []
 

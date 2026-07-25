@@ -20,7 +20,7 @@ SmartTrip Agent 是一个面向中国城市旅行的智能规划应用。它使�
 ```bash
 cp .env.example .env
 cp .env.qdrant.example .env.qdrant
-# 在 .env 中填写 TAVILY_API_KEY、DEEPSEEK_API_KEY 和 AMAP_KEY
+# 在 .env 中填写 TAVILY_API_KEY、DEEPSEEK_API_KEY、AMAP_KEY 和 MODEL_SCOPE_API_KEY
 ./scripts/docker-build-run.sh
 ```
 

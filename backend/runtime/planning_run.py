@@ -15,6 +15,11 @@ from backend.integrations.planning import (
     DemoPlanningProviderError,
     PlanningProvider,
 )
+from backend.integrations.destination_knowledge import (
+    DestinationKnowledgeConfigurationError,
+    DestinationKnowledgeRetrievalError,
+    QdrantDestinationKnowledgeRetriever,
+)
 from backend.integrations.travel_data import (
     AmapConfigurationError,
     AmapDataError,
@@ -33,6 +38,7 @@ RuntimeMode = Literal["demo", "real"]
 PlanningProviderName = Literal["demo", "deepseek"]
 TravelDataProviderName = Literal["none", "demo", "amap"]
 WebIntelligenceProviderName = Literal["demo", "tavily"]
+KnowledgeProviderName = Literal["none", "qdrant"]
 PlanningWorkflowRunner = Callable[..., WorkflowResult]
 
 
@@ -41,6 +47,7 @@ class PlanningRunOptions:
     planning_provider: PlanningProviderName
     travel_data_provider: TravelDataProviderName
     web_intelligence_provider: WebIntelligenceProviderName = "demo"
+    knowledge_provider: KnowledgeProviderName = "none"
 
 
 class PlanningRunConfigurationError(RuntimeError):
@@ -61,12 +68,14 @@ def options_for_mode(mode: RuntimeMode) -> PlanningRunOptions:
             planning_provider="demo",
             travel_data_provider="demo",
             web_intelligence_provider="demo",
+            knowledge_provider="none",
         )
     if mode == "real":
         return PlanningRunOptions(
             planning_provider="deepseek",
             travel_data_provider="amap",
             web_intelligence_provider="tavily",
+            knowledge_provider="qdrant",
         )
     raise ValueError("Runtime mode must be 'demo' or 'real'.")
 
@@ -90,17 +99,31 @@ def run_planning(
         web_intelligence_provider = _web_intelligence_provider(
             options.web_intelligence_provider
         )
+        knowledge_retriever = _knowledge_retriever(options.knowledge_provider)
         return workflow_runner(
             requirement,
             provider=provider,
             travel_data_provider=travel_data_provider,
             web_intelligence_provider=web_intelligence_provider,
+            knowledge_retriever=knowledge_retriever,
+            knowledge_relevance_evaluator=provider,
         )
-    except (DeepSeekConfigurationError, AmapConfigurationError, TavilyConfigurationError) as exc:
+    except (
+        DeepSeekConfigurationError,
+        AmapConfigurationError,
+        TavilyConfigurationError,
+        DestinationKnowledgeConfigurationError,
+    ) as exc:
         raise PlanningRunConfigurationError(str(exc)) from exc
     except TimeoutError as exc:
         raise PlanningRunTimeoutError(str(exc)) from exc
-    except (DeepSeekGenerationError, AmapDataError, TavilyDataError, DemoPlanningProviderError) as exc:
+    except (
+        DeepSeekGenerationError,
+        AmapDataError,
+        TavilyDataError,
+        DemoPlanningProviderError,
+        DestinationKnowledgeRetrievalError,
+    ) as exc:
         if _caused_by_timeout(exc):
             raise PlanningRunTimeoutError(str(exc)) from exc
         raise PlanningRunProviderError(str(exc)) from exc
@@ -134,6 +157,16 @@ def _web_intelligence_provider(
     if name == "tavily":
         return TavilyWebTravelIntelligence.from_env()
     raise ValueError(f"Unsupported web-intelligence provider: {name}")
+
+
+def _knowledge_retriever(
+    name: KnowledgeProviderName,
+) -> QdrantDestinationKnowledgeRetriever | None:
+    if name == "none":
+        return None
+    if name == "qdrant":
+        return QdrantDestinationKnowledgeRetriever.from_env()
+    raise ValueError(f"Unsupported knowledge provider: {name}")
 
 
 def _caused_by_timeout(error: BaseException) -> bool:

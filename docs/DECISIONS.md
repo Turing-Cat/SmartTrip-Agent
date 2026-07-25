@@ -679,3 +679,11 @@ Decision: Remove the traveler-facing “来源可核对” Destination Research 
 Reasoning: The full source list duplicated internal evidence detail inside an already long itinerary and competed with the user's primary task of reading the plan. Removing its presentation is narrower than removing evidence: weather coverage and recommendation provenance still protect planning quality and remain available to other trusted consumers of the API.
 
 Lesson: Evidence collection and evidence presentation are separate product decisions. A UI can reduce cognitive load without weakening verification, provided the evidence boundary remains intact and tests prove that only the presentation changed.
+
+## 2026-07-25: Hard-Filter Destination Knowledge Before LLM Relevance Review
+
+Decision: Add normalized province/autonomous-region `region_key` metadata to Qdrant schema 2 Payloads. Resolve the requested Travel Anchor through Amap, count and retrieve only `agent_reviewed` records in the same region, then let DeepSeek keep only chunks directly relevant to the requested destination and User Preference. Treat malformed or failed LLM review as an empty knowledge result. Run the knowledge and Tavily branches in parallel, join them before candidate generation, and reuse the resulting Planning Context during revision.
+
+Reasoning: A vector store always has a nearest neighbor, even when the corpus does not cover the requested destination. Letting semantic similarity—or an LLM alone—decide geographic eligibility could make Chengdu retrieve plausible-sounding Xinjiang material. Province metadata gives code a cheap, repeatable exclusion rule without requiring manual city tags on every Chunk; the model remains useful for the genuinely semantic question of whether same-province material belongs to this city and trip.
+
+Lesson: Metadata decides which evidence is eligible; embeddings rank eligible evidence; models interpret relevance. An uncovered region is a normal empty result, while a model-review failure must never grant evidence permission.

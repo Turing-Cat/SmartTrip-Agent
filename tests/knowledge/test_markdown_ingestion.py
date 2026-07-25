@@ -40,11 +40,30 @@ captured_at: 2026-07-16
         self.assertEqual(len(chunks), 1)
         self.assertEqual(chunks[0].title, "老城：观察街巷生活")
         self.assertEqual(chunks[0].region, "测试地区")
+        self.assertEqual(chunks[0].region_key, "测试地区")
         self.assertEqual(chunks[0].knowledge_type, "destination_character")
         self.assertEqual(chunks[0].review_status, "agent_reviewed")
         self.assertEqual(chunks[0].captured_at, "2026-07-16")
         self.assertIn("值得进入检索", chunks[0].content)
         self.assertNotIn("进一步检索", chunks[0].content)
+
+    def test_normalizes_province_and_autonomous_region_names_for_payload_filters(self) -> None:
+        markdown = """---
+region: 新疆维吾尔自治区
+review_status: agent_reviewed
+---
+
+## 喀什古城
+
+街巷观察。
+"""
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "新疆.md"
+            path.write_text(markdown, encoding="utf-8")
+
+            chunk = load_destination_chunks(path)[0]
+
+        self.assertEqual(chunk.region_key, "新疆")
 
 
 if __name__ == "__main__":

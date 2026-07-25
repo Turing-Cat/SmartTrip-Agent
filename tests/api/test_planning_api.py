@@ -133,6 +133,7 @@ class PlanningApiTest(TestCase):
                 planning_provider="deepseek",
                 travel_data_provider="amap",
                 web_intelligence_provider="tavily",
+                knowledge_provider="qdrant",
             ),
         )
 

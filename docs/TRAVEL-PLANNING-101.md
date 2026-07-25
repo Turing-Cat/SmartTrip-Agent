@@ -173,11 +173,13 @@ LangGraph 在候选行程和外部地点数据出现后，才进行路线审查�
 
 ### RAG 的离线入库与在线检索
 
-RAG 不是把整个 `data/knowledge/` 直接塞进一次模型请求。离线入库先把每个 Markdown 二级标题变成一个 Destination Knowledge Chunk，排除“来源”“淘汰材料”和仅供继续研究的线索，再由 ModelScope 上的 `Qwen/Qwen3-Embedding-0.6B` 生成 1024 维向量并写入 Qdrant。向量旁边仍保留地域、来源、审核状态和原文；向量只负责寻找语义相近内容，不能代替这些可审计事实。
+RAG 不是把整个 `data/knowledge/` 直接塞进一次模型请求。离线入库先把每个 Markdown 二级标题变成一个 Destination Knowledge Chunk，排除“来源”“淘汰材料”和仅供继续研究的线索，再由 ModelScope 上的 `Qwen/Qwen3-Embedding-0.6B` 生成 1024 维向量并写入 Qdrant。schema 2 Payload 同时保存规范化的 `region_key`、来源、审核状态和原文；向量只负责在地理合格的候选中寻找语义相近内容，不能代替这些可审计事实。
 
 容器化后，浏览器请求先到 Nginx 前端容器，`/api` 再通过 Compose 内部网络进入 FastAPI 后端容器。Qdrant 是独立数据库服务；SQLite 则不同，它只是记录“哪份源文档何时成功入库”的单个文件，因此挂载 `data/runtime/` 给后端和入库工具即可，不需要为了看起来完整而启动一个空壳 SQLite 服务。向量卷和 SQLite 文件都在容器生命周期之外，重建应用镜像不会重置知识状态。基础镜像仓库属于外部网络依赖：一次连接超时不说明业务代码损坏，因此一键启动脚本会有限重试，连续失败才要求检查 Docker 网络或代理。
 
-Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。当前索引是可重建的本地运行数据，不是知识来源；真正的来源仍是 `data/knowledge/`。后续在线规划只应通过一个知识检索 interface 获取 Top-K Chunk，并继续让 Tavily 来源核验天气与访问通知、让高德核验地点、道路和消费参考。
+Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换成数字向量，Qdrant 保存向量和 metadata 并执行相似度检索。Real API Mode 先让高德把 Travel Anchor 解析成省级 `region_key`，再用 Payload count 判断本地知识是否覆盖该地区；没有覆盖时不请求 Embedding 或知识相关性 LLM。存在覆盖时，Qdrant 只从相同地区且 `agent_reviewed` 的记录中返回 Top-K，DeepSeek 再剔除同省其他城市或不符合本次 User Preference 的资料。LLM 判断失败采用 fail-closed，候选不会进入 Planning Context。
+
+知识分支与 Tavily Web Travel Intelligence 在需求归一化后并行执行，随后由 `prepare_planning_context` 汇合。检索只在首次生成前发生；Plan Revision 复用同一份 Planning Context，不重复支付 Embedding、Qdrant 和相关性判断成本。Tavily 继续核验天气与访问通知，高德继续核验地点、道路和消费参考；RAG 不能证明这些实时事实。
 
 “知识内容”和“入库状态”也要分开。每个 Qdrant Payload 只保存它自己的 Chunk 内容与来源路径；整份 Markdown 的 SHA-256、最后成功入库时间和预期 Chunk 数集中保存在本地 SQLite manifest。检查状态时同时比较 Markdown hash、SQLite 记录和 Qdrant 实际点数，才能区分“已经入库”“源文件后来修改过”和“向量数量不完整”。
 
@@ -189,9 +191,9 @@ Qdrant 与 Embedding Model 解决不同问题：Embedding Model 把文本转换�
 
 ### 给第一次接触项目的人看的 Agent 讲解页
 
-旅行工作台回答“我怎样生成一份计划”，独立的 `docs/agent-guide/index.html` 则回答“这个 Agent 到底怎样工作”。它是原生 HTML/CSS/JavaScript 文档，不依赖 React、API 或 Docker；讲解页先区分旅行者、Web/API、LangGraph、Tavily/DeepSeek/高德和最终结果的职责，再用十个真实节点画出共享 State 的变化。选择节点时看到的“读取”和“写回”不是模拟运行日志，而是该节点在 `PlanningWorkflowState` 上的静态契约；真实运行目前仍通过一个同步 API 请求完成。
+旅行工作台回答“我怎样生成一份计划”，独立的 `docs/agent-guide/index.html` 则回答“这个 Agent 到底怎样工作”。它是原生 HTML/CSS/JavaScript 文档，不依赖 React、API 或 Docker；讲解页先区分旅行者、Web/API、LangGraph、RAG、Tavily/DeepSeek/高德和最终结果的职责，再用十三个真实节点画出共享 State 的变化。选择节点时看到的“读取”和“写回”不是模拟运行日志，而是该节点在 `PlanningWorkflowState` 上的静态契约；真实运行目前仍通过一个同步 API 请求完成。
 
-这份页面还必须解释设计理由和未完成边界。模型负责提出结构化候选，代码负责可计算的约束，外部 Provider 负责地点与天气事实；检查失败最多修订三次，之后诚实返回风险候选。目前只支持一个住宿基地、RAG 尚未接入在线生成、路线不是导航级、外部数据可能缺失，并且公开互联网部署的成本与滥用防护仍待完成。把这些问题与已完成能力放在同一页面，是为了让“能演示”不被误读成“已经是商业产品”。
+这份页面还必须解释设计理由和未完成边界。模型负责提出结构化候选和复核省内知识相关性，代码负责地区硬过滤与可计算约束，外部 Provider 负责地点与天气事实；检查失败最多修订三次，之后诚实返回风险候选。目前只支持一个住宿基地、本地 RAG 只覆盖新疆和西藏样例、路线不是导航级、外部数据可能缺失，并且公开互联网部署的成本与滥用防护仍待完成。把这些问题与已完成能力放在同一页面，是为了让“能演示”不被误读成“已经是商业产品”。
 
 The important beginner concept is the provider boundary. The workflow asks for a `PlanningProvider`, not "DeepSeek" directly. That lets the same workflow run with a fake provider in tests and a real provider when API credentials are available.
 
