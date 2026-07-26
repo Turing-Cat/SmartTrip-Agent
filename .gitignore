@@ -14,5 +14,8 @@ venv/
 .tmp/
 .understand-anything/
 
+# Editor backup files
+.$*.bkp
+
 # Rebuildable local RAG index state
 data/runtime/knowledge-index.sqlite3*

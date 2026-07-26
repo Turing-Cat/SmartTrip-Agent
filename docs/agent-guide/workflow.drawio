@@ -1,4 +1,4 @@
-<mxfile host="Electron" pages="2">
+<mxfile host="Electron" pages="3">
   <diagram id="agent-main-flow" name="01 Agent 总流程">
     <mxGraphModel dx="1867" dy="1389" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="3900" pageHeight="1250" math="0" shadow="0">
       <root>
@@ -422,6 +422,78 @@
         </mxCell>
         <mxCell id="p2-e93" value="不出进程" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;labelBackgroundColor=#ffffff;fontSize=11;strokeColor=#82b366;" edge="1" parent="1" source="p2-r9-a" target="p2-r9-x">
           <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="agent-simple-flow" name="03 Agent 简化流程">
+    <mxGraphModel dx="1208" dy="899" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="2100" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p3-title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#1f2937;" value="Smart Travel Planning Agent · 一页看懂简化流程" vertex="1">
+          <mxGeometry height="40" width="900" x="40" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#4b5563;" value="LangGraph 负责按顺序编排这些阶段；方框中的「调用」标出模型、工具或确定性代码的边界。" vertex="1">
+          <mxGeometry height="30" width="1000" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-start" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;" value="用户提出旅行需求&#xa;目的地 · 日期 · 预算 · 偏好" vertex="1">
+          <mxGeometry height="90" width="220" x="40" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-understand" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" value="&lt;b&gt;1. 理解并标准化需求&lt;/b&gt;&#xa;把自然语言变成结构化约束&#xa;&lt;font color=&quot;#6b21a8&quot;&gt;调用：DeepSeek&lt;/font&gt;" vertex="1">
+          <mxGeometry height="120" width="260" x="320" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-evidence" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" value="&lt;b&gt;2. 并行收集规划证据&lt;/b&gt;&#xa;目的地知识：Amap + Qdrant / ModelScope&#xa;网页与天气：Tavily&#xa;&lt;font color=&quot;#9a6700&quot;&gt;调用：地图、向量库、搜索工具&lt;/font&gt;" vertex="1">
+          <mxGeometry height="140" width="310" x="640" y="225" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-generate" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" value="&lt;b&gt;3. 生成候选行程&lt;/b&gt;&#xa;结合需求与证据安排每日活动&#xa;&lt;font color=&quot;#6b21a8&quot;&gt;调用：DeepSeek&lt;/font&gt;" vertex="1">
+          <mxGeometry height="120" width="260" x="1010" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-check" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value="&lt;b&gt;4. 补充事实并校验&lt;/b&gt;&#xa;Amap：POI、距离、消费参考&#xa;领域代码：费用、预算、节奏、边界日&#xa;&lt;font color=&quot;#1d4ed8&quot;&gt;调用：Amap + 确定性规则&lt;/font&gt;" vertex="1">
+          <mxGeometry height="140" width="300" x="1330" y="225" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-decision" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" value="通过所有&#xa;阻塞检查？" vertex="1">
+          <mxGeometry height="140" width="190" x="1690" y="225" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-output" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;" value="输出已校验行程&#xa;Web / API / CLI" vertex="1">
+          <mxGeometry height="90" width="200" x="1900" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-revise" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" value="&lt;b&gt;5. 定向修订&lt;/b&gt;&#xa;根据失败原因调整行程&#xa;调用：DeepSeek（最多 3 次）" vertex="1">
+          <mxGeometry height="110" width="280" x="1450" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-note" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#9ca3af;fontSize=12;align=left;spacingLeft=12;" value="&lt;b&gt;读图提示&lt;/b&gt;&#xa;紫色 = 大模型推理　橙色 = 外部信息工具　蓝色 = 事实与规则校验　绿色 = 输入 / 输出　红色 = 修订回路" vertex="1">
+          <mxGeometry height="70" width="1000" x="40" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e1" edge="1" parent="1" source="p3-start" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p3-understand" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e2" edge="1" parent="1" source="p3-understand" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p3-evidence" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e3" edge="1" parent="1" source="p3-evidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=#ffffff;fontSize=11;" target="p3-generate" value="证据汇合">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e4" edge="1" parent="1" source="p3-generate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p3-check" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e5" edge="1" parent="1" source="p3-check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p3-decision" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e6" edge="1" parent="1" source="p3-decision" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=#ffffff;fontSize=12;fontStyle=1;strokeColor=#82b366;" target="p3-output" value="是">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e7" edge="1" parent="1" source="p3-decision" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=1;entryY=0.5;labelBackgroundColor=#ffffff;fontSize=12;fontStyle=1;strokeColor=#b85450;" target="p3-revise" value="否">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-e8" edge="1" parent="1" source="p3-revise" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=0.5;entryY=1;labelBackgroundColor=#ffffff;fontSize=11;strokeColor=#b85450;" target="p3-check" value="重新取事实并校验">
+          <mxGeometry relative="1" x="-0.0294" y="20" as="geometry">
+            <mxPoint y="1" as="offset" />
+            <Array as="points">
+              <mxPoint x="1400" y="575" />
+              <mxPoint x="1400" y="420" />
+              <mxPoint x="1480" y="420" />
+            </Array>
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
